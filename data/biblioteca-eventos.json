@@ -26,7 +26,7 @@
     "lockPack": true,
     "publishedId": "",
     "instanceId": "",
-    "updatedAt": "2026-11-28T07:03:05.838Z"
+    "updatedAt": "2026-11-28T21:29:27.049Z"
   },
   {
     "id": "evento-mwu4xi5v",
@@ -43,14 +43,20 @@
         "role": "Evento organizado por",
         "name": "EzLuiiz",
         "url": "https://www.twitch.tv/ezluiiz",
-        "logo": "images/sponsor-ezluiiz-mwu6wfsx.jpg",
-        "nick": "EzLuiiz"
+        "logo": "images/sponsor-ezluiiz-mwu6wfsx.jpg"
+      },
+      {
+        "kind": "host",
+        "role": "Servidor hospedado por",
+        "name": "Holy Hosting",
+        "url": "https://www.holy.gg/",
+        "logo": "images/sponsor-logo-mx0x9r4q.png"
       }
     ],
     "lockPack": true,
     "publishedId": "murder-mistery-2026-11-24",
-    "instanceId": "mp-backrooms-ezluiiz",
-    "updatedAt": "2026-11-28T07:03:05.838Z"
+    "instanceId": "mp-sweet-vacations",
+    "updatedAt": "2026-11-28T21:29:27.049Z"
   },
   {
     "id": "prueba-mx02cskr",
@@ -65,6 +71,6 @@
     "lockPack": true,
     "publishedId": "prueba-2026-11-27",
     "instanceId": "",
-    "updatedAt": "2026-11-28T07:03:05.838Z"
+    "updatedAt": "2026-11-28T21:29:27.049Z"
   }
 ]
