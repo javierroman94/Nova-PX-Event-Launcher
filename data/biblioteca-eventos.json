@@ -26,14 +26,14 @@
     "lockPack": true,
     "publishedId": "",
     "instanceId": "",
-    "updatedAt": "2026-11-28T21:29:27.049Z"
+    "updatedAt": "2026-11-28T21:30:13.711Z"
   },
   {
     "id": "evento-mwu4xi5v",
     "name": "Sweet Vacations",
     "tagline": "Evento organizado por EzLuiiz con el mod de \"Sweet Vacations\" donde +15 jugadores tendran que descubrir quien es el asesino en un yate en medio del oceano.",
     "startsAt": "",
-    "status": "ended",
+    "status": "active",
     "image": "images/banner-sweet-vacations-mwwn9qno.png",
     "logo": "images/logo-murder-mistery-mwwn4f4v.png",
     "titleSize": 95,
@@ -54,9 +54,9 @@
       }
     ],
     "lockPack": true,
-    "publishedId": "murder-mistery-2026-11-24",
+    "publishedId": "sweet-vacations-2026-11-28",
     "instanceId": "mp-sweet-vacations",
-    "updatedAt": "2026-11-28T21:29:27.049Z"
+    "updatedAt": "2026-11-28T21:30:13.712Z"
   },
   {
     "id": "prueba-mx02cskr",
@@ -71,6 +71,6 @@
     "lockPack": true,
     "publishedId": "prueba-2026-11-27",
     "instanceId": "",
-    "updatedAt": "2026-11-28T21:29:27.049Z"
+    "updatedAt": "2026-11-28T21:30:13.712Z"
   }
 ]
