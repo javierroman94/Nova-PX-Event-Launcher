@@ -63,8 +63,8 @@
         const time = p.play && p.play.total ? ` · ${T.texto(p.play.total)} jugado` : '';
         s.title = `${p.title} — Minecraft ${p.mcVersion}${time}\nTecla ${i + 1} para elegirlo, Enter para jugar`;
         s.setAttribute('aria-label', `${p.title}, tecla ${i + 1}`);
+        // Primer clic elige, segundo clic juega (no hay manejador de doble clic: lanzaría dos veces).
         s.addEventListener('click', () => (selected === i ? play() : pick(i)));
-        s.addEventListener('dblclick', play);
       } else {
         s.disabled = true;
         s.classList.add('empty');
@@ -82,9 +82,13 @@
     $('nb-pick').textContent = slots[i].title;
     $('nb-pick-hint').hidden = false;
   }
+  // Un solo arranque a la vez: clics o Enter repetidos en los próximos 5 s no lanzan otra copia.
+  let startedAt = 0;
   function play() {
     const p = slots[selected];
-    if (p && typeof playPack === 'function') playPack(p.id);
+    if (!p || typeof playPack !== 'function' || Date.now() - startedAt < 5000) return;
+    startedAt = Date.now();
+    playPack(p.id);
   }
 
   // Teclas 1-9 eligen la casilla y Enter juega. Nunca mientras escribes o con una ventana encima.
