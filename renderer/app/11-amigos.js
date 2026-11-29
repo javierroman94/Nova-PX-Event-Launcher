@@ -138,7 +138,7 @@ function paintMe(r) {
   box.replaceChildren();
   const me = r.me || {};
   const top = el('div', 'fr-me-top');
-  top.append(head3d({ nick: me.nick || 'Steve' }, 40));
+  top.append(head3d({ nick: me.nick || (currentUser && currentUser.name) || '' }, 40));
   const who = el('div', 'fr-me-who');
   const name = el('strong', 'pii', me.nick || '');
   if (me.verified) name.append(verifiedBadge());

@@ -1694,7 +1694,9 @@ function head3d(p, size) {
     });
   };
   const nick = String(p.nick || '').trim();
-  textureFor({ ...p, nick: nick || 'Steve' })
+  // Sin nick se usa MHF_Steve (la cuenta de Mojang con la skin por defecto). «Steve» es un jugador
+  // real con su propia skin, y por eso aparecía una cabeza ajena.
+  textureFor({ ...p, nick: nick || 'MHF_Steve' })
     .then((r) => (r && r.dataUrl ? loadImageUrl(r.dataUrl).then(paint) : loadImageUrl('images/logo.png').then(paint)))
     .catch(() => loadImageUrl('images/logo.png').then(paint).catch(() => {}));
   return wrap;

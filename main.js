@@ -1472,13 +1472,15 @@ ipcMain.handle('friends:list', async () => {
     friendsLib.save(FRIENDS_FILE, []);
   }
   const r = await amigos.call('sync', { playing: launching, act: presenceActivity() });
-  if (!r.ok) return { ...base, reachable: false, error: FRIEND_ERRORS[r.error] || '' };
+  // Aunque el servidor falle, la tarjeta «tú» muestra tu nick y tu skin, no la de otro jugador.
+  const me = { nick: session.name, premium: session.mode === 'premium' };
+  if (!r.ok) return { ...base, reachable: false, error: FRIEND_ERRORS[r.error] || '', me };
   const d = r.data;
   amigos.afterSync(d);
   return {
     ...base, friends: d.friends || [], incoming: d.incoming || [], outgoing: d.outgoing || [], now: d.now,
     blocked: d.blocked || [], invites: d.invites || [], party: d.party || null, partyInvites: d.partyInvites || [],
-    me: { ...(d.me || {}), nick: session.name, premium: session.mode === 'premium' }, muted: readSettings().mutedFriends || []
+    me: { ...(d.me || {}), ...me }, muted: readSettings().mutedFriends || []
   };
 });
 ipcMain.handle('friends:add', async (_e, nick) => {
