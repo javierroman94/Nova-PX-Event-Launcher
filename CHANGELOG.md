@@ -2,6 +2,14 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.0.196
+- Nuevo Inicio: «Tus partidas» muestra tus perfiles con su portada y el tiempo que jugaste en cada uno (últimas dos semanas y total).
+- Barra de abajo en todo el launcher: tus 9 últimos perfiles como en la barra de Minecraft (teclas 1 a 9 para elegir y Enter para jugar), lo que se está descargando y tus amigos conectados con sus mensajes.
+- Pexy te avisa: los mensajes, solicitudes e invitaciones de amigos salen con Pexy y un botón para responder o ver.
+- Amigos: accesos rápidos de chat arriba, grupos con contador y los que están jugando destacados. En tu tarjeta ya sale tu propia cabeza (antes podía salir la de otro jugador).
+- Nova PX se abre al iniciar Windows y, al cerrar la ventana, sigue junto al reloj para avisarte de amigos y eventos. Se puede apagar en Ajustes → Inicio y bandeja.
+- Microsoft Store: arreglado el paquete que Microsoft rechazaba; desde esta versión la Store también recibe las actualizaciones.
+
 ## 1.0.195
 - Arreglo: en el tema Nova los botones principales («Aceptar», «Agregar», «Crear party», «Guardar»…) se veían transparentes y casi no se leían. Ya vuelven a tener su color.
 
