@@ -2,6 +2,13 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.0.194
+- Pexy en 3D: el panda ahora es un modelo 3D que camina, corre, baila, come, duerme y parpadea según lo que hace y cómo se siente. Puedes elegir su diseño en el armario: Rosa (el original) o Sudadera (blanco y negro con sudadera morada). Los accesorios se le ven puestos.
+- Pexy tiene felicidad y una personalidad propia (juguetón, glotón, dormilón o cariñoso) que le hace disfrutar más una acción. La experiencia que da cada día tiene un tope, para que no se pueda subir de nivel solo con clics.
+- Cuatro minijuegos con Pexy 3D: Lluvia de estrellas (nuevo), Bambú saltarín, Memoria y Carrera. Se juegan también con el teclado.
+- Estilo visual más pulido: bordes, sombras y botones más uniformes en todo el launcher. Si tienes activada la opción de reducir animaciones, se respeta.
+- Desde esta versión el launcher también se envía a Microsoft Store.
+
 ## 1.0.193
 - Evento: el «logo» ahora es el título en imagen. Reemplaza al nombre en grande del evento (por ejemplo «Murder Mistery»), con un control de tamaño en Administración, y la descripción queda debajo sin taparse. Ya no se muestra a la derecha de la portada.
 - Amigos: las cabezas de los jugadores ya no tapan el texto de abajo y el botón «Agregar» muestra su texto dentro.
