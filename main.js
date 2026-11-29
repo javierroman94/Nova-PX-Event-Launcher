@@ -15,6 +15,7 @@ permisosLib.gatePermisos(ipcMain, () => adminPerms());
 const crypto = require('crypto');
 // Librerías pesadas: se cargan la primera vez que se usan, no al abrir (arranque ~0,4 s más rápido).
 let mclcCache = null;
+const precarga = require('./lib/precarga');
 const mclc = () => mclcCache || (mclcCache = require('minecraft-launcher-core'));
 const { Auth } = require('msmc');
 let updaterCache = null;
@@ -161,7 +162,9 @@ function defaultSettings() {
     // Como otros launchers: abre con Windows (en la bandeja, sin ventana) y al cerrar sigue en la bandeja.
     startWithWindows: true,
     closeToTray: true,
-    trayNoticeShown: false
+    trayNoticeShown: false,
+    autoPreload: true,
+    downloadLimitMbps: 0 // 0 = sin límite
   };
 }
 
@@ -219,7 +222,9 @@ function cleanSettings(s) {
     mutedFriends: (Array.isArray(s.mutedFriends) ? s.mutedFriends : []).map(String).filter((n) => /^[A-Za-z0-9_]{3,16}$/.test(n)).slice(-200),
     startWithWindows: s.startWithWindows !== false,
     closeToTray: s.closeToTray !== false,
-    trayNoticeShown: s.trayNoticeShown === true
+    trayNoticeShown: s.trayNoticeShown === true,
+    autoPreload: s.autoPreload !== false,
+    downloadLimitMbps: [0, 1, 2, 5, 10, 20, 50].includes(Number(s.downloadLimitMbps)) ? Number(s.downloadLimitMbps) : 0
   };
 }
 
@@ -374,7 +379,7 @@ function pushLog(source, raw) {
 }
 
 /* ---------- contraseña de instalación y mods: ahora en lib/main/contrasena-de-instalacion-y-mods.js ---------- */
-const { keyStore, downloadBuffer, installMods } = require('./lib/main/contrasena-de-instalacion-y-mods')({ memoryKeys, safeStorage, fs, KEYS_FILE, path, fetchWithTimeout, send, packInstall, app, instanceId });
+const { keyStore, downloadBuffer, installMods, preloadMods } = require('./lib/main/contrasena-de-instalacion-y-mods')({ memoryKeys, safeStorage, fs, KEYS_FILE, path, fetchWithTimeout, send, packInstall, app, instanceId });
 
 /* ---------- loader (Fabric): ahora en lib/main/loader-fabric.js ---------- */
 const { ensureFabric } = require('./lib/main/loader-fabric')({ loaders, fetchJson, path, GAME_DIR, fs });
@@ -709,6 +714,8 @@ app.whenReady().then(() => {
   setTimeout(setupUpdater, 5000); // busca actualizaciones cuando la ventana ya está abierta
   setTimeout(checkEventNotifications, 15000);
   setInterval(checkEventNotifications, 60000);
+  setTimeout(autoPreload, 60 * 1000).unref();
+  setInterval(autoPreload, 30 * 60 * 1000).unref();
 });
 
 app.on('window-all-closed', () => {
@@ -3504,6 +3511,131 @@ const nova = require('./lib/main/ipc-nova')({
   novaPub: NOVA_PUB, novaObligatoria: NOVA_OBLIGATORIA, ipcMain, fs, path, app, readModpacks, writeModpacks, packRoot, loadData, send, pushLog, apiRequest, downloadBuffer, novaLib, assertEditable
 });
 
+/* ---------- precarga del evento (como Epic o Battle.net) ---------- */
+// Baja antes de que empiece todo lo que necesita el evento, para entrar al instante cuando abra.
+let preloadJob = null; // promesa en curso
+let preloadState = { state: 'none' }; // none | running | done | partial | need-password | error
+function setPreloadState(st) {
+  preloadState = { ...st, at: Date.now() };
+  send('preload:state', preloadState);
+}
+async function runPreload({ password = '', auto = false } = {}) {
+  if (preloadJob) return preloadJob;
+  if (launching) throw new Error('Cierra Minecraft antes de precargar el evento.');
+  preloadJob = (async () => {
+    const status = (text) => { send('preload:status', { text }); };
+    try {
+      setPreloadState({ state: 'running', text: 'Leyendo el evento…' });
+      const manifest = await loadData('manifest');
+      const estado = require('./lib/evento-estado').estadoEfectivo(manifest.event);
+      if (estado === 'ended') throw new Error('Este evento ya terminó.');
+      const eventDir = instanceDir(GAME_DIR, manifest);
+      if (precarga.estaPrecargado(eventDir, manifest)) { setPreloadState({ state: 'done' }); return preloadState; }
+      const loaderType = String((manifest.loader && manifest.loader.type) || 'vanilla').toLowerCase();
+      if (!loaders.SUPPORTED_LOADERS.includes(loaderType)) throw new Error(`El loader "${loaderType}" todavía no está soportado.`);
+      fs.mkdirSync(eventDir, { recursive: true });
+      // 1. Mods (primero, porque pueden pedir la contraseña).
+      status('Bajando los mods del evento…');
+      const m = await preloadMods(manifest, password, eventDir);
+      // 2. Java, loader y Minecraft.
+      const st = readSettings();
+      status('Preparando Java…');
+      const javaPath = await preferJavaw(await resolveJava(manifest, loaderType, st));
+      const { customId, forgeInstaller } = await prepareLoader({ manifest, loaderType, pack: null, eventDir, javaPath, status });
+      status('Bajando Minecraft…');
+      await precarga.precargarMinecraft(mclc().Client, {
+        root: GAME_DIR,
+        version: { number: manifest.minecraftVersion, type: 'release', ...(customId ? { custom: customId } : {}) },
+        overrides: { gameDirectory: eventDir, maxSockets: 8 },
+        memory: { max: `${st.ramGb}G`, min: '1G' },
+        ...(forgeInstaller ? { forge: forgeInstaller } : {}),
+        ...(javaPath ? { javaPath } : {})
+      }, {
+        onProgress: (e) => send('preload:progress', { type: e.type, task: e.task, total: e.total }),
+        onDebug: (t) => pushLog('launcher', t)
+      });
+      precarga.escribirMarca(eventDir, manifest, { mods: m.mods });
+      if (!m.mods && /contrasena/.test(m.motivo)) setPreloadState({ state: 'need-password', wrong: m.motivo === 'contrasena-incorrecta' });
+      else setPreloadState({ state: m.mods ? 'done' : 'partial' });
+      pushLog('launcher', `[Nova] Precarga ${auto ? 'automática ' : ''}del evento terminada${m.mods ? '' : ' (sin los mods protegidos)'}.`);
+      return preloadState;
+    } catch (err) {
+      setPreloadState({ state: 'error', error: cleanErr(err) });
+      throw err;
+    } finally {
+      preloadJob = null;
+    }
+  })();
+  return preloadJob;
+}
+const cleanErr = (err) => String((err && err.message) || err || 'Error').replace(/^Error:\s*/, '').slice(0, 300);
+ipcMain.handle('preload:start', async (_e, p = {}) => {
+  const password = typeof (p && p.password) === 'string' ? p.password.slice(0, 200) : '';
+  return runPreload({ password });
+});
+ipcMain.handle('preload:state', async () => {
+  if (preloadJob || preloadState.state === 'error' || preloadState.state === 'need-password') return preloadState;
+  try {
+    const manifest = await loadData('manifest');
+    const mark = precarga.leerMarca(instanceDir(GAME_DIR, manifest));
+    if (mark && mark.clave === precarga.claveEvento(manifest)) return { state: mark.mods ? 'done' : 'partial', at: Date.parse(mark.at) || 0 };
+  } catch {}
+  return { state: 'none' };
+});
+// Precarga automática: 3 días antes del evento, en segundo plano y sin molestar (si no hay partida abierta).
+async function autoPreload() {
+  try {
+    if (launching || preloadJob || readSettings().autoPreload === false) return;
+    const manifest = await loadData('manifest');
+    if (!precarga.debeAutoPrecargar(manifest.event)) return;
+    const eventDir = instanceDir(GAME_DIR, manifest);
+    const mark = precarga.leerMarca(eventDir);
+    if (mark && mark.clave === precarga.claveEvento(manifest)) return; // ya se hizo (completa o sin los mods protegidos)
+    await runPreload({ auto: true });
+  } catch {}
+}
+
+// Prepara el loader (Fabric, Quilt, Forge, NeoForge u OptiFine). Lo usan Jugar y la precarga del evento.
+async function prepareLoader({ manifest, loaderType, pack, eventDir, javaPath, status }) {
+  let customId = null;
+  let forgeInstaller = null;
+  if (pack && pack.preset === 'optifine' && loaderType === 'vanilla') {
+    customId = await ensureOptiFine(pack, javaPath);
+  } else if (loaderType === 'fabric') {
+    if (pack && pack.preset === 'nova') {
+      await fixNovaMods(eventDir, manifest.minecraftVersion);
+      try { await nova.autoGraphics(eventDir, manifest.minecraftVersion); } catch (err) { pushLog('launcher', `[Nova] No se pudieron ajustar los gráficos: ${err.message}`); }
+    }
+    status('Preparando Fabric…');
+    customId = await ensureFabric(manifest.minecraftVersion, manifest.loader.version);
+  } else if (loaderType === 'quilt') {
+    status('Preparando Quilt…');
+    customId = await ensureQuilt(manifest.minecraftVersion, manifest.loader.version);
+  } else if (loaderType === 'forge') {
+    status('Preparando Forge…');
+    forgeInstaller = await ensureForge(manifest.minecraftVersion, manifest.loader.version);
+    const finfo = forgeInstallerInfo(forgeInstaller);
+    if (finfo && finfo.bootstrap) {
+      customId = await installForgeClient(forgeInstaller, finfo, manifest.minecraftVersion, javaPath);
+      forgeInstaller = null;
+    }
+  } else if (loaderType === 'neoforge') {
+    status('Preparando NeoForge…');
+    forgeInstaller = await ensureNeoForge(manifest.minecraftVersion, manifest.loader.version);
+    const ninfo = forgeInstallerInfo(forgeInstaller);
+    if (ninfo && isNewForgeEra(manifest.minecraftVersion)) {
+      try {
+        customId = await installForgeClient(forgeInstaller, ninfo, manifest.minecraftVersion, javaPath, '--installClient');
+      } catch (err) {
+        if (!/unknown|unrecognized|no es una opci/i.test(String(err.message))) throw err;
+        customId = await installForgeClient(forgeInstaller, ninfo, manifest.minecraftVersion, javaPath, '--install-client');
+      }
+      forgeInstaller = null;
+    }
+  }
+  return { customId, forgeInstaller };
+}
+
 ipcMain.handle('game:launch', async (_e, opts = {}) => {
   // Si este modpack recuerda una cuenta, se cambia a ella antes de jugar.
   if (opts.modpackId && !launching) {
@@ -3522,6 +3654,8 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
   }
   if (!session) throw new Error('Primero inicia sesión.');
   if (launching) throw new Error('El juego ya se está iniciando.');
+  // Si se está precargando el evento, se espera a que termine (lo que ya bajó no se vuelve a bajar).
+  if (preloadJob) { send('game:status', { text: 'Terminando la precarga…' }); await preloadJob.catch(() => {}); }
   await freshPremium();
   await refreshRemote();
   const blocked = remote.blockReason(remoteCfg, app.getVersion(), { admin: await adminEligible() });
@@ -3581,42 +3715,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
     const st = packs.mergeSettings(readSettings(), pack && pack.settings);
     const javaPath = await preferJavaw(await resolveJava(manifest, loaderType, st));
 
-    let customId = null;
-    let forgeInstaller = null;
-    if (pack && pack.preset === 'optifine' && loaderType === 'vanilla') {
-      customId = await ensureOptiFine(pack, javaPath);
-    } else if (loaderType === 'fabric') {
-      if (pack && pack.preset === 'nova') {
-        await fixNovaMods(eventDir, manifest.minecraftVersion);
-        try { await nova.autoGraphics(eventDir, manifest.minecraftVersion); } catch (err) { pushLog('launcher', `[Nova] No se pudieron ajustar los gráficos: ${err.message}`); }
-      }
-      send('game:status', { text: 'Preparando Fabric…' });
-      customId = await ensureFabric(manifest.minecraftVersion, manifest.loader.version);
-    } else if (loaderType === 'quilt') {
-      send('game:status', { text: 'Preparando Quilt…' });
-      customId = await ensureQuilt(manifest.minecraftVersion, manifest.loader.version);
-    } else if (loaderType === 'forge') {
-      send('game:status', { text: 'Preparando Forge…' });
-      forgeInstaller = await ensureForge(manifest.minecraftVersion, manifest.loader.version);
-      const finfo = forgeInstallerInfo(forgeInstaller);
-      if (finfo && finfo.bootstrap) {
-        customId = await installForgeClient(forgeInstaller, finfo, manifest.minecraftVersion, javaPath);
-        forgeInstaller = null;
-      }
-    } else if (loaderType === 'neoforge') {
-      send('game:status', { text: 'Preparando NeoForge…' });
-      forgeInstaller = await ensureNeoForge(manifest.minecraftVersion, manifest.loader.version);
-      const ninfo = forgeInstallerInfo(forgeInstaller);
-      if (ninfo && isNewForgeEra(manifest.minecraftVersion)) {
-        try {
-          customId = await installForgeClient(forgeInstaller, ninfo, manifest.minecraftVersion, javaPath, '--installClient');
-        } catch (err) {
-          if (!/unknown|unrecognized|no es una opci/i.test(String(err.message))) throw err;
-          customId = await installForgeClient(forgeInstaller, ninfo, manifest.minecraftVersion, javaPath, '--install-client');
-        }
-        forgeInstaller = null;
-      }
-    }
+    const { customId, forgeInstaller } = await prepareLoader({ manifest, loaderType, pack, eventDir, javaPath, status: (text) => send('game:status', { text }) });
     if (customId && (loaderType === 'forge' || loaderType === 'neoforge')) pushLog('launcher', `[Nova] ${loaderType === 'forge' ? 'Forge' : 'NeoForge'}: se lanza la versión instalada ${customId}.`);
     else if (forgeInstaller) pushLog('launcher', `[Nova] ${loaderType === 'forge' ? 'Forge' : 'NeoForge'}: se usa el motor clásico (ForgeWrapper) con ${path.basename(forgeInstaller)}.`);
 

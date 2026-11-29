@@ -306,7 +306,9 @@ function readSettingsForm() {
     notifyFriendsOnline: $('notify-friends-online').checked,
     gameBehavior: $('behavior').value,
     startWithWindows: $('start-with-windows').checked,
-    closeToTray: $('close-to-tray').checked
+    closeToTray: $('close-to-tray').checked,
+    autoPreload: $('auto-preload').checked,
+    downloadLimitMbps: Number($('download-limit').value) || 0
   };
 }
 
@@ -330,6 +332,8 @@ function fillSettingsForm(s) {
   $('behavior').value = s.gameBehavior;
   $('start-with-windows').checked = s.startWithWindows !== false;
   $('close-to-tray').checked = s.closeToTray !== false;
+  $('auto-preload').checked = s.autoPreload !== false;
+  $('download-limit').value = String(s.downloadLimitMbps || 0);
   $('res-w').disabled = $('res-h').disabled = s.fullscreen;
 }
 

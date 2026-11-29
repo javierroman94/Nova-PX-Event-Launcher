@@ -16,6 +16,12 @@ contextBridge.exposeInMainWorld('api', {
   winOverlay: (c) => ipcRenderer.invoke('win:overlay', c),
   openLink: (url) => ipcRenderer.invoke('link:open', url),
   serverStatus: () => ipcRenderer.invoke('server:status'),
+  // precarga del evento
+  preloadStart: (password) => ipcRenderer.invoke('preload:start', { password: typeof password === 'string' ? password : '' }),
+  preloadState: () => ipcRenderer.invoke('preload:state'),
+  onPreloadState: (cb) => ipcRenderer.on('preload:state', (_e, d) => cb(d)),
+  onPreloadStatus: (cb) => ipcRenderer.on('preload:status', (_e, d) => cb(d)),
+  onPreloadProgress: (cb) => ipcRenderer.on('preload:progress', (_e, d) => cb(d)),
 
   getChangelog: () => ipcRenderer.invoke('app:changelog'),
   // plugins propios (administración)

@@ -233,6 +233,11 @@
           <div class="soon-info">
             <strong id="soon-when">Fecha por anunciar</strong>
             <span id="soon-note">El botón Jugar se activa cuando empiece el evento. Mientras tanto puedes preparar tu cuenta y tus ajustes.</span>
+            <div class="preload-row" id="preload-row">
+              <button type="button" id="preload-btn" class="preload-btn">Precargar ahora</button>
+              <span id="preload-text" class="preload-text">Baja el evento antes para entrar al instante.</span>
+              <progress id="preload-progress" value="0" max="100" hidden></progress>
+            </div>
           </div>
         </div>
         <div class="hero-play">
@@ -1613,6 +1618,23 @@
           <small class="muted">Para cerrarlo del todo: clic derecho en el icono de la bandeja y «Salir».</small>
         </fieldset>
         <fieldset>
+          <legend>Descargas</legend>
+          <label class="check"><input id="auto-preload" type="checkbox" /> Precargar los eventos solos, 3 días antes de que empiecen</label>
+          <div class="field">
+            <label for="download-limit">Límite de velocidad de descarga</label>
+            <select id="download-limit">
+              <option value="0">Sin límite</option>
+              <option value="1">1 MB/s</option>
+              <option value="2">2 MB/s</option>
+              <option value="5">5 MB/s</option>
+              <option value="10">10 MB/s</option>
+              <option value="20">20 MB/s</option>
+              <option value="50">50 MB/s</option>
+            </select>
+          </div>
+          <small class="muted">Con un límite, el resto de la casa sigue teniendo internet mientras bajas un modpack grande.</small>
+        </fieldset>
+        <fieldset>
           <legend>Discord</legend>
           <label class="check"><input id="discord-rpc" type="checkbox" /> Mostrar mi actividad en Discord (qué modpack juegas)</label>
           <small class="muted">Tus amigos de Discord ven que estás jugando con Nova PX. Puedes apagarlo cuando quieras.</small>
@@ -1787,6 +1809,7 @@
   <script src="app/11-amigos.js"></script>
   <script src="tiempo-jugado.js"></script>
   <script src="app/12-nova-ui.js"></script>
+  <script src="app/13-eventos.js"></script>
   <script src="app/99-iniciar.js"></script>
   <script src="versions.js"></script>
   <script src="topbar.js"></script>
