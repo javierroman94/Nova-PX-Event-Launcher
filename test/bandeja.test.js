@@ -19,4 +19,6 @@ assert.match(main, /label: 'Salir', click: \(\) => \{ quitting = true; app\.quit
 assert.match(main, /startWithWindows: s\.startWithWindows !== false/);
 assert.match(main, /closeToTray: s\.closeToTray !== false/);
 assert.ok(html.includes('id="start-with-windows"') && html.includes('id="close-to-tray"'));
+// La actualización silenciosa vuelve a comprobar que la ventana sigue escondida al cumplirse el plazo.
+assert.match(main, /setTimeout\(\(\) => \{ if \(hidden\(\) && !launching\) \{ quitting = true; updater\(\)\.quitAndInstall\(true, true\); \} \}/);
 console.log('bandeja: ok');
