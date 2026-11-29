@@ -11,6 +11,9 @@ module.exports = {
     ...base.appx,
     identityName: process.env.STORE_IDENTITY_NAME || tienda.identityName,
     publisher: process.env.STORE_PUBLISHER || tienda.publisher,
-    publisherDisplayName: process.env.STORE_PUBLISHER_DISPLAY_NAME || tienda.publisherDisplayName
+    publisherDisplayName: process.env.STORE_PUBLISHER_DISPLAY_NAME || tienda.publisherDisplayName,
+    // La Store rechaza paquetes .msix con MinVersion <= 10.0.17134.0 (electron-builder pone 10.0.14316.0).
+    minVersion: tienda.minVersion,
+    maxVersionTested: tienda.maxVersionTested
   }
 };

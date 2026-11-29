@@ -7,7 +7,10 @@ const t = require('../tools/tienda');
 const TIENDA = require('../build/microsoft-store.json');
 
 // Manifiesto real del paquete 1.0.108 que se publicó en la Store (generado por electron-builder).
-const xml = fs.readFileSync(path.join(__dirname, 'fixtures', 'AppxManifest-tienda.xml'), 'utf8');
+const xmlOriginal = fs.readFileSync(path.join(__dirname, 'fixtures', 'AppxManifest-tienda.xml'), 'utf8');
+// El 1.0.108 se subió como .appx con MinVersion 10.0.14316.0; como .msix la Store lo rechaza (pasó con la 1.0.195).
+assert.ok(t.revisarManifiesto(xmlOriginal, '1.0.108').errores.some((e) => /MinVersion/.test(e)));
+const xml = xmlOriginal.replace(/MinVersion="[^"]*"/, `MinVersion="${TIENDA.minVersion}"`);
 
 assert.strictEqual(t.versionStore('1.0.193'), '1.0.193.0');
 assert.throws(() => t.versionStore('1.0'), /inválida/);
@@ -60,6 +63,8 @@ assert.throws(() => t.decidir({}, '1.0.193'), /estado/);
   assert.strictEqual(cfg.appx.identityName, TIENDA.identityName);
   assert.strictEqual(cfg.appx.publisher, TIENDA.publisher);
   assert.deepStrictEqual(cfg.win.target, [{ target: 'appx', arch: ['x64'] }]);
+  assert.strictEqual(cfg.appx.minVersion, TIENDA.minVersion);
+  assert.ok(t.compararVersion(TIENDA.minVersion, '10.0.17134.0') > 0);
   assert.match(TIENDA.productId, /^9[A-Z0-9]{11}$/);
 }
 
