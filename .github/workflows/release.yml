@@ -69,6 +69,21 @@ jobs:
       - name: Verificar la etiqueta
         run: node tools/verificar-etiqueta.js "${{ needs.etiquetar.outputs.tag }}"
 
+      # Crea la publicación UNA vez antes de compilar. Si cada compilación (Windows y Linux)
+      # la creara por su cuenta, pueden salir dos publicaciones con la misma etiqueta y
+      # «la última» quedarse sin el .exe ni latest.yml (pasó en la 1.0.194).
+      - name: Crear la publicación
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.etiquetar.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "La publicación $TAG ya existe."
+          else
+            node tools/notas-version.js "${TAG#v}" > notas.md
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notas.md
+          fi
+
   release:
     needs: [etiquetar, verificar]
     if: needs.etiquetar.outputs.tag != ''
