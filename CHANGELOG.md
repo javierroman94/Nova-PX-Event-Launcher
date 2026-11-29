@@ -2,6 +2,9 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.0.195
+- Arreglo: en el tema Nova los botones principales («Aceptar», «Agregar», «Crear party», «Guardar»…) se veían transparentes y casi no se leían. Ya vuelven a tener su color.
+
 ## 1.0.194
 - Pexy en 3D: el panda ahora es un modelo 3D que camina, corre, baila, come, duerme y parpadea según lo que hace y cómo se siente. Puedes elegir su diseño en el armario: Rosa (el original) o Sudadera (blanco y negro con sudadera morada). Los accesorios se le ven puestos.
 - Pexy tiene felicidad y una personalidad propia (juguetón, glotón, dormilón o cariñoso) que le hace disfrutar más una acción. La experiencia que da cada día tiene un tope, para que no se pueda subir de nivel solo con clics.
