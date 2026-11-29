@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('api', {
   getData: (name) => ipcRenderer.invoke('data:get', name),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (s) => ipcRenderer.invoke('settings:save', s),
+  autostartSupported: () => ipcRenderer.invoke('app:autostart-supported'),
   systemInfo: () => ipcRenderer.invoke('system:info'),
   systemStorage: () => ipcRenderer.invoke('system:storage'),
   modpackSyncSettings: () => ipcRenderer.invoke('modpacks:syncSettings'),
