@@ -58,3 +58,21 @@
   window.api.preloadState().then(pintar).catch(() => {});
   window.novaPreloadState = () => estado;
 })();
+
+/* ---------- recordatorio de Pexy antes del evento (como Riot o Battle.net) ---------- */
+(function () {
+  if (!window.api.onEventReminder) return;
+  window.api.onEventReminder((d) => {
+    if (!d || !d.title) return;
+    const empezo = d.key === 'start';
+    const abrir = () => { try { goTo('home'); } catch {} };
+    const accion = empezo
+      ? () => { abrir(); const b = document.getElementById('play-btn'); if (b && !b.disabled) b.click(); }
+      : abrir;
+    if (typeof window.pexyToast === 'function') {
+      window.pexyToast({ title: String(d.title).slice(0, 80), text: String(d.body || '').slice(0, 140), label: empezo ? 'Jugar' : 'Ver evento', run: accion });
+    } else {
+      toast(String(d.title).slice(0, 80), 'info');
+    }
+  });
+})();

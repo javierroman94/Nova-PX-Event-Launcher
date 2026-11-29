@@ -2746,7 +2746,7 @@ ipcMain.handle('instance:log', (_e, id) => {
 const notified = new Set();
 async function checkEventNotifications() {
   try {
-    if (!readSettings().notifyEvents || !Notification.isSupported()) return;
+    if (!readSettings().notifyEvents) return;
     const manifest = await loadData('manifest');
     const ev = manifest.event || {};
     // Un evento finalizado no avisa aunque su fecha siga puesta.
@@ -2755,13 +2755,19 @@ async function checkEventNotifications() {
     if (!at) return;
     const left = at - Date.now();
     const name = ev.name || 'El evento';
+    // Aviso del sistema (sirve con el launcher en la bandeja) y aviso de Pexy dentro del launcher.
     const fire = (key, title, body) => {
       const id = `${at}:${key}`;
       if (notified.has(id)) return;
       notified.add(id);
-      new Notification({ title, body, silent: false }).show();
+      send('event:reminder', { key, title, body });
+      if (!Notification.isSupported()) return;
+      const n = new Notification({ title, body, silent: false });
+      n.on('click', () => { if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus(); } else createWindow(); });
+      n.show();
     };
     if (left <= 0 && left > -30 * 60000) fire('start', `${name} ya empezó`, 'Abre el launcher y entra a jugar.');
+    else if (left > 0 && left <= 15 * 60000) fire('15min', `${name} empieza en ${Math.max(1, Math.ceil(left / 60000))} min`, 'Prepárate: el botón Jugar se activa al empezar.');
     else if (left > 0 && left <= 60 * 60000) fire('hour', `${name} empieza en menos de 1 hora`, 'Ve preparando el launcher.');
   } catch {}
 }

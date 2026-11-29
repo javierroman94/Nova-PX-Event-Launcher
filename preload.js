@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('api', {
   // precarga del evento
   preloadStart: (password) => ipcRenderer.invoke('preload:start', { password: typeof password === 'string' ? password : '' }),
   preloadState: () => ipcRenderer.invoke('preload:state'),
+  onEventReminder: (cb) => ipcRenderer.on('event:reminder', (_e, d) => cb(d)),
   onPreloadState: (cb) => ipcRenderer.on('preload:state', (_e, d) => cb(d)),
   onPreloadStatus: (cb) => ipcRenderer.on('preload:status', (_e, d) => cb(d)),
   onPreloadProgress: (cb) => ipcRenderer.on('preload:progress', (_e, d) => cb(d)),
