@@ -165,8 +165,8 @@
       </section>
 
       <section aria-labelledby="continue-title" class="continue">
-        <h2 id="continue-title">Continuar</h2>
-        <div id="continue-list" class="continue-list"></div>
+        <h2 id="continue-title"><span class="nv-star" aria-hidden="true"></span>Tus partidas <small class="muted">Teclas 1 a 9 para elegir desde la barra de abajo</small></h2>
+        <div id="continue-list" class="continue-list tp-shelf"></div>
       </section>
 
         <section aria-labelledby="news-title" class="home-news">
@@ -1432,6 +1432,13 @@
       <div id="account-msg" class="msg" role="status"></div>
       <button id="logout-btn" class="ghost" hidden>Cerrar sesión</button>
     </section>
+    <!-- Barra inferior: barra rápida (teclas 1-9 y Enter), lo que se está preparando y tus amigos. -->
+    <footer id="novabar" class="novabar" aria-label="Barra rápida">
+      <div id="nb-hot" class="nb-hot" role="group" aria-label="Tus últimos perfiles"></div>
+      <div id="nb-pick-box" class="nb-pick"><strong id="nb-pick"></strong><span id="nb-pick-hint" class="muted" hidden>Enter para jugar · Esc para soltar</span></div>
+      <div id="nb-dl" class="nb-dl" hidden><strong id="nb-dl-title"></strong><span id="nb-dl-status" class="muted"></span><progress id="nb-progress" max="100" value="0" hidden></progress></div>
+      <button id="nb-friends" class="nb-friends" type="button" hidden><span id="nb-friends-dot" class="nb-dot" aria-hidden="true"></span><span id="nb-friends-text">Amigos</span><span id="nb-friends-badge" class="nb-badge" hidden></span></button>
+    </footer>
   </main>
 
   <!-- Ajustes es una ventana superpuesta: va fuera de <main> (que contiene a sus hijos fijos) para cubrir toda la ventana, barra lateral incluida. -->
@@ -1778,6 +1785,8 @@
   <script src="app/09-ajustes-menu.js"></script>
   <script src="app/10-extras.js"></script>
   <script src="app/11-amigos.js"></script>
+  <script src="tiempo-jugado.js"></script>
+  <script src="app/12-nova-ui.js"></script>
   <script src="app/99-iniciar.js"></script>
   <script src="versions.js"></script>
   <script src="topbar.js"></script>

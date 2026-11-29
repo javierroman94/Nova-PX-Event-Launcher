@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeImage, safeStorage: electronSafeStorage, Notification } = require('electron');
+const tiempoJugado = require('./renderer/tiempo-jugado');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
@@ -78,6 +79,7 @@ let session = null; // { mode, name, uuid, auth }
 let launching = false;
 let currentTarget = null; // qué se está jugando: { kind: 'event' | 'pack', title, icon }
 let gameStartedAt = 0;
+let gamePackId = ''; // perfil en juego, para sumarle su tiempo jugado
 let pendingClose = null; // resultado de la última partida, por si la ventana estaba cerrada
 let pendingSkin = null; // skin elegida en el selector, aún sin subir a Mojang
 let lastProfile = null;
@@ -3701,6 +3703,12 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
           const current = readSettings();
           writeSettings({ ...current, playSeconds: current.playSeconds + seconds });
         } catch {}
+        // Y al perfil que se jugó (Inicio muestra «últimas dos semanas» y el total).
+        if (gamePackId) {
+          const id = gamePackId;
+          try { writeModpacks(readModpacks().map((x) => (x.id === id ? { ...x, play: tiempoJugado.sumar(x.play, seconds) } : x))); } catch {}
+        }
+        gamePackId = '';
       }
       // Si la ventana estaba cerrada (modo bandeja), se recrea y recibe el aviso cuando termina de cargar.
       const windowWasOpen = !!mainWindow && !mainWindow.isDestroyed();
@@ -3739,6 +3747,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
     // Se anota el proceso del juego en la carpeta temporal: así otra limpieza no le borra los mods en plena partida.
     try { if (currentRunDir && child.pid) modsPx.markRunGame(currentRunDir, child.pid); } catch {}
     gameStartedAt = Date.now();
+    gamePackId = pack ? pack.id : '';
     currentTarget = pack
       ? { kind: 'pack', title: pack.title, icon: pack.icon || '' }
       : { kind: 'event', title: (manifest.event && manifest.event.name) || 'Evento', icon: '' };

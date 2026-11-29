@@ -27,6 +27,7 @@ const refreshSoon = () => { clearTimeout(fr.timer); fr.timer = setTimeout(friend
 function paintAllFriends() {
   const r = fr.data;
   if (window.paintHomeFriends && r) window.paintHomeFriends(r);
+  if (window.novaBarFriends) window.novaBarFriends(r);
   paintBadge();
   if ($('page-friends').classList.contains('active')) paintFriendsPage();
 }
@@ -323,11 +324,32 @@ function paintList(r) {
     host.append(box);
     return;
   }
-  const groups = [['playing', 'Jugando'], ['online', 'En línea'], ['away', 'Ausentes y ocupados'], ['offline', 'Desconectados']];
+  // Arriba, los chats a mano: quien te escribió y quien está conectado (cabezas grandes, como accesos rápidos).
+  if (!q) {
+    const quick = (r.friends || []).filter((f) => f.unread || f.online).sort((a, b) => (b.unread || 0) - (a.unread || 0) || Number(!!b.playing) - Number(!!a.playing)).slice(0, 7);
+    if (quick.length) {
+      const strip = el('div', 'fr-recent');
+      quick.forEach((f) => {
+        const b = el('button', 'fr-recent-item');
+        b.type = 'button';
+        b.title = `Chatear con ${f.nick}`;
+        const face = el('span', 'fr-recent-face');
+        face.append(head3d({ nick: f.nick }, 40));
+        if (f.unread) face.append(el('span', 'fr-recent-badge', String(Math.min(f.unread, 9))));
+        b.append(face, el('span', 'fr-recent-name pii', f.nick));
+        b.addEventListener('click', () => openChat(f));
+        strip.append(b);
+      });
+      host.append(strip);
+    }
+  }
+  const groups = [['playing', 'Jugando'], ['online', 'En línea'], ['away', 'Ausentes y ocupados'], ['offline', 'Sin conexión']];
   groups.forEach(([key, label]) => {
     const items = list.filter((f) => { const s = statusOf(f); return key === 'away' ? s === 'away' || s === 'dnd' : s === key; }).sort((a, b) => (b.unread || 0) - (a.unread || 0) || a.nick.localeCompare(b.nick));
     if (!items.length) return;
-    host.append(el('h3', 'fr-group', `${label} · ${items.length}`));
+    const h = el('h3', `fr-group fr-group-${key}`);
+    h.append(el('span', '', label), el('span', 'fr-group-n', String(items.length)), el('span', 'fr-group-line'));
+    host.append(h);
     items.forEach((f) => host.append(friendRow(f, r)));
   });
   if (!list.length) host.append(el('p', 'muted', 'Ningún amigo coincide con la búsqueda.'));
@@ -387,11 +409,14 @@ window.api.onFriendsEvent((evt) => {
   const from = evt.from || '';
   const quiet = from && isMuted(from);
   const chatting = window.chatWithNick && window.chatWithNick() && from && window.chatWithNick().toLowerCase() === from.toLowerCase();
-  if (evt.t === 'msg' && !quiet && !chatting) toast(`💬 ${from} te escribió`, 'info');
-  if (evt.t === 'req') toast(`🤝 ${from} quiere ser tu amigo`, 'info');
-  if (evt.t === 'accepted') toast(`¡${from} aceptó tu solicitud!`, 'success');
-  if (evt.t === 'invite' && !quiet) toast(`🎮 ${from} te invita a jugar · mira Amigos`, 'info');
-  if (evt.t === 'party_inv' && !quiet) toast(`👥 ${from} te invitó a su party`, 'info');
+  // Los avisos de amigos los da Pexy (con botón para actuar); si no está, queda el aviso simple.
+  const say = (title, text, label, run) => (window.pexyToast ? window.pexyToast({ nick: from, title, text, label, run }) : toast(`${title} ${text}`, 'info'));
+  const toFriends = () => goTo('friends');
+  if (evt.t === 'msg' && !quiet && !chatting) say(from, 'te escribió', 'Responder', () => { goTo('friends'); const f = (fr.data && fr.data.friends || []).find((x) => x.nick === from) || { nick: from }; openChat(f); });
+  if (evt.t === 'req') say(from, 'quiere ser tu amigo', 'Ver', toFriends);
+  if (evt.t === 'accepted') say(from, 'aceptó tu solicitud', 'Chatear', toFriends);
+  if (evt.t === 'invite' && !quiet) say(from, evt.party ? 'avisa que tu party va a jugar' : 'te invita a jugar', 'Ver', toFriends);
+  if (evt.t === 'party_inv' && !quiet) say(from, 'te invitó a su party', 'Ver', toFriends);
   refreshSoon();
 });
 window.api.onFriendsOpen((o) => {
