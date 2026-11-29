@@ -629,9 +629,10 @@ function setupUpdater() {
     setUpdate({ state: 'ready', version: i.version });
     // Si el launcher vive en la bandeja (ventana escondida y sin jugar), nunca se «cierra» y la
     // actualización no se instalaría: se instala en silencio y vuelve a abrirse solo.
-    const hidden = !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible();
-    if (hidden && !launching && readSettings().closeToTray) {
-      setTimeout(() => { if (!launching) { quitting = true; updater().quitAndInstall(true, true); } }, 30 * 1000);
+    const hidden = () => !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible();
+    if (hidden() && !launching && readSettings().closeToTray) {
+      // Se vuelve a mirar al cumplirse el plazo: si en esos 30 s abriste el launcher o empezaste a jugar, no se toca.
+      setTimeout(() => { if (hidden() && !launching) { quitting = true; updater().quitAndInstall(true, true); } }, 30 * 1000);
     }
   });
   updater().on('update-not-available', () => setUpdate({ state: 'none' }));
