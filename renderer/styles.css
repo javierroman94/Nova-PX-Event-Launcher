@@ -4052,8 +4052,14 @@ main { animation: px-page-in .28s ease-out; }
 
 :root:not([data-theme="xp"]):not([data-theme="win7"]) button.primary,
 :root:not([data-theme="xp"]):not([data-theme="win7"]) .lp-play {
-  background-image: none;
   box-shadow: 0 5px 16px -12px var(--accent);
+}
+
+/* Quita el brillo de arriba, pero no en Nova: ahí el fondo del botón ES el degradado
+   y sin él el botón queda transparente con texto oscuro (pasó en la 1.0.194). */
+:root:not([data-theme="xp"]):not([data-theme="win7"]):not([data-theme="nova"]) button.primary,
+:root:not([data-theme="xp"]):not([data-theme="win7"]):not([data-theme="nova"]) .lp-play {
+  background-image: none;
 }
 
 :root:not([data-theme="xp"]):not([data-theme="win7"]) button:active:not(:disabled) {
