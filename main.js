@@ -155,7 +155,11 @@ function defaultSettings() {
     shareActivity: true,
     notifyFriends: true,
     notifyFriendsOnline: false,
-    mutedFriends: []
+    mutedFriends: [],
+    // Como otros launchers: abre con Windows (en la bandeja, sin ventana) y al cerrar sigue en la bandeja.
+    startWithWindows: true,
+    closeToTray: true,
+    trayNoticeShown: false
   };
 }
 
@@ -210,7 +214,10 @@ function cleanSettings(s) {
     shareActivity: s.shareActivity !== false,
     notifyFriends: s.notifyFriends !== false,
     notifyFriendsOnline: s.notifyFriendsOnline === true,
-    mutedFriends: (Array.isArray(s.mutedFriends) ? s.mutedFriends : []).map(String).filter((n) => /^[A-Za-z0-9_]{3,16}$/.test(n)).slice(-200)
+    mutedFriends: (Array.isArray(s.mutedFriends) ? s.mutedFriends : []).map(String).filter((n) => /^[A-Za-z0-9_]{3,16}$/.test(n)).slice(-200),
+    startWithWindows: s.startWithWindows !== false,
+    closeToTray: s.closeToTray !== false,
+    trayNoticeShown: s.trayNoticeShown === true
   };
 }
 
@@ -437,8 +444,14 @@ function lockWindow(wc) {
 }
 
 let windowShownBefore = false;
-function createWindow() {
+// Al arrancar con Windows se abre con --oculto: queda solo el icono en la bandeja hasta que lo abras.
+const START_HIDDEN_ARG = '--oculto';
+let quitting = false;
+app.on('before-quit', () => { quitting = true; });
+
+function createWindow(opts = {}) {
   mainWindow = new BrowserWindow({
+    show: opts.show !== false,
     width: 1120,
     height: 720,
     minWidth: 940,
@@ -483,6 +496,14 @@ function createWindow() {
       pendingClose = null;
     }
   });
+  // Con «seguir en la bandeja», la X esconde la ventana; «Salir» del icono cierra el launcher de verdad.
+  mainWindow.on('close', (e) => {
+    if (quitting || !readSettings().closeToTray) return;
+    e.preventDefault();
+    mainWindow.hide();
+    createTray();
+    trayNoticeOnce();
+  });
   mainWindow.on('closed', () => {
     mainWindow = null;
     // Si el jugador cierra la ventana en plena partida, queda un icono para volver a abrirla.
@@ -500,21 +521,58 @@ function showWindow() {
   mainWindow.focus();
 }
 
+function trayMenu() {
+  return Menu.buildFromTemplate([
+    { label: `Abrir ${config.launcherName}`, click: showWindow },
+    { type: 'separator' },
+    { label: 'Salir', click: () => { quitting = true; app.quit(); } }
+  ]);
+}
+
 function createTray() {
-  if (tray) return;
+  if (tray) {
+    tray.setToolTip(launching ? `${config.launcherName} (jugando)` : config.launcherName);
+    return;
+  }
   const image = nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 });
   tray = new Tray(image);
-  tray.setToolTip(`${config.launcherName} (jugando)`);
-  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Mostrar launcher', click: showWindow }]));
+  tray.setToolTip(launching ? `${config.launcherName} (jugando)` : config.launcherName);
+  tray.setContextMenu(trayMenu());
   tray.on('click', showWindow);
 }
 
+// El icono se queda si el jugador eligió «seguir en la bandeja»; si no, solo existe mientras juega.
 function destroyTray() {
-  if (tray) {
+  if (tray && !readSettings().closeToTray) {
     tray.destroy();
     tray = null;
+  } else if (tray) {
+    tray.setToolTip(config.launcherName);
   }
 }
+
+// La primera vez que la X deja el launcher en la bandeja, se avisa para que nadie piense que se cerró.
+function trayNoticeOnce() {
+  const s = readSettings();
+  if (s.trayNoticeShown) return;
+  writeSettings({ ...s, trayNoticeShown: true });
+  try {
+    if (Notification.isSupported()) {
+      new Notification({ title: config.launcherName, body: 'Sigue abierto en la bandeja, junto al reloj. Para cerrarlo del todo, clic derecho en el icono y «Salir».', icon: ICON }).show();
+    }
+  } catch {}
+}
+
+// Abrir con Windows: solo en la versión instalada con el .exe. En Microsoft Store y en Linux
+// el sistema no deja registrarlo así, y el ajuste no se muestra.
+function autostartSupported() {
+  return process.platform === 'win32' && app.isPackaged && !process.windowsStore;
+}
+function applyAutostart() {
+  if (!autostartSupported()) return;
+  try { app.setLoginItemSettings({ openAtLogin: readSettings().startWithWindows, args: [START_HIDDEN_ARG] }); } catch {}
+}
+ipcMain.handle('app:autostart-supported', () => autostartSupported());
 
 // Mientras se juega: minimiza, o cierra la ventana por completo (libera la memoria de la interfaz).
 function enterGameMode() {
@@ -567,7 +625,15 @@ function setupUpdater() {
   updater().on('download-progress', (p) =>
     setUpdate({ state: 'downloading', version: updateState.version, percent: Math.round(p.percent) })
   );
-  updater().on('update-downloaded', (i) => setUpdate({ state: 'ready', version: i.version }));
+  updater().on('update-downloaded', (i) => {
+    setUpdate({ state: 'ready', version: i.version });
+    // Si el launcher vive en la bandeja (ventana escondida y sin jugar), nunca se «cierra» y la
+    // actualización no se instalaría: se instala en silencio y vuelve a abrirse solo.
+    const hidden = !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible();
+    if (hidden && !launching && readSettings().closeToTray) {
+      setTimeout(() => { if (!launching) { quitting = true; updater().quitAndInstall(true, true); } }, 30 * 1000);
+    }
+  });
   updater().on('update-not-available', () => setUpdate({ state: 'none' }));
   updater().on('error', (e) =>
     setUpdate({ state: 'error', reason: classifyNetworkError(e), message: String((e && e.message) || e).slice(0, 200) })
@@ -633,7 +699,10 @@ app.whenReady().then(() => {
   setInterval(() => { try { if (!launching) modsPx.sweepRunDirs(app.getPath('temp')); } catch {} }, 10 * 60 * 1000).unref();
   setTimeout(() => backfillIcons().catch(() => {}), 6000);
   restoring = restoreSession();
-  createWindow();
+  applyAutostart();
+  const startHidden = process.argv.includes(START_HIDDEN_ARG);
+  createWindow({ show: !startHidden });
+  if (startHidden) createTray();
   setTimeout(setupUpdater, 5000); // busca actualizaciones cuando la ventana ya está abierta
   setTimeout(checkEventNotifications, 15000);
   setInterval(checkEventNotifications, 60000);
@@ -2713,6 +2782,9 @@ ipcMain.handle('settings:save', (_e, s) => {
   const clean = cleanSettings({ ...readSettings(), ...s, playSeconds: readSettings().playSeconds });
   writeSettings(clean);
   applyDiscordSetting();
+  applyAutostart();
+  if (clean.closeToTray) createTray();
+  else if (tray && !launching) { tray.destroy(); tray = null; }
   return clean;
 });
 

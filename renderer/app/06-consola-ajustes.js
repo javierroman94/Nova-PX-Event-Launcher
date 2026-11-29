@@ -304,7 +304,9 @@ function readSettingsForm() {
     shareActivity: $('share-activity').checked,
     notifyFriends: $('notify-friends').checked,
     notifyFriendsOnline: $('notify-friends-online').checked,
-    gameBehavior: $('behavior').value
+    gameBehavior: $('behavior').value,
+    startWithWindows: $('start-with-windows').checked,
+    closeToTray: $('close-to-tray').checked
   };
 }
 
@@ -326,8 +328,13 @@ function fillSettingsForm(s) {
   $('notify-friends').checked = s.notifyFriends !== false;
   $('notify-friends-online').checked = s.notifyFriendsOnline === true;
   $('behavior').value = s.gameBehavior;
+  $('start-with-windows').checked = s.startWithWindows !== false;
+  $('close-to-tray').checked = s.closeToTray !== false;
   $('res-w').disabled = $('res-h').disabled = s.fullscreen;
 }
+
+// En Microsoft Store y en Linux no se puede abrir con el sistema desde el launcher: se oculta la opción.
+Promise.resolve(window.api.autostartSupported && window.api.autostartSupported()).then((ok) => { $('start-with-windows-row').hidden = !ok; }).catch(() => { $('start-with-windows-row').hidden = true; });
 
 $('ram').addEventListener('input', () => {
   $('ram-out').textContent = `${$('ram').value} GB`;
