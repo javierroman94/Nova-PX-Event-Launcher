@@ -13,6 +13,6 @@ assert.strictEqual(ctx.pingLevel(120), 'ok');
 assert.strictEqual(ctx.pingLevel(300), 'bad');
 assert.strictEqual(ctx.pingLevel(undefined), '');
 const play = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app', '06-consola-ajustes.js'), 'utf8');
-assert.match(play, /srv\.online === false\) \{\n\s+if \(!\(await askConfirm\('El servidor del evento está apagado/);
+assert.match(play, /srv\.online === false\) \{\r?\n\s+if \(!\(await askConfirm\('El servidor del evento está apagado/);
 assert.match(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8'), /id="hero-server"/);
 console.log('estado-servidor: ok');

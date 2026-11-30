@@ -18,7 +18,7 @@ assert.deepStrictEqual(out, [
 assert.strictEqual(remote.sanitizeServers(Array.from({ length: 30 }, (_, i) => ({ name: `S${i}`, address: `s${i}.ejemplo.net` }))).length, 12);
 assert.deepStrictEqual(remote.sanitize({}).servers, []);
 const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-assert.match(main, /ipcMain\.handle\('reco-servers:ping', async \(_e, i\) => \{\n\s+const x = \(remoteCfg\.servers \|\| \[\]\)\[Number\.isInteger\(i\) \? i : -1\];/);
+assert.match(main, /ipcMain\.handle\('reco-servers:ping', async \(_e, i\) => \{\r?\n\s+const x = \(remoteCfg\.servers \|\| \[\]\)\[Number\.isInteger\(i\) \? i : -1\];/);
 // Ningún canal IPC se registra dos veces (Electron falla al arrancar si pasa).
 const all = [main, ...fs.readdirSync(path.join(__dirname, '..', 'lib', 'main')).map((f) => fs.readFileSync(path.join(__dirname, '..', 'lib', 'main', f), 'utf8'))].join('\n');
 const chans = [...all.matchAll(/ipcMain\.handle\('([^']+)'/g)].map((m) => m[1]);
