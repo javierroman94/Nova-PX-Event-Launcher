@@ -233,6 +233,10 @@
           <div class="soon-info">
             <strong id="soon-when">Fecha por anunciar</strong>
             <span id="soon-note">El botón Jugar se activa cuando empiece el evento. Mientras tanto puedes preparar tu cuenta y tus ajustes.</span>
+            <div class="signup-row" id="signup-row" hidden>
+              <button type="button" id="signup-btn" class="signup-btn">Inscribirme</button>
+              <span id="signup-text" class="signup-text"></span>
+            </div>
             <div class="preload-row" id="preload-row">
               <button type="button" id="preload-btn" class="preload-btn">Precargar ahora</button>
               <span id="preload-text" class="preload-text">Baja el evento antes para entrar al instante.</span>
@@ -880,6 +884,12 @@
             <div class="field" id="ad-title-size-row" hidden><label for="ad-title-size">Tamaño del título en imagen <span id="ad-title-size-val" class="muted"></span></label><input id="ad-title-size" type="range" min="40" max="160" step="5" value="100" /><small class="muted">El título en imagen (PNG con fondo transparente) reemplaza al nombre en grande; la descripción queda debajo.</small></div>
             <p id="ad-status" class="muted" role="status"></p>
             <label class="check"><input id="ad-lock" type="checkbox" checked /> 🔒 Bloquear el modpack: los jugadores no pueden añadir ni cambiar mods, texturas ni shaders del evento</label>
+            <label class="check"><input id="ad-signup" type="checkbox" /> 📝 Inscripción desde el launcher (los jugadores se apuntan con un botón)</label>
+            <div class="field"><label for="ad-signup-cap">Cupo (vacío = sin límite)</label><input id="ad-signup-cap" type="number" min="1" max="2000" step="1" placeholder="Por ejemplo, 64" disabled /></div>
+            <div class="ad-signups" id="ad-signups" hidden>
+              <div class="btn-row"><button id="ad-signups-load" type="button">Ver inscritos</button><span id="ad-signups-count" class="muted"></span></div>
+              <ol id="ad-signups-list" class="ad-signups-list"></ol>
+            </div>
           </article>
           <article class="ad-card">
             <header><div><h3>Modpack del evento</h3><p class="muted">Lo que jugarán todos. Créalo y pruébalo en Modpacks; aquí eliges cuál lleva este evento.</p></div></header>

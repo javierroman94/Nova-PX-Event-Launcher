@@ -1493,6 +1493,51 @@ async function presenceCall(op, body = {}, ms = 6000) {
     return r.ok ? { ok: true, data } : { ok: false, error: data.error || 'http_' + r.status };
   } catch { return { ok: false, error: 'network' }; } finally { clearTimeout(timer); }
 }
+/* ---------- inscripción al evento e insignias ---------- */
+// El Worker comprueba con el manifest del repositorio que el evento existe y su cupo; aquí solo se pasa el id.
+const SIGNUP_ERRORS = {
+  full: 'El cupo del evento ya está lleno.', closed: 'La inscripción de este evento está cerrada.', no_event: 'Este evento ya no está disponible.',
+  slow: 'Espera un momento antes de volver a intentarlo.', auth: 'Ese nick ya lo usa otra instalación. Entra con tu cuenta premium para verificarlo.',
+  verified_owner: 'Ese nick está verificado por otra cuenta premium.', network: 'No se pudo conectar. Revisa tu internet.', no_session: 'Inicia sesión para inscribirte.',
+  secure_storage_unavailable: 'Activa el llavero seguro del sistema para inscribirte.', disabled: 'La inscripción no está disponible en este launcher.'
+};
+async function currentEventId() {
+  const m = await loadData('manifest');
+  const ev = (m && m.event) || {};
+  return { id: /^[a-z0-9][a-z0-9-]{2,79}$/.test(String(ev.id || '')) ? String(ev.id) : '', signup: !!ev.signup };
+}
+function signupView(d) {
+  return { open: !!d.open, cap: Math.max(0, Number(d.cap) || 0), count: Math.max(0, Number(d.count) || 0), joined: !!d.joined };
+}
+ipcMain.handle('event:signupState', async () => {
+  const ev = await currentEventId();
+  if (!ev.id || !ev.signup) return { available: false };
+  const r = await presenceCall('signups', { event: ev.id });
+  if (!r.ok) return { available: true, error: SIGNUP_ERRORS[r.error] || 'No se pudo consultar la inscripción.' };
+  return { available: true, ...signupView(r.data) };
+});
+ipcMain.handle('event:signup', async (_e, join) => {
+  const ev = await currentEventId();
+  if (!ev.id || !ev.signup) throw new Error('Este evento no tiene inscripción.');
+  const r = await presenceCall('signup', { event: ev.id, join: join !== false });
+  if (!r.ok) throw new Error(SIGNUP_ERRORS[r.error] || 'No se pudo completar la inscripción.');
+  return { available: true, ...signupView(r.data) };
+});
+// Al jugar el evento activo se gana su insignia (la ven tus amigos).
+async function recordEventPlayed() {
+  try {
+    const ev = await currentEventId();
+    if (ev.id) await presenceCall('played', { event: ev.id });
+  } catch {}
+}
+ipcMain.handle('admin:signups', async () => {
+  const ev = await currentEventId();
+  if (!ev.id) return { event: '', count: 0, list: [] };
+  const r = await usersCall('GET', `/signups?event=${encodeURIComponent(ev.id)}`);
+  const list = (Array.isArray(r.list) ? r.list : []).slice(0, 2000).map((x) => ({ nick: String(x.nick || '').slice(0, 16), verified: !!x.verified, at: Number(x.at) || 0 }));
+  return { event: ev.id, count: list.length, list };
+});
+
 const FRIEND_ERRORS = {
   disabled: 'La función de amigos no está activa en este launcher.',
   secure_storage_unavailable: 'Activa el llavero seguro del sistema para usar amigos; el token no se guarda sin cifrado.',
@@ -3780,7 +3825,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
     const launcher = new (mclc().Client)();
     launcher.on('progress', (e) => send('game:progress', { type: e.type, task: e.task, total: e.total }));
     launcher.on('package-extract', () => send('game:status', { text: 'Extrayendo archivos…' }));
-    launcher.on('arguments', () => send('game:status', { text: 'Iniciando Minecraft…' }));
+    launcher.on('arguments', () => { send('game:status', { text: 'Iniciando Minecraft…' }); if (!pack) recordEventPlayed(); });
     launcher.on('debug', (m) => pushLog('launcher', String(m)));
     launcher.on('data', (m) => pushLog('minecraft', String(m).trimEnd()));
     launcher.on('close', (code) => {

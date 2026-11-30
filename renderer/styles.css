@@ -4182,3 +4182,12 @@ main { animation: px-page-in .28s ease-out; }
 .hero-server[data-ping="good"] #hero-server-text { color: #9ff0b8; }
 .hero-server[data-ping="ok"] #hero-server-text { color: #ffe08a; }
 .hero-server[data-ping="bad"] #hero-server-text { color: #ffb4a8; }
+
+/* Inscripción al evento */
+.signup-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 6px; }
+.signup-row[hidden] { display: none; }
+.signup-btn { padding: 7px 14px; border-radius: 10px; font-weight: 600; background: var(--accent); color: var(--accent-ink, #001018); border: 0; }
+.signup-row[data-joined="1"] .signup-btn { background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, .35); }
+.signup-btn:disabled { opacity: .6; cursor: default; }
+.soon-info .signup-text { font-size: 12.5px; color: rgba(255, 255, 255, .78); }
+.ad-signups-list { max-height: 220px; overflow: auto; margin: 6px 0 0; padding-left: 22px; font-size: 13px; }

@@ -76,3 +76,77 @@
     }
   });
 })();
+
+/* ---------- inscripción al evento ---------- */
+(function () {
+  const g = (id) => document.getElementById(id);
+  let st = { available: false };
+  function texto(s) {
+    if (s.error) return s.error;
+    const cupo = s.cap ? `${s.count} de ${s.cap} lugares ocupados` : `${s.count} inscrito${s.count === 1 ? '' : 's'}`;
+    if (s.joined) return `Ya estás inscrito · ${cupo}`;
+    if (!s.open) return 'La inscripción está cerrada.';
+    if (s.cap && s.count >= s.cap) return `Cupo lleno · ${cupo}`;
+    return cupo;
+  }
+  function pintar(s) {
+    st = s || { available: false };
+    const row = g('signup-row');
+    if (!row) return;
+    row.hidden = !st.available;
+    if (row.hidden) return;
+    const btn = g('signup-btn');
+    row.dataset.joined = st.joined ? '1' : '';
+    btn.textContent = st.joined ? 'Cancelar inscripción' : 'Inscribirme';
+    btn.disabled = !st.joined && (!st.open || !!st.error || (st.cap && st.count >= st.cap));
+    g('signup-text').textContent = texto(st);
+  }
+  async function refrescar() {
+    try { pintar(await window.api.eventSignupState()); } catch { pintar({ available: false }); }
+  }
+  const btn = g('signup-btn');
+  if (btn) {
+    btn.addEventListener('click', async () => {
+      const salir = st.joined;
+      if (salir && !(await askConfirm('¿Cancelar tu inscripción? Tu lugar queda libre para otra persona.', 'Cancelar inscripción', 'Seguir inscrito'))) return;
+      btn.disabled = true;
+      try {
+        const r = await window.api.eventSignup(!salir);
+        pintar(r);
+        toast(salir ? 'Inscripción cancelada.' : '¡Listo! Ya estás inscrito en el evento.', 'success');
+      } catch (e) {
+        toast(cleanError(e), 'error');
+        refrescar();
+      }
+    });
+  }
+  window.refreshSignup = refrescar;
+  setTimeout(refrescar, 2500);
+  setInterval(() => { if (!document.hidden) refrescar(); }, 2 * 60 * 1000);
+  if (window.api.onAuthChanged) window.api.onAuthChanged(() => setTimeout(refrescar, 1500));
+
+  // Administración: lista de inscritos del evento publicado.
+  const load = g('ad-signups-load');
+  if (load) {
+    load.addEventListener('click', async () => {
+      const list = g('ad-signups-list');
+      const count = g('ad-signups-count');
+      load.disabled = true;
+      count.textContent = 'Cargando…';
+      try {
+        const r = await window.api.adminSignups();
+        list.replaceChildren();
+        r.list.forEach((x) => {
+          const li = el('li', x.verified ? 'verified' : '');
+          li.append(el('strong', '', x.nick), el('span', 'muted', x.verified ? ' · premium verificado' : ''));
+          list.append(li);
+        });
+        count.textContent = r.event ? `${r.count} inscrito${r.count === 1 ? '' : 's'}` : 'No hay evento publicado.';
+      } catch (e) {
+        count.textContent = cleanError(e);
+      } finally {
+        load.disabled = false;
+      }
+    });
+  }
+})();

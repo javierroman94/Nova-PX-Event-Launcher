@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('api', {
   // precarga del evento
   preloadStart: (password) => ipcRenderer.invoke('preload:start', { password: typeof password === 'string' ? password : '' }),
   preloadState: () => ipcRenderer.invoke('preload:state'),
+  eventSignupState: () => ipcRenderer.invoke('event:signupState'),
+  eventSignup: (join) => ipcRenderer.invoke('event:signup', join !== false),
   onEventReminder: (cb) => ipcRenderer.on('event:reminder', (_e, d) => cb(d)),
   onPreloadState: (cb) => ipcRenderer.on('preload:state', (_e, d) => cb(d)),
   onPreloadStatus: (cb) => ipcRenderer.on('preload:status', (_e, d) => cb(d)),
@@ -148,6 +150,7 @@ contextBridge.exposeInMainWorld('api', {
   adminSaveAdmins: (l) => ipcRenderer.invoke('admin:saveAdmins', l),
   adminUsersKey: (k) => ipcRenderer.invoke('admin:usersKey', k),
   adminUsers: () => ipcRenderer.invoke('admin:users'),
+  adminSignups: () => ipcRenderer.invoke('admin:signups'),
   adminUserDelete: (id) => ipcRenderer.invoke('admin:userDelete', id),
   adminEvLibList: () => ipcRenderer.invoke('admin:evlibList'),
   adminEvLibSave: (l) => ipcRenderer.invoke('admin:evlibSave', l),

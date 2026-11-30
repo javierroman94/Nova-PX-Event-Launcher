@@ -141,7 +141,7 @@ const MAX_INVITES = 10;
 const MAX_PARTY = 8;
 const INVITE_MS = 30 * 60 * 1000;
 const STATUSES = new Set(['online', 'away', 'dnd', 'invisible']);
-const OPS = new Set(['sync', 'leave', 'request', 'accept', 'remove', 'send', 'poll', 'status', 'block', 'unblock', 'invite', 'dismiss', 'party', 'challenge', 'verify']);
+const OPS = new Set(['sync', 'leave', 'request', 'accept', 'remove', 'send', 'poll', 'status', 'block', 'unblock', 'invite', 'dismiss', 'party', 'challenge', 'verify', 'signup', 'signups', 'played']);
 const cleanText = (v, max) => String(v || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const randomId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, '0')).join('');
 // Invitación a jugar: evento o perfil (con su código para importarlo) y, opcional, el servidor donde entrar.
@@ -181,6 +181,31 @@ function cleanAct(a) {
   return { g, h };
 }
 
+
+// ---- Eventos: inscripción y participación (como los launchers de Riot o Battle.net) ----
+// El evento actual se lee del manifest público del repositorio: el launcher no puede inventarse un evento ni su cupo.
+const MANIFEST_URL = 'https://raw.githubusercontent.com/javierroman94/Nova-PX-Event-Launcher/main/data/manifest.json';
+const EVID = /^[a-z0-9][a-z0-9-]{2,79}$/;
+const MAX_SIGNUPS = 2000;
+const MAX_BADGES = 60;
+// Estado real del evento (misma regla que lib/evento-estado.js).
+function eventState(ev, now) {
+  const st = ev.status || (ev.active === false ? 'soon' : 'active');
+  if (st === 'soon' && ev.autoStart === true) { const t = Date.parse(ev.startsAt || ''); if (Number.isFinite(t) && t <= now) return 'active'; }
+  return st;
+}
+// Solo lo necesario del evento, ya saneado.
+function cleanEvent(m) {
+  const ev = m && m.event;
+  if (!ev || !EVID.test(String(ev.id || ''))) return null;
+  const su = ev.signup && typeof ev.signup === 'object' ? ev.signup : null;
+  const cap = su && Number.isInteger(su.cap) && su.cap > 0 && su.cap <= MAX_SIGNUPS ? su.cap : 0;
+  return {
+    id: String(ev.id), name: cleanText(ev.name, 40) || String(ev.id), status: ev.status, active: ev.active, autoStart: ev.autoStart, startsAt: ev.startsAt,
+    signup: su && su.enabled !== false ? { cap } : null
+  };
+}
+
 export class Presence {
   constructor(state, env) {
     this.state = state;
@@ -189,6 +214,8 @@ export class Presence {
     this.cache = new Map();
     this.rate = new Map();
     this.typing = new Map();
+    this.fetchImpl = (...a) => fetch(...a);
+    this.evCache = null;
   }
   async user(nick) {
     const k = low(nick);
@@ -240,7 +267,7 @@ export class Presence {
       nick: o.n, online: vis, playing: vis && !!o.playing, seen: o.st === 'invisible' ? 0 : o.seen || 0, unread,
       status: vis ? o.st || 'online' : 'offline', smsg: vis ? o.sm || '' : '',
       game: vis && o.playing && a ? a.g || '' : '', hours: a && Number.isInteger(a.h) ? a.h : null,
-      verified: !!o.v, read: (o.r || {})[low(me.n)] || 0
+      verified: !!o.v, read: (o.r || {})[low(me.n)] || 0, badges: this.badges(o)
     };
   }
   liveInvites(u, now) { return u.inv.filter((x) => now - x.at < INVITE_MS); }
@@ -353,11 +380,62 @@ export class Presence {
     return json({ ok: true, verified: true });
   }
 
+  // Evento actual del manifest público (con caché de 60 s en memoria).
+  async currentEvent(now) {
+    if (this.evCache && now - this.evCache.at < 60000) return this.evCache.ev;
+    let ev = this.evCache ? this.evCache.ev : null;
+    try {
+      const r = await this.fetchImpl(`${MANIFEST_URL}?t=${Math.floor(now / 60000)}`, { cf: { cacheTtl: 30 } });
+      if (r.ok) ev = cleanEvent(await r.json());
+    } catch {}
+    this.evCache = { at: now, ev };
+    return ev;
+  }
+  async signups(me, b, now) {
+    const ev = await this.currentEvent(now);
+    if (!ev || ev.id !== String(b.event || '')) return json({ error: 'no_event' }, 404);
+    const s = (await this.st.get('s:' + ev.id)) || { l: [] };
+    const open = !!ev.signup && eventState(ev, now) !== 'ended';
+    const base = { event: ev.id, open, cap: ev.signup ? ev.signup.cap : 0, count: s.l.length, joined: s.l.some((x) => low(x.n) === low(me.n)) };
+    if (b.op !== 'signup') return json(base);
+    if (!open) return json({ ...base, error: 'closed' }, 409);
+    if (this.limited('su:' + low(me.n), 20, 10 * 60000)) return json({ error: 'slow' }, 429);
+    const join = b.join !== false;
+    if (join && !base.joined) {
+      if ((base.cap && s.l.length >= base.cap) || s.l.length >= MAX_SIGNUPS) return json({ ...base, error: 'full' }, 409);
+      s.l.push({ n: me.n, v: !!me.v, at: now });
+    } else if (!join) {
+      s.l = s.l.filter((x) => low(x.n) !== low(me.n));
+    }
+    await this.st.put('s:' + ev.id, s);
+    return json({ ...base, count: s.l.length, joined: join });
+  }
+  // Insignia del evento: se gana al jugarlo mientras está activo.
+  async played(me, b, now) {
+    const ev = await this.currentEvent(now);
+    if (!ev || ev.id !== String(b.event || '') || eventState(ev, now) !== 'active') return json({ error: 'no_event' }, 404);
+    if (!Array.isArray(me.ev)) me.ev = [];
+    if (!me.ev.some((x) => x.id === ev.id)) {
+      me.ev.push({ id: ev.id, n: ev.name, at: now });
+      while (me.ev.length > MAX_BADGES) me.ev.shift();
+      await this.save(me);
+    }
+    return json({ ok: true, badges: me.ev.length });
+  }
+  // Lista de inscritos (solo la pide el administrador, ya autenticado en el Worker).
+  async signupList(id) {
+    if (!EVID.test(id)) return json({ error: 'bad_event' }, 400);
+    const s = (await this.st.get('s:' + id)) || { l: [] };
+    return json({ event: id, count: s.l.length, list: s.l.map((x) => ({ nick: x.n, verified: !!x.v, at: x.at })) });
+  }
+  badges(u) { return (Array.isArray(u.ev) ? u.ev : []).slice(-MAX_BADGES).map((x) => ({ id: x.id, name: x.n, at: x.at })); }
+
   async fetch(request) {
     const url = new URL(request.url);
     const op = url.pathname.slice(1);
     const now = Date.now();
     if (op === '__online') return json({ online: await this.onlineList(now) });
+    if (op === '__signups') return this.signupList(String(url.searchParams.get('event') || ''));
     if (op === 'ws') return this.openSocket(request, url);
     let b = {};
     try { b = JSON.parse(await request.text()); } catch { return json({ error: 'bad_json' }, 400); }
@@ -390,7 +468,7 @@ export class Presence {
       friends.sort((x, y) => (y.online - x.online) || x.nick.localeCompare(y.nick));
       return json({
         friends, incoming: me.i, outgoing: me.o, blocked: me.b, now,
-        me: { verified: !!me.v, status: me.st || 'online', smsg: me.sm || '' },
+        me: { verified: !!me.v, status: me.st || 'online', smsg: me.sm || '', badges: this.badges(me) },
         invites: this.liveInvites(me, now), party: await this.partyView(me, now), partyInvites: me.pi.filter((x) => now - x.at < INVITE_MS)
       });
     }
@@ -406,6 +484,8 @@ export class Presence {
     }
 
     if (op === 'party') return this.party(me, b, now);
+    if (op === 'signup' || op === 'signups') return this.signups(me, { ...b, op }, now);
+    if (op === 'played') return this.played(me, b, now);
     if (op === 'dismiss') {
       const id = String(b.id || '');
       me.inv = me.inv.filter((x) => x.id !== id);
@@ -652,6 +732,13 @@ export default {
       if (!env.PRESENCE) return json({ online: [] });
       const stub = env.PRESENCE.get(env.PRESENCE.idFromName('global'));
       return stub.fetch(new Request('https://presence/__online', { method: 'GET' }));
+    }
+    if (request.method === 'GET' && url.pathname === '/signups') {
+      const st = await adminStatus(request, env);
+      if (st !== 'ok') return denied(st);
+      if (!env.PRESENCE) return json({ list: [] });
+      const stub = env.PRESENCE.get(env.PRESENCE.idFromName('global'));
+      return stub.fetch(new Request(`https://presence/__signups?event=${encodeURIComponent(url.searchParams.get('event') || '')}`, { method: 'GET' }));
     }
     if (request.method === 'GET' && url.pathname === '/users') {
       const st = await adminStatus(request, env);

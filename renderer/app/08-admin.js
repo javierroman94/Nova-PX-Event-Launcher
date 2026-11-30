@@ -1110,7 +1110,8 @@ const evWhen = (iso) => new Date(iso).toLocaleString('es', { day: 'numeric', mon
 function readEditorEvent() {
   return {
     name: $('ad-name').value.trim(), tagline: $('ad-tag').value, image: adm.evImage || '', logo: adm.evLogo || '', titleSize: Number($('ad-title-size').value) || 100,
-    sponsors: (adm.sponsors || []).map((x) => ({ ...x })), lockPack: $('ad-lock').checked, instanceId: $('ad-pack').value || ''
+    sponsors: (adm.sponsors || []).map((x) => ({ ...x })), lockPack: $('ad-lock').checked, instanceId: $('ad-pack').value || '',
+    signup: $('ad-signup').checked ? { cap: Math.max(0, Math.floor(Number($('ad-signup-cap').value) || 0)) } : null
   };
 }
 function fillEditorEvent(e) {
@@ -1122,6 +1123,10 @@ function fillEditorEvent(e) {
   $('ad-name').value = e.name || '';
   $('ad-tag').value = e.tagline || '';
   $('ad-lock').checked = e.lockPack !== false;
+  $('ad-signup').checked = !!e.signup;
+  $('ad-signup-cap').value = e.signup && e.signup.cap ? String(e.signup.cap) : '';
+  $('ad-signup-cap').disabled = !e.signup;
+  $('ad-signups').hidden = !e.signup;
   const has = e.instanceId && [...$('ad-pack').options].some((o) => o.value === e.instanceId);
   $('ad-pack').value = has ? e.instanceId : '';
   $('ad-pack').dispatchEvent(new Event('change'));
@@ -1236,7 +1241,7 @@ async function loadEvLib() {
     const m = adm.manifest || {};
     const ev = m.event || {};
     try {
-      evLib = await window.api.adminEvLibSave([...evLib, { id: evSlug(ev.name), name: ev.name, tagline: ev.tagline || '', startsAt: ev.startsAt || '', status: ev.status || (ev.active ? 'active' : 'soon'), image: ev.image || '', logo: ev.logo || '', titleSize: ev.titleSize || 100, sponsors: m.sponsors || [], lockPack: m.lockPack !== false, instanceId: '', publishedId: ev.id || '' }]);
+      evLib = await window.api.adminEvLibSave([...evLib, { id: evSlug(ev.name), name: ev.name, tagline: ev.tagline || '', startsAt: ev.startsAt || '', status: ev.status || (ev.active ? 'active' : 'soon'), image: ev.image || '', logo: ev.logo || '', titleSize: ev.titleSize || 100, sponsors: m.sponsors || [], lockPack: m.lockPack !== false, signup: ev.signup || null, instanceId: '', publishedId: ev.id || '' }]);
     } catch {}
     evImporting = false;
   }
@@ -1356,7 +1361,7 @@ async function publishEntry(e, whenIso) {
   try {
     const r = await window.api.adminPublishEvent({
       id: hasPack ? e.instanceId : undefined, password: pw,
-      form: { status: whenIso ? 'soon' : 'active', active: !whenIso, autoStart: !!whenIso, sponsors: e.sponsors || [], image: e.image || '', logo: e.logo || '', titleSize: e.titleSize || 100, name: e.name, tagline: e.tagline || '', startsAt: whenIso || new Date().toISOString(), newEvent: !(live && isLiveEntry(e, live)), lockPack: e.lockPack !== false }
+      form: { status: whenIso ? 'soon' : 'active', active: !whenIso, autoStart: !!whenIso, sponsors: e.sponsors || [], image: e.image || '', logo: e.logo || '', titleSize: e.titleSize || 100, name: e.name, tagline: e.tagline || '', startsAt: whenIso || new Date().toISOString(), newEvent: !(live && isLiveEntry(e, live)), lockPack: e.lockPack !== false, signup: e.signup || null }
     });
     if (hasPack) { try { await window.api.adminPasswordRemember({ remember: $('ad-pass-remember').checked, password: pw }); } catch (err) { toast(cleanError(err), 'error'); } }
     if (!$('ad-pass-remember').checked) { $('ad-pass').value = ''; $('ad-pass').type = 'password'; }
@@ -1386,6 +1391,7 @@ async function finishEvent(e) {
   } catch (err) { $('ad-evlib-status').textContent = cleanError(err); }
 }
 
+$('ad-signup').addEventListener('change', () => { $('ad-signup-cap').disabled = !$('ad-signup').checked; $('ad-signups').hidden = !$('ad-signup').checked; });
 $('ad-evlib-new').addEventListener('click', () => {
   openEvEditor(evSlug('evento'), { name: '', tagline: '', image: '', logo: '', sponsors: [], lockPack: true, instanceId: '' });
   $('ad-name').focus();
@@ -1403,7 +1409,7 @@ $('ad-editing-save').addEventListener('click', async () => {
   if (isLive) {
     try {
       $('ad-status').textContent = 'Actualizando el evento publicado…';
-      const r = await window.api.adminPublishEvent({ form: { name: e.name, tagline: e.tagline || '', image: e.image || '', logo: e.logo || '', titleSize: e.titleSize || 100, sponsors: e.sponsors || [] } });
+      const r = await window.api.adminPublishEvent({ form: { name: e.name, tagline: e.tagline || '', image: e.image || '', logo: e.logo || '', titleSize: e.titleSize || 100, sponsors: e.sponsors || [], signup: e.signup || null } });
       if (r && r.manifest) { adm.manifest = r.manifest; paintLiveHeader(); }
       window.refreshContent && window.refreshContent();
     } catch (err) {
