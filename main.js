@@ -17,6 +17,10 @@ const crypto = require('crypto');
 let mclcCache = null;
 const precarga = require('./lib/precarga');
 const reparar = require('./lib/reparar-perfil');
+// Límite de velocidad (Ajustes → Descargas). Se guarda aquí para no leer el archivo de ajustes en cada trozo.
+let downloadLimit = 0;
+const limitador = require('./lib/limite-descarga').crearLimitador(() => downloadLimit);
+const { leerConLimite } = require('./lib/limite-descarga');
 const mclc = () => mclcCache || (mclcCache = require('minecraft-launcher-core'));
 const { Auth } = require('msmc');
 let updaterCache = null;
@@ -380,7 +384,7 @@ function pushLog(source, raw) {
 }
 
 /* ---------- contraseña de instalación y mods: ahora en lib/main/contrasena-de-instalacion-y-mods.js ---------- */
-const { keyStore, downloadBuffer, installMods, preloadMods } = require('./lib/main/contrasena-de-instalacion-y-mods')({ memoryKeys, safeStorage, fs, KEYS_FILE, path, fetchWithTimeout, send, packInstall, app, instanceId });
+const { keyStore, downloadBuffer, installMods, preloadMods } = require('./lib/main/contrasena-de-instalacion-y-mods')({ memoryKeys, safeStorage, fs, KEYS_FILE, path, fetchWithTimeout, send, packInstall, app, instanceId, limitador, leerConLimite });
 
 /* ---------- loader (Fabric): ahora en lib/main/loader-fabric.js ---------- */
 const { ensureFabric } = require('./lib/main/loader-fabric')({ loaders, fetchJson, path, GAME_DIR, fs });
@@ -708,6 +712,7 @@ app.whenReady().then(() => {
   setInterval(() => { try { if (!launching) modsPx.sweepRunDirs(app.getPath('temp')); } catch {} }, 10 * 60 * 1000).unref();
   setTimeout(() => backfillIcons().catch(() => {}), 6000);
   restoring = restoreSession();
+  downloadLimit = readSettings().downloadLimitMbps;
   applyAutostart();
   const startHidden = process.argv.includes(START_HIDDEN_ARG);
   createWindow({ show: !startHidden });
@@ -835,21 +840,19 @@ const cleanStr = (v, max = 200) => String(v == null ? '' : v).slice(0, max);
 // Descarga un archivo grande informando el avance (máximo 1,5 GB).
 async function downloadWithProgress(url, onProgress) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 15 * 60 * 1000);
+  // Con límite de velocidad un modpack grande tarda más: se le da hasta 3 horas.
+  const timer = setTimeout(() => ctrl.abort(), (downloadLimit ? 180 : 15) * 60 * 1000);
   try {
     const res = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': `Nova-PX-Event-Launcher/${app.getVersion()}` } });
     if (!res.ok) throw new Error(`HTTP ${res.status} al descargar el modpack`);
     const total = Number(res.headers.get('content-length')) || 0;
     if (total > 1.5 * 1024 ** 3) throw new Error('El modpack es demasiado grande para instalarlo desde el launcher.');
-    const chunks = [];
-    let got = 0;
-    for await (const chunk of res.body) {
-      chunks.push(chunk);
-      got += chunk.length;
-      if (got > 1.5 * 1024 ** 3) throw new Error('El modpack es demasiado grande para instalarlo desde el launcher.');
-      onProgress(got, total);
+    try {
+      return await leerConLimite(res, limitador, { max: 1.5 * 1024 ** 3, onChunk: (got) => onProgress(got, total) });
+    } catch (err) {
+      if (/demasiado grande/.test(err.message)) throw new Error('El modpack es demasiado grande para instalarlo desde el launcher.');
+      throw err;
     }
-    return Buffer.concat(chunks);
   } finally {
     clearTimeout(timer);
   }
@@ -2914,6 +2917,7 @@ ipcMain.handle('lang:openFolder', async () => {
 ipcMain.handle('settings:save', (_e, s) => {
   const clean = cleanSettings({ ...readSettings(), ...s, playSeconds: readSettings().playSeconds });
   writeSettings(clean);
+  downloadLimit = clean.downloadLimitMbps;
   applyDiscordSetting();
   applyAutostart();
   if (clean.closeToTray) createTray();
