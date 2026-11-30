@@ -39,7 +39,10 @@ El jugador lo instala **una sola vez**. Después, las noticias, los eventos, el 
 - Loader y versión del evento sin tocar nada (**Vanilla, Fabric, Quilt, Forge, NeoForge**)
 - **Java automático** si falta
 - Una carpeta por evento, sin choques entre mods
-- **Estado del servidor** y jugadores en línea
+- **Estado del servidor** junto a Jugar, con jugadores y ping
+- **Precarga del evento** días antes, para entrar al instante
+- **Inscripción con cupo** desde el launcher
+- Recordatorio de Pexy **15 minutos antes** del evento
 
 </td>
 <td width="33%" valign="top">
@@ -48,7 +51,9 @@ El jugador lo instala **una sola vez**. Después, las noticias, los eventos, el 
 - Biblioteca con **Modrinth**, filtros y grupos
 - **Importa desde Prism, MultiMC, ATLauncher, CurseForge y Modrinth App** con un clic, y modpacks `.zip` de CurseForge, `.mrpack` de Modrinth y el catálogo de FTB
 - **Fabric, Quilt, Forge y NeoForge** (NeoForge desde 1.20.2) y Vanilla de la 1.0 a la última, con snapshots aparte; puedes fijar la versión exacta del loader
-- Mods, shaders y texturas: activa, quita y **actualiza** (con aviso)
+- Mods, shaders y texturas: activa, quita y **actualiza** (con aviso y **Deshacer**)
+- **Reparar perfil**: vuelve a bajar lo que falta o está dañado
+- **Límite de velocidad** de descarga
 - RAM, Java y cuenta **por modpack**; respaldo de mundos
 - Exporta un `.novapx` para compartir
 - **Crear instancia** con icono propio, loader en botones y versión de Minecraft
@@ -59,10 +64,11 @@ El jugador lo instala **una sola vez**. Después, las noticias, los eventos, el 
 
 ### 🌐 Comunidad
 - **Skins en 3D**, cambio de skin y capa
-- **Amigos y chat**, estado en línea
-- Equipo, historial de eventos y noticias
+- **Amigos y chat**, party e invitaciones
+- **Insignias** por cada evento que juegas
+- **Servidores recomendados** con ping
+- Equipo, historial de eventos con **clasificación** y noticias
 - **Discord Rich Presence**
-- Avisos de escritorio antes de cada evento
 
 </td>
 </tr>
@@ -97,12 +103,12 @@ El jugador lo instala **una sola vez**. Después, las noticias, los eventos, el 
 | 🎨 **Temas y temporadas** | Oscuro, claro, OLED y **Nova Neón** (animado). Decoración automática por temporada (Halloween, Navidad, San Valentín, Carnaval…), estela del cursor propia de cada tema y criaturas pixeladas paseando por la pantalla. |
 | 🌍 **Idiomas** | Paquetes de idioma (inglés incluido); la comunidad puede añadir más con un `.json`. |
 | 🧭 **Asistente de primer uso** | Te guía: cuenta, RAM recomendada según tu equipo y listo. |
-| 🐼 **PX, la mascota** | El panda de NovaPX reacciona al lanzador (saluda, se duerme, comenta cuando abres el juego o terminas un modpack). Se puede apagar en Ajustes. |
+| 🐼 **Pexy, la mascota** | El panda de Nova PX en 3D: lo cuidas, juega cuatro minijuegos contigo y te avisa de mensajes de amigos y de cada evento. Se puede apagar en Ajustes. |
 | 🤖 **PX AI (opcional)** | PX puede charlar, bromear y ayudarte con errores del juego. Es opt-in, con límite diario y sin datos personales; el detalle está en [`PRIVACY.md`](PRIVACY.md). |
 | ⚡ **Nova Client** | Los perfiles Nova instalan el mod propio con menú en el juego (Shift derecho) y módulos FPS, CPS, coordenadas, teclas, armadura y zoom. Disponible en Minecraft 1.15.2 y de la 1.16.5 a la 26.3. |
 | 🎬 **Inicio y acceso** | Animación de inicio con el logo NOVA PX (con sonido opcional) y pantalla de acceso: hasta que inicias sesión o te registras no se muestra el launcher. |
-| 🩺 **Diagnóstico** | Consola con filtros, análisis de cierres inesperados y **Reparar instalación**. |
-| 🪶 **Ligero** | Se minimiza a la bandeja y libera memoria mientras juegas. |
+| 🩺 **Diagnóstico** | Consola con filtros, análisis de cierres inesperados, **Reparar instalación** del evento y **Reparar perfil** de cada modpack. |
+| 🪶 **Siempre a mano** | Se abre al iniciar Windows y se queda junto al reloj para avisarte de amigos y eventos (se apaga en Ajustes). Mientras juegas libera memoria. |
 | 📊 **Estadísticas opcionales** | Contador anónimo gratis en Cloudflare, sin IP; cada jugador puede apagarlo. Ver [`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md). |
 | 🛰️ **Modo administrador** | Crea el modpack, pruébalo y publícalo como evento con un botón; edita equipo, noticias, eventos, patrocinadores y publicidad. |
 | 🖥️ **Servidores de prueba** | Para administradores: crea un servidor Vanilla, Paper, Purpur, Spigot, Fabric, Forge o NeoForge en tu PC, instala plugins, mods y datapacks desde Modrinth, Hangar y SpigotMC, pruébalo y expórtalo a tu host. |

@@ -25,7 +25,7 @@
   var status = document.querySelector('[data-release-status]');
 
   function fallback() {
-    if (status) status.textContent = 'No pudimos comprobar si hay una versión más nueva; el botón baja la 1.0.193 y luego se actualiza sola ·';
+    if (status) status.textContent = 'No pudimos comprobar si hay una versión más nueva; el botón baja la 1.0.196 y luego se actualiza sola ·';
   }
   if (!window.fetch) return;
 
