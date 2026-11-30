@@ -170,6 +170,7 @@ function paintMe(r) {
   const row = el('div', 'fr-me-status');
   row.append(el('span', `live-dot st-${sel.value}`), sel);
   box.append(top, row, msg);
+  if (window.NovaBadges) box.append(window.NovaBadges.badgeShelf(me.badges, 'Tus insignias'));
 }
 
 function inboxCard(icon, text, actions) {
@@ -281,6 +282,8 @@ function friendRow(f, r) {
   const name = el('strong', 'pii', f.nick);
   if (f.verified) name.append(verifiedBadge());
   if (isMuted(f.nick)) { const m = el('span', 'fr-muted', '🔕'); m.title = 'Silenciado'; name.append(m); }
+  const bc = window.NovaBadges && window.NovaBadges.badgeCount(f.badges);
+  if (bc) name.append(bc);
   info.append(name, el('span', 'muted fr-line', friendLine(f)));
   info.tabIndex = 0;
   info.setAttribute('role', 'button');

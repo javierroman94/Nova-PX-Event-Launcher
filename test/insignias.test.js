@@ -1,0 +1,20 @@
+'use strict';
+// Insignias de eventos en el renderer: se sanean y se dibujan sin innerHTML.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app', '13-eventos.js'), 'utf8');
+const part = src.slice(src.indexOf('function cleanBadges'), src.indexOf('function badgeChip'));
+const ctx = {};
+vm.runInNewContext(`${part}; this.cleanBadges = cleanBadges; this.badgeHue = badgeHue;`, ctx);
+const out = ctx.cleanBadges([{ id: 'evento-1', name: 'x'.repeat(80), at: 5 }, { id: '<script>', name: 'malo' }, null, { id: 'ok-2' }]);
+assert.strictEqual(out.length, 2);
+assert.strictEqual(out[0].name.length, 40);
+assert.strictEqual(out[1].name, 'ok-2');
+assert.strictEqual(ctx.badgeHue('evento-1'), ctx.badgeHue('evento-1'));
+assert.ok(ctx.badgeHue('a') >= 0 && ctx.badgeHue('zz') < 360);
+assert.doesNotMatch(src, /innerHTML/);
+assert.match(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app', '11-amigos.js'), 'utf8'), /NovaBadges\.badgeShelf\(me\.badges, 'Tus insignias'\)/);
+assert.match(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app', '10-extras.js'), 'utf8'), /NovaBadges\.badgeShelf\(f\.badges/);
+console.log('insignias: ok');

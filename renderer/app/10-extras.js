@@ -388,6 +388,7 @@ function openFriendCard(f) {
   inv.addEventListener('click', () => { m.close(); if (window.frInvite) window.frInvite(f); });
   actions.append(chat, inv, rm);
   m.body.append(top, stats);
+  if (window.NovaBadges) m.body.append(window.NovaBadges.badgeShelf(f.badges, `Insignias de ${f.nick}`));
   if (f.hours === null || f.hours === undefined) m.body.append(el('p', 'muted fc-note', 'Tu amigo no comparte sus horas o todavía no actualizó el launcher.'));
   m.body.append(actions);
   m.open();

@@ -150,3 +150,42 @@
     });
   }
 })();
+
+/* ---------- insignias de Nova: una por cada evento que jugaste (como los clientes Lunar o Badlion) ---------- */
+// Vienen del Worker, que solo las da al jugar el evento mientras está activo. Se muestran con textContent.
+function cleanBadges(list) {
+  return (Array.isArray(list) ? list : []).filter((b) => b && /^[a-z0-9][a-z0-9-]{2,79}$/.test(String(b.id || ''))).slice(-60)
+    .map((b) => ({ id: String(b.id), name: String(b.name || b.id).slice(0, 40), at: Number(b.at) || 0 }));
+}
+// Color estable por evento: la misma insignia se ve igual en todos los launchers.
+function badgeHue(id) {
+  let h = 0;
+  for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return h;
+}
+function badgeChip(b) {
+  const c = el('span', 'nv-badge', b.name);
+  c.style.setProperty('--bh', String(badgeHue(b.id)));
+  c.title = b.at ? `${b.name} · ${new Date(b.at).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' })}` : b.name;
+  return c;
+}
+// Resumen corto para la fila de un amigo: 🏅 3
+function badgeCount(list) {
+  const bs = cleanBadges(list);
+  if (!bs.length) return null;
+  const c = el('span', 'fr-badges', `🏅 ${bs.length}`);
+  c.title = `Insignias de eventos: ${bs.map((b) => b.name).join(', ')}`;
+  return c;
+}
+// Bloque con todas las insignias (tu tarjeta y el perfil de un amigo).
+function badgeShelf(list, title) {
+  const bs = cleanBadges(list);
+  const box = el('div', 'nv-badges');
+  box.append(el('span', 'nv-badges-title muted', title || 'Insignias de eventos'));
+  const row = el('div', 'nv-badges-row');
+  if (!bs.length) row.append(el('span', 'muted fr-small', 'Juega un evento de Nova PX para ganar tu primera insignia.'));
+  bs.slice().reverse().forEach((b) => row.append(badgeChip(b)));
+  box.append(row);
+  return box;
+}
+window.NovaBadges = { cleanBadges, badgeHue, badgeChip, badgeCount, badgeShelf };
