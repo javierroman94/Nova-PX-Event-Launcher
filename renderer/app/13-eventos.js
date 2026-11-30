@@ -189,3 +189,63 @@ function badgeShelf(list, title) {
   return box;
 }
 window.NovaBadges = { cleanBadges, badgeHue, badgeChip, badgeCount, badgeShelf };
+
+/* ---------- servidores recomendados con ping (como Feather o Lunar) ---------- */
+(function () {
+  const g = (id) => document.getElementById(id);
+  const nivel = (ms) => (!ms ? '' : ms < 80 ? 'good' : ms < 160 ? 'ok' : 'bad');
+  // Elegir con qué perfil entrar: primero los de la misma versión del servidor.
+  async function elegirPerfil(srv) {
+    const packs = (await window.api.modpackInstalled().catch(() => [])) || [];
+    if (!packs.length) { toast('Crea o instala un perfil en Modpacks para entrar a este servidor.', 'info'); try { goTo('modpacks'); } catch {} return null; }
+    const orden = packs.slice().sort((a, b) => (b.mcVersion === srv.mc) - (a.mcVersion === srv.mc));
+    return new Promise((resolve) => {
+      const m = openModal('srv-pick', `Entrar a ${srv.name}`);
+      m.body.append(el('h3', '', `Entrar a ${srv.name}`), el('p', 'muted', srv.mc ? `El servidor usa Minecraft ${srv.mc}. Elige con qué perfil entrar.` : 'Elige con qué perfil entrar.'));
+      const list = el('div', 'srv-pick-list');
+      let elegido = null;
+      orden.slice(0, 20).forEach((p) => {
+        const b = el('button', p.mcVersion === srv.mc ? 'primary' : '', `${p.title} · ${p.mcVersion}`);
+        b.type = 'button';
+        b.addEventListener('click', () => { elegido = p.id; m.dlg.close(); });
+        list.append(b);
+      });
+      m.body.append(list);
+      m.dlg.addEventListener('close', () => resolve(elegido));
+      m.open();
+    });
+  }
+  async function pintar() {
+    const card = g('srv-card');
+    const box = g('srv-list');
+    if (!card || !box) return;
+    let list = [];
+    try { list = await window.api.serversList(); } catch {}
+    card.hidden = !list.length;
+    box.replaceChildren();
+    list.forEach((srv) => {
+      const row = el('div', 'srv-row');
+      const info = el('div', 'srv-info');
+      info.append(el('strong', '', srv.name), el('span', 'muted srv-desc', srv.description || srv.address));
+      const st = el('span', 'srv-state muted', 'Consultando…');
+      const go = el('button', 'srv-go', 'Entrar');
+      go.type = 'button';
+      go.addEventListener('click', async () => {
+        const id = await elegirPerfil(srv);
+        if (id && typeof playPack === 'function') playPack(id, { joinHost: srv.address });
+      });
+      row.append(info, st, go);
+      box.append(row);
+      window.api.serversPing(srv.i).then((r) => {
+        st.replaceChildren();
+        const dot = el('i', `dot ${r.online ? 'on' : 'off'}`);
+        const t = r.online ? [r.players ? `${r.players.online}/${r.players.max}` : 'En línea', r.ms ? `${r.ms} ms` : ''].filter(Boolean).join(' · ') : 'Sin respuesta';
+        st.append(dot, el('span', '', t));
+        st.dataset.ping = r.online ? nivel(r.ms) : '';
+      }).catch(() => { st.textContent = 'Sin respuesta'; });
+    });
+  }
+  setTimeout(pintar, 3000);
+  setInterval(() => { if (!document.hidden) pintar(); }, 3 * 60 * 1000);
+  if (window.api.onRemoteChanged) window.api.onRemoteChanged(() => setTimeout(pintar, 500));
+})();

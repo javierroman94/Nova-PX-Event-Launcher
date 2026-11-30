@@ -1,0 +1,22 @@
+'use strict';
+// Servidores recomendados (data/launcher.json): solo públicos, sin duplicados, y el ping solo a los de la lista.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const remote = require('../lib/remote');
+const out = remote.sanitizeServers([
+  { name: 'Hypixel', address: 'mc.hypixel.net', description: 'Minijuegos', mc: '1.21.1' },
+  { name: 'Otra vez', address: 'MC.HYPIXEL.NET:25565' },
+  { name: 'Local', address: '127.0.0.1' }, { name: 'Casa', address: '192.168.1.20' }, { name: 'Red', address: 'pc.local' },
+  { name: 'Raro', address: 'no vale' }, { name: '', address: 'sin.nombre.net' },
+  { name: 'Puerto', address: 'play.ejemplo.net:25570', mc: 'malo' }
+]);
+assert.deepStrictEqual(out, [
+  { name: 'Hypixel', address: 'mc.hypixel.net', description: 'Minijuegos', mc: '1.21.1' },
+  { name: 'Puerto', address: 'play.ejemplo.net:25570', description: '' }
+]);
+assert.strictEqual(remote.sanitizeServers(Array.from({ length: 30 }, (_, i) => ({ name: `S${i}`, address: `s${i}.ejemplo.net` }))).length, 12);
+assert.deepStrictEqual(remote.sanitize({}).servers, []);
+const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+assert.match(main, /ipcMain\.handle\('servers:ping', async \(_e, i\) => \{\n\s+const x = \(remoteCfg\.servers \|\| \[\]\)\[Number\.isInteger\(i\) \? i : -1\];/);
+console.log('servidores-recomendados: ok');

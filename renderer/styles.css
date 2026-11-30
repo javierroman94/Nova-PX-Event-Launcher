@@ -4209,3 +4209,16 @@ main { animation: px-page-in .28s ease-out; }
   background: hsl(var(--bh, 200) 60% 30% / .55); border: 1px solid hsl(var(--bh, 200) 70% 60% / .55); }
 .nv-badge::before { content: ''; width: 8px; height: 8px; transform: rotate(45deg); background: hsl(var(--bh, 200) 80% 65%); }
 .fr-badges { margin-left: 6px; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+
+/* Servidores recomendados */
+.srv-card { margin-top: 24px; }
+.srv-list { display: grid; gap: 8px; margin-top: 10px; }
+.srv-row { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 12px; background: var(--card, rgba(255, 255, 255, .05)); border: 1px solid var(--line, rgba(255, 255, 255, .08)); }
+.srv-info { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.srv-desc { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srv-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.srv-state .dot { width: 8px; height: 8px; }
+.srv-state[data-ping="good"] { color: #9ff0b8; }
+.srv-state[data-ping="ok"] { color: #ffe08a; }
+.srv-state[data-ping="bad"] { color: #ffb4a8; }
+.srv-pick-list { display: grid; gap: 6px; margin-top: 10px; }

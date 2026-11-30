@@ -52,12 +52,17 @@
   const F = {
     name: 'lk-name', sub: 'lk-sub', preset: 'lk-preset', season: 'lk-season', accent: 'lk-accent', wtitle: 'lk-wtitle', wtext: 'lk-wtext',
     ram: 'cf-ram', discord: 'cf-discord', x: 'cf-x', youtube: 'cf-youtube', web: 'cf-web', nonPremium: 'cf-nonpremium', imp: 'cf-import', usage: 'cf-usage',
-    anOn: 'ct-an-on', anLevel: 'ct-an-level', anUrl: 'ct-an-url', anText: 'ct-an-text', anLabel: 'ct-an-label', anImg: 'ct-an-img', mtOn: 'ct-mt-on', mtText: 'ct-mt-text', minVer: 'ct-minver'
+    anOn: 'ct-an-on', anLevel: 'ct-an-level', anUrl: 'ct-an-url', anText: 'ct-an-text', anLabel: 'ct-an-label', anImg: 'ct-an-img', mtOn: 'ct-mt-on', mtText: 'ct-mt-text', minVer: 'ct-minver', servers: 'cf-servers'
   };
   let accentSet = false;
   let snap = ''; // JSON de lo publicado, para saber si hay cambios
   let published = null;
 
+  // «Nombre | dirección | descripción | versión», una línea por servidor (main.js lo vuelve a sanear).
+  function parseServerLines(text) {
+    return String(text || '').split(/\r?\n/).map((l) => l.split('|').map((p) => p.trim())).filter((p) => p[0] && p[1]).slice(0, 12)
+      .map(([name, address, description, mc]) => ({ name, address, description: description || '', mc: mc || '' }));
+  }
   function readForm() {
     const v = (k) => g(F[k]).value.trim();
     return {
@@ -70,6 +75,7 @@
       minVersion: v('minVer'),
       links: { discord: v('discord'), x: v('x'), youtube: v('youtube'), web: v('web') },
       defaults: { ramGb: Number(v('ram')) || 0 },
+      servers: parseServerLines(g(F.servers).value),
       features: { nonPremium: g(F.nonPremium).checked, usageCounter: g(F.usage).checked, importPacks: g(F.imp).checked }
     };
   }
@@ -85,6 +91,7 @@
     g(F.nonPremium).checked = c.features.nonPremium; g(F.imp).checked = c.features.importPacks; g(F.usage).checked = c.features.usageCounter;
     g(F.anOn).checked = c.announcement.enabled; set('anLevel', c.announcement.level); set('anUrl', c.announcement.url); set('anLabel', c.announcement.urlLabel); set('anImg', c.announcement.image); set('anText', c.announcement.text);
     g(F.mtOn).checked = c.maintenance.enabled; set('mtText', c.maintenance.text); set('minVer', c.minVersion);
+    g(F.servers).value = (c.servers || []).map((x) => [x.name, x.address, x.description || '', x.mc || ''].join(' | ').replace(/( \| )+$/, '')).join('\n');
   }
   const dirty = () => JSON.stringify(readForm()) !== snap;
   let previewOn = false;

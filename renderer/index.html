@@ -164,6 +164,11 @@
         <div class="links-grid" id="links"></div>
       </section>
 
+      <section id="srv-card" class="srv-card" aria-labelledby="srv-title" hidden>
+        <h2 id="srv-title">Servidores recomendados</h2>
+        <div id="srv-list" class="srv-list"></div>
+      </section>
+
       <section aria-labelledby="continue-title" class="continue">
         <h2 id="continue-title"><span class="nv-star" aria-hidden="true"></span>Tus partidas <small class="muted">Teclas 1 a 9 para elegir desde la barra de abajo</small></h2>
         <div id="continue-list" class="continue-list tp-shelf"></div>
@@ -1024,6 +1029,7 @@
           <label class="check"><input id="cf-nonpremium" type="checkbox" /> Permitir inicio de sesión no premium</label>
           <label class="check"><input id="cf-import" type="checkbox" /> Permitir importar modpacks (.mrpack, .novapx, Prism)</label>
           <label class="check"><input id="cf-usage" type="checkbox" /> Contador de usuarios activo</label>
+          <div class="field"><label for="cf-servers">Servidores recomendados <span class="muted">(Inicio · una línea por servidor: «Nombre | dirección | descripción | versión»)</span></label><textarea id="cf-servers" rows="4" maxlength="2000" placeholder="Hypixel | mc.hypixel.net | Minijuegos | 1.21.1"></textarea><small class="muted">Solo servidores públicos. La IP del servidor del evento nunca va aquí: va dentro del modpack.</small></div>
           <div class="ad-launcher-actions"></div>
         </article>
       </div>
