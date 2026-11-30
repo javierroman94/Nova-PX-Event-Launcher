@@ -141,7 +141,7 @@ const MAX_INVITES = 10;
 const MAX_PARTY = 8;
 const INVITE_MS = 30 * 60 * 1000;
 const STATUSES = new Set(['online', 'away', 'dnd', 'invisible']);
-const OPS = new Set(['sync', 'leave', 'request', 'accept', 'remove', 'send', 'poll', 'status', 'block', 'unblock', 'invite', 'dismiss', 'party', 'challenge', 'verify', 'signup', 'signups', 'played']);
+const OPS = new Set(['sync', 'leave', 'request', 'accept', 'remove', 'send', 'poll', 'status', 'block', 'unblock', 'invite', 'dismiss', 'party', 'challenge', 'verify', 'signup', 'signups', 'played', 'linkcode', 'linkclaim', 'unlinkall']);
 const cleanText = (v, max) => String(v || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const randomId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, '0')).join('');
 // Invitación a jugar: evento o perfil (con su código para importarlo) y, opcional, el servidor donde entrar.
@@ -187,6 +187,8 @@ function cleanAct(a) {
 const MANIFEST_URL = 'https://raw.githubusercontent.com/javierroman94/Nova-PX-Event-Launcher/main/data/manifest.json';
 const EVID = /^[a-z0-9][a-z0-9-]{2,79}$/;
 const MAX_SIGNUPS = 2000;
+const LINK_MS = 10 * 60000;
+const MAX_LINKED = 4; // instalaciones vinculadas además de la dueña
 const MAX_BADGES = 60;
 // Estado real del evento (misma regla que lib/evento-estado.js).
 function eventState(ev, now) {
@@ -237,7 +239,43 @@ export class Presence {
     const u = await this.user(nick);
     const h = await sha256(tok);
     if (!u.h) { u.h = h; u.n = nick; await this.save(u); return u; }
-    return u.h === h ? u : null;
+    // Otras instalaciones del mismo jugador, vinculadas con un código (PC de casa y laptop, por ejemplo).
+    return u.h === h || (Array.isArray(u.hs) && u.hs.includes(h)) ? u : null;
+  }
+  // ---- vincular otra instalación al mismo nick (como el código para entrar en otro dispositivo) ----
+  // La instalación dueña pide un código de 8 letras (10 min, un solo uso); en la otra se escribe y queda vinculada.
+  async linkCode(me, now) {
+    if (this.limited('lc:' + low(me.n), 5, 10 * 60000)) return json({ error: 'slow' }, 429);
+    if (me.lc) await this.st.delete('lk:' + me.lc);
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
+    const code = [...bytes].map((x) => abc[x % abc.length]).join('');
+    await this.st.put('lk:' + code, { n: low(me.n), at: now });
+    me.lc = code;
+    await this.save(me);
+    return json({ code, expiresIn: LINK_MS / 1000 });
+  }
+  async linkClaim(b, now) {
+    const nick = String(b.nick || '');
+    const tok = String(b.token || '');
+    const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!NICKRE.test(nick) || !TOKRE.test(tok)) return json({ error: 'bad_nick' }, 400);
+    if (this.limited('lcl:' + low(nick), 10, 10 * 60000)) return json({ error: 'slow' }, 429);
+    if (!/^[A-Z0-9]{8}$/.test(code)) return json({ error: 'bad_code' }, 400);
+    const c = await this.st.get('lk:' + code);
+    if (!c || c.n !== low(nick) || now - c.at > LINK_MS) return json({ error: 'bad_code' }, 400);
+    await this.st.delete('lk:' + code);
+    const u = await this.user(nick);
+    if (!u.h) return json({ error: 'bad_code' }, 400);
+    const h = await sha256(tok);
+    if (u.lc === code) delete u.lc;
+    if (u.h !== h) {
+      u.hs = (Array.isArray(u.hs) ? u.hs : []).filter((x) => x !== h);
+      u.hs.push(h);
+      while (u.hs.length > MAX_LINKED) u.hs.shift();
+    }
+    await this.save(u);
+    return json({ ok: true, linked: true });
   }
   sockets(nick) {
     try { return typeof this.state.getWebSockets === 'function' ? this.state.getWebSockets(low(nick)) : []; } catch { return []; }
@@ -374,7 +412,10 @@ export class Presence {
     if (!prof || low(prof.name) !== low(nick)) return json({ error: 'not_verified' }, 403);
     const u = await this.user(nick);
     u.n = prof.name; // mayúsculas reales del nick
-    u.h = ch.th; // esta instalación pasa a ser la dueña del nick (si alguien lo había tomado antes, lo pierde)
+    // Esta instalación pasa a ser la dueña del nick: si alguien lo había tomado antes, lo pierde,
+    // y también las instalaciones que esa persona hubiera vinculado.
+    if (u.h !== ch.th) u.hs = [];
+    u.h = ch.th;
     u.v = true;
     await this.save(u);
     return json({ ok: true, verified: true });
@@ -443,6 +484,7 @@ export class Presence {
     if (!OPS.has(op)) return json({ error: 'not_found' }, 404);
     if (op === 'challenge') return this.challenge(b);
     if (op === 'verify') return this.verify(b);
+    if (op === 'linkclaim') return this.linkClaim(b, now);
     const me = await this.auth(b);
     if (!me) return json({ error: NICKRE.test(String(b.nick || '')) && (await this.user(String(b.nick))).v ? 'verified_owner' : 'auth' }, 401);
 
@@ -468,7 +510,7 @@ export class Presence {
       friends.sort((x, y) => (y.online - x.online) || x.nick.localeCompare(y.nick));
       return json({
         friends, incoming: me.i, outgoing: me.o, blocked: me.b, now,
-        me: { verified: !!me.v, status: me.st || 'online', smsg: me.sm || '', badges: this.badges(me) },
+        me: { verified: !!me.v, status: me.st || 'online', smsg: me.sm || '', badges: this.badges(me), linked: Array.isArray(me.hs) ? me.hs.length : 0 },
         invites: this.liveInvites(me, now), party: await this.partyView(me, now), partyInvites: me.pi.filter((x) => now - x.at < INVITE_MS)
       });
     }
@@ -486,6 +528,16 @@ export class Presence {
     if (op === 'party') return this.party(me, b, now);
     if (op === 'signup' || op === 'signups') return this.signups(me, { ...b, op }, now);
     if (op === 'played') return this.played(me, b, now);
+    if (op === 'linkcode') return this.linkCode(me, now);
+    if (op === 'unlinkall') {
+      // Solo la instalación dueña puede quitar las demás (por ejemplo, si perdiste la laptop).
+      if (me.h !== (await sha256(String(b.token || '')))) return json({ error: 'not_owner' }, 403);
+      const n = Array.isArray(me.hs) ? me.hs.length : 0;
+      me.hs = [];
+      if (me.lc) { await this.st.delete('lk:' + me.lc); delete me.lc; }
+      await this.save(me);
+      return json({ ok: true, removed: n });
+    }
     if (op === 'dismiss') {
       const id = String(b.id || '');
       me.inv = me.inv.filter((x) => x.id !== id);
