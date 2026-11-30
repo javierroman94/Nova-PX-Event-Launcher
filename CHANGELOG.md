@@ -9,6 +9,16 @@ Todas las versiones se publican en [Releases](https://github.com/javierroman94/N
 - Amigos: accesos rápidos de chat arriba, grupos con contador y los que están jugando destacados. En tu tarjeta ya sale tu propia cabeza (antes podía salir la de otro jugador).
 - Nova PX se abre al iniciar Windows y, al cerrar la ventana, sigue junto al reloj para avisarte de amigos y eventos. Se puede apagar en Ajustes → Inicio y bandeja.
 - Microsoft Store: arreglado el paquete que Microsoft rechazaba; desde esta versión la Store también recibe las actualizaciones.
+- Precarga del evento: el botón «Precargar ahora» baja Minecraft, el loader y los mods antes de que empiece, y el launcher lo hace solo 3 días antes. El día del evento se entra al instante.
+- Recordatorio: Pexy y Windows te avisan 1 hora y 15 minutos antes del evento y cuando empieza, con un botón para entrar.
+- Inscripción al evento desde el launcher, con cupo («23 de 64 lugares ocupados»). Los administradores ven la lista de inscritos.
+- Estado del servidor junto a Jugar (en línea, jugadores y ping). Si el servidor está apagado, te avisa antes de abrir el juego.
+- Insignias: cada evento que juegas te da una insignia que ven tus amigos en Amigos y en tu perfil.
+- Clasificación de cada evento en el historial (puestos y detalle).
+- Servidores recomendados en Inicio, con jugadores, ping y botón para entrar con uno de tus perfiles.
+- Reparar perfil: revisa los archivos de un modpack, vuelve a bajar los que falten o estén dañados y aparta los .jar rotos.
+- Deshacer actualización: si actualizas mods y algo se rompe, vuelves a la versión de antes con un clic.
+- Límite de velocidad de descarga en Ajustes → Descargas, para no dejar sin internet al resto de la casa.
 
 ## 1.0.195
 - Arreglo: en el tema Nova los botones principales («Aceptar», «Agregar», «Crear party», «Guardar»…) se veían transparentes y casi no se leían. Ya vuelven a tener su color.

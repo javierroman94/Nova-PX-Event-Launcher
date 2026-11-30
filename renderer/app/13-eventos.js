@@ -239,7 +239,7 @@ window.NovaBadges = { cleanBadges, badgeHue, badgeChip, badgeCount, badgeShelf }
       window.api.recoServersPing(srv.i).then((r) => {
         st.replaceChildren();
         const dot = el('i', `dot ${r.online ? 'on' : 'off'}`);
-        const t = r.online ? [r.players ? `${r.players.online}/${r.players.max}` : 'En línea', r.ms ? `${r.ms} ms` : ''].filter(Boolean).join(' · ') : 'Sin respuesta';
+        const t = r.online ? [r.players ? `${Number(r.players.online).toLocaleString('es')}/${Number(r.players.max).toLocaleString('es')}` : 'En línea', r.ms ? `${r.ms} ms` : ''].filter(Boolean).join(' · ') : 'Sin respuesta';
         st.append(dot, el('span', '', t));
         st.dataset.ping = r.online ? nivel(r.ms) : '';
       }).catch(() => { st.textContent = 'Sin respuesta'; });
