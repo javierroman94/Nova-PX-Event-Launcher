@@ -4191,3 +4191,12 @@ main { animation: px-page-in .28s ease-out; }
 .signup-btn:disabled { opacity: .6; cursor: default; }
 .soon-info .signup-text { font-size: 12.5px; color: rgba(255, 255, 255, .78); }
 .ad-signups-list { max-height: 220px; overflow: auto; margin: 6px 0 0; padding-left: 22px; font-size: 13px; }
+
+/* Clasificación del evento */
+.ev-rank { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.ev-rank li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .05); }
+.ev-rank-pos { width: 22px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
+.ev-rank li.top-1 .ev-rank-pos { color: #ffd34d; }
+.ev-rank li.top-2 .ev-rank-pos { color: #d7dde6; }
+.ev-rank li.top-3 .ev-rank-pos { color: #e2a06a; }
+.ev-rank-detail { margin-left: auto; font-size: 12.5px; }

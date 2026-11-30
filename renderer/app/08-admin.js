@@ -614,6 +614,7 @@ function openAdminEvent(idx) {
   $('ade-date').value = ade.draft.date || '';
   $('ade-desc').value = ade.draft.description || '';
   $('ade-part').value = ade.draft.participants || '';
+  $('ade-results').value = (base.results || []).map((r) => (r.detail ? `${r.nick} - ${r.detail}` : r.nick)).join('\n');
   $('ade-win').value = '';
   $('ade-status').textContent = '';
   $('ade-delete').hidden = idx < 0;
@@ -665,10 +666,14 @@ async function saveAdminEvents(list, closeModal) {
     if (closeModal) $('ad-event-modal').close();
   } catch (e) { $('ade-status').textContent = cleanError(e); $('ad-events-status').textContent = cleanError(e); }
 }
+// «Nick - detalle» por línea (el número de puesto al inicio es opcional). main.js lo vuelve a sanear al guardar.
+function parseResultsText(text) {
+  return String(text || '').split(/\r?\n/).map((l) => /^\s*(?:\d+[.)º°]?\s*)?([A-Za-z0-9_]{1,16})\s*(?:[-–—:|]\s*(.*))?$/.exec(l)).filter(Boolean).slice(0, 30).map((m) => ({ nick: m[1], detail: (m[2] || '').trim().slice(0, 40) }));
+}
 $('ade-save').addEventListener('click', () => {
   const name = $('ade-name').value.trim();
   if (!name) { $('ade-status').textContent = 'Ponle un título al evento.'; return; }
-  const ev = { ...ade.draft, name, date: $('ade-date').value, description: $('ade-desc').value, participants: Number($('ade-part').value) || 0 };
+  const ev = { ...ade.draft, name, date: $('ade-date').value, description: $('ade-desc').value, participants: Number($('ade-part').value) || 0, results: parseResultsText($('ade-results').value) };
   delete ev.winner;
   ev.posts = ade.posts.links;
   const comName = $('ade-com-name').value.trim();
