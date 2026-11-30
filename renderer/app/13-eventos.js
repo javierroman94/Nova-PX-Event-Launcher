@@ -220,7 +220,7 @@ window.NovaBadges = { cleanBadges, badgeHue, badgeChip, badgeCount, badgeShelf }
     const box = g('srv-list');
     if (!card || !box) return;
     let list = [];
-    try { list = await window.api.serversList(); } catch {}
+    try { list = await window.api.recoServersList(); } catch {}
     card.hidden = !list.length;
     box.replaceChildren();
     list.forEach((srv) => {
@@ -236,7 +236,7 @@ window.NovaBadges = { cleanBadges, badgeHue, badgeChip, badgeCount, badgeShelf }
       });
       row.append(info, st, go);
       box.append(row);
-      window.api.serversPing(srv.i).then((r) => {
+      window.api.recoServersPing(srv.i).then((r) => {
         st.replaceChildren();
         const dot = el('i', `dot ${r.online ? 'on' : 'off'}`);
         const t = r.online ? [r.players ? `${r.players.online}/${r.players.max}` : 'En línea', r.ms ? `${r.ms} ms` : ''].filter(Boolean).join(' · ') : 'Sin respuesta';

@@ -2967,8 +2967,8 @@ ipcMain.handle('modpacks:serverStatus', async (_e, id) => {
 });
 
 // Servidores recomendados de Inicio (data/launcher.json, firmado). Solo se puede hacer ping a los de esa lista.
-ipcMain.handle('servers:list', () => (remoteCfg.servers || []).map((x, i) => ({ i, name: x.name, address: x.address, description: x.description || '', mc: x.mc || '' })));
-ipcMain.handle('servers:ping', async (_e, i) => {
+ipcMain.handle('reco-servers:list', () => (remoteCfg.servers || []).map((x, i) => ({ i, name: x.name, address: x.address, description: x.description || '', mc: x.mc || '' })));
+ipcMain.handle('reco-servers:ping', async (_e, i) => {
   const x = (remoteCfg.servers || [])[Number.isInteger(i) ? i : -1];
   if (!x) throw new Error('Ese servidor ya no está en la lista.');
   const a = serversLib.parseAddress(x.address);

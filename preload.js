@@ -16,8 +16,8 @@ contextBridge.exposeInMainWorld('api', {
   winOverlay: (c) => ipcRenderer.invoke('win:overlay', c),
   openLink: (url) => ipcRenderer.invoke('link:open', url),
   serverStatus: () => ipcRenderer.invoke('server:status'),
-  serversList: () => ipcRenderer.invoke('servers:list'),
-  serversPing: (i) => ipcRenderer.invoke('servers:ping', Number(i)),
+  recoServersList: () => ipcRenderer.invoke('reco-servers:list'),
+  recoServersPing: (i) => ipcRenderer.invoke('reco-servers:ping', Number(i)),
   // precarga del evento
   preloadStart: (password) => ipcRenderer.invoke('preload:start', { password: typeof password === 'string' ? password : '' }),
   preloadState: () => ipcRenderer.invoke('preload:state'),
