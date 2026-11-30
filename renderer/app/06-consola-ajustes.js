@@ -82,6 +82,11 @@ $('play-btn').addEventListener('click', async () => {
     showMsg('Inicia sesión como premium o no premium para jugar.', true);
     return;
   }
+  // Si sabemos que el servidor del evento está apagado, se avisa antes de abrir el juego.
+  const srv = window.eventServerState && window.eventServerState();
+  if (srv && srv.configured && !srv.unknown && srv.online === false) {
+    if (!(await askConfirm('El servidor del evento está apagado ahora mismo. Si entras, no podrás conectarte hasta que lo enciendan. ¿Abrir el juego igual?', 'Abrir igual', 'Esperar'))) return;
+  }
   launchTarget = { kind: 'event', title: eventInfo.name, icon: eventInfo.logo };
   // La contraseña del evento se pide ANTES de la pantalla de carga.
   let firstPassword = '';

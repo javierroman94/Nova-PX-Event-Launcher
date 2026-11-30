@@ -4174,3 +4174,11 @@ main { animation: px-page-in .28s ease-out; }
 .preload-row[data-state="error"] .preload-text { color: #ffb4a8; }
 .soon-info .preload-text { font-size: 12.5px; color: rgba(255, 255, 255, .7); }
 .preload-row progress { flex-basis: 100%; height: 6px; }
+
+/* Estado del servidor junto al botón Jugar */
+.hero-server { display: inline-flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 12.5px; color: rgba(255, 255, 255, .8); }
+.hero-server[hidden] { display: none; }
+.hero-server .dot { width: 8px; height: 8px; }
+.hero-server[data-ping="good"] #hero-server-text { color: #9ff0b8; }
+.hero-server[data-ping="ok"] #hero-server-text { color: #ffe08a; }
+.hero-server[data-ping="bad"] #hero-server-text { color: #ffb4a8; }
