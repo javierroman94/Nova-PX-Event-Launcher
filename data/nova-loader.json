@@ -1,6 +1,6 @@
 {
- "version": "1.0.0",
- "generated": "2026-11-24T12:52:21.990Z",
+ "version": "1.0.1",
+ "generated": "2026-11-30T22:45:29.852Z",
  "mc": {
   "1.15.2": {
    "mods": [
@@ -1625,11 +1625,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-1.20.1.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/DIugITgU/BadOptimizations-2.4.1-1.20.1.jar",
-     "sha512": "5e02d9c5a5bc3dccfccbfac4809cda4eb755c015060063b696e92568e0be3d8354a01f6ac5dae99bd27111b7e20bb680512287119459ad069dcf3e7d17cace0f",
-     "size": 460234
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-1.20.1.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/o0bSalN4/BadOptimizations-3.0.1-1.20.1.jar",
+     "sha512": "cd95bc7ec81455790d2e288d7f29c03e21d92d1646467cd4375653a175e3e8ae5144a9884f39784c8ce6bcb7ba07704edf2f8ca4dec7a1ea2e71f945b7f4fe3a",
+     "size": 444649
     },
     {
      "slug": "reeses-sodium-options",
@@ -1773,11 +1773,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-1.20.2-20.4.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/2j7ZpIyw/BadOptimizations-2.4.1-1.20.2-20.4.jar",
-     "sha512": "0a1516a6547f1f2d5180d13cebdecd44c66aad454bd66a265de9b0555505cf7eb4cc318f0cb6b5392aba42a81b708544c20fcb2c4f8fdfc07739c8533d7e7dea",
-     "size": 306487
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-1.20.2-4.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/hGWq4IoY/BadOptimizations-3.0.1-1.20.2-4.jar",
+     "sha512": "f972e28aa0909c2626f33abc6b45df2960d55b630ff5fcdf0179425db422b8cba648812ff011c12b01d302b25c7dd437ae498a2260ff64afdac7c421e1f8d543",
+     "size": 289396
     },
     {
      "slug": "reeses-sodium-options",
@@ -1899,11 +1899,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-1.20.2-20.4.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/2j7ZpIyw/BadOptimizations-2.4.1-1.20.2-20.4.jar",
-     "sha512": "0a1516a6547f1f2d5180d13cebdecd44c66aad454bd66a265de9b0555505cf7eb4cc318f0cb6b5392aba42a81b708544c20fcb2c4f8fdfc07739c8533d7e7dea",
-     "size": 306487
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-1.20.2-4.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/hGWq4IoY/BadOptimizations-3.0.1-1.20.2-4.jar",
+     "sha512": "f972e28aa0909c2626f33abc6b45df2960d55b630ff5fcdf0179425db422b8cba648812ff011c12b01d302b25c7dd437ae498a2260ff64afdac7c421e1f8d543",
+     "size": 289396
     },
     {
      "slug": "reeses-sodium-options",
@@ -2047,11 +2047,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-1.20.2-20.4.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/2j7ZpIyw/BadOptimizations-2.4.1-1.20.2-20.4.jar",
-     "sha512": "0a1516a6547f1f2d5180d13cebdecd44c66aad454bd66a265de9b0555505cf7eb4cc318f0cb6b5392aba42a81b708544c20fcb2c4f8fdfc07739c8533d7e7dea",
-     "size": 306487
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-1.20.2-4.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/hGWq4IoY/BadOptimizations-3.0.1-1.20.2-4.jar",
+     "sha512": "f972e28aa0909c2626f33abc6b45df2960d55b630ff5fcdf0179425db422b8cba648812ff011c12b01d302b25c7dd437ae498a2260ff64afdac7c421e1f8d543",
+     "size": 289396
     },
     {
      "slug": "reeses-sodium-options",
@@ -2365,11 +2365,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-1.20.5-20.6.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/bhv2XUvN/BadOptimizations-2.4.1-1.20.5-20.6.jar",
-     "sha512": "567a4f602825a9b1985a305b3b7bcfbcd994b499f3b1b2877027a83b829c08094f01768f96f376dc72e55d97dfeeb58ad0b985baa8cfffc77af70ba70cb7b321",
-     "size": 283558
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/vMfAKInY/BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "sha512": "f11583b69e1749893d234f48a3ef29791f87f106b484241f8ef512dc2d93e85234950f93d281b427bcfeb1de7edd5d3122eac3e6de8a64682b45283f510de904",
+     "size": 122050
     },
     {
      "slug": "reeses-sodium-options",
@@ -2546,11 +2546,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.1.4",
-     "file": "BadOptimizations-2.1.4-1.21.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/XYBqWKD2/BadOptimizations-2.1.4-1.21.jar",
-     "sha512": "6f12d5d7b75ed38f006e4c1e176a2308bf78e6bb5d49601152d7a8fa8e576b3e884bd04fcfb976b82fb67a62408e7efcff3ecc6844cea62b07d4b0538b9f0549",
-     "size": 91292
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/vMfAKInY/BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "sha512": "f11583b69e1749893d234f48a3ef29791f87f106b484241f8ef512dc2d93e85234950f93d281b427bcfeb1de7edd5d3122eac3e6de8a64682b45283f510de904",
+     "size": 122050
     },
     {
      "slug": "reeses-sodium-options",
@@ -2718,11 +2718,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-1.21.1.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/S2qthD5S/BadOptimizations-2.4.1-1.21.1.jar",
-     "sha512": "2b66428bd98bd5ec0e09f2ec6af801cefb7b9b99cc4f0993daeaffe8d0ccc5ee0c2a73e9f38d4f92540ead0181704d2c9e946837ec05cf710fc3b20fce3b0cac",
-     "size": 283566
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/vMfAKInY/BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "sha512": "f11583b69e1749893d234f48a3ef29791f87f106b484241f8ef512dc2d93e85234950f93d281b427bcfeb1de7edd5d3122eac3e6de8a64682b45283f510de904",
+     "size": 122050
     },
     {
      "slug": "reeses-sodium-options",
@@ -2855,11 +2855,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-1.21.2-21.5.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/KsC2V6FQ/BadOptimizations-2.4.1-1.21.2-21.5.jar",
-     "sha512": "e097cbaf9df0bd82b95d34261f6bd811182c4e2d527e0c352bcb8e7de76ef0e740b8a9f4fa25da24c4bdcf01a8e8bdd9f59b0cd9919d4e9890244ba4f874b4db",
-     "size": 282678
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/vMfAKInY/BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "sha512": "f11583b69e1749893d234f48a3ef29791f87f106b484241f8ef512dc2d93e85234950f93d281b427bcfeb1de7edd5d3122eac3e6de8a64682b45283f510de904",
+     "size": 122050
     },
     {
      "slug": "reeses-sodium-options",
@@ -3014,11 +3014,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-1.21.2-21.5.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/KsC2V6FQ/BadOptimizations-2.4.1-1.21.2-21.5.jar",
-     "sha512": "e097cbaf9df0bd82b95d34261f6bd811182c4e2d527e0c352bcb8e7de76ef0e740b8a9f4fa25da24c4bdcf01a8e8bdd9f59b0cd9919d4e9890244ba4f874b4db",
-     "size": 282678
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/vMfAKInY/BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "sha512": "f11583b69e1749893d234f48a3ef29791f87f106b484241f8ef512dc2d93e85234950f93d281b427bcfeb1de7edd5d3122eac3e6de8a64682b45283f510de904",
+     "size": 122050
     },
     {
      "slug": "reeses-sodium-options",
@@ -3184,11 +3184,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-1.21.2-21.5.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/KsC2V6FQ/BadOptimizations-2.4.1-1.21.2-21.5.jar",
-     "sha512": "e097cbaf9df0bd82b95d34261f6bd811182c4e2d527e0c352bcb8e7de76ef0e740b8a9f4fa25da24c4bdcf01a8e8bdd9f59b0cd9919d4e9890244ba4f874b4db",
-     "size": 282678
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/vMfAKInY/BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "sha512": "f11583b69e1749893d234f48a3ef29791f87f106b484241f8ef512dc2d93e85234950f93d281b427bcfeb1de7edd5d3122eac3e6de8a64682b45283f510de904",
+     "size": 122050
     },
     {
      "slug": "reeses-sodium-options",
@@ -3343,11 +3343,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-1.21.2-21.5.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/KsC2V6FQ/BadOptimizations-2.4.1-1.21.2-21.5.jar",
-     "sha512": "e097cbaf9df0bd82b95d34261f6bd811182c4e2d527e0c352bcb8e7de76ef0e740b8a9f4fa25da24c4bdcf01a8e8bdd9f59b0cd9919d4e9890244ba4f874b4db",
-     "size": 282678
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/vMfAKInY/BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "sha512": "f11583b69e1749893d234f48a3ef29791f87f106b484241f8ef512dc2d93e85234950f93d281b427bcfeb1de7edd5d3122eac3e6de8a64682b45283f510de904",
+     "size": 122050
     },
     {
      "slug": "reeses-sodium-options",
@@ -3502,11 +3502,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-1.21.6-21.8.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/9s4ZpGFq/BadOptimizations-2.4.1-1.21.6-21.8.jar",
-     "sha512": "74b460bb0792e00b5da906f17dba004232268074800c20fd1f365a3550723b9966c068eb66549b1cf74934ab3a84ae31a1b8f1359d3e41d2e179f577dda679a9",
-     "size": 283791
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/vMfAKInY/BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "sha512": "f11583b69e1749893d234f48a3ef29791f87f106b484241f8ef512dc2d93e85234950f93d281b427bcfeb1de7edd5d3122eac3e6de8a64682b45283f510de904",
+     "size": 122050
     },
     {
      "slug": "reeses-sodium-options",
@@ -3661,11 +3661,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-1.21.6-21.8.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/9s4ZpGFq/BadOptimizations-2.4.1-1.21.6-21.8.jar",
-     "sha512": "74b460bb0792e00b5da906f17dba004232268074800c20fd1f365a3550723b9966c068eb66549b1cf74934ab3a84ae31a1b8f1359d3e41d2e179f577dda679a9",
-     "size": 283791
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/vMfAKInY/BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "sha512": "f11583b69e1749893d234f48a3ef29791f87f106b484241f8ef512dc2d93e85234950f93d281b427bcfeb1de7edd5d3122eac3e6de8a64682b45283f510de904",
+     "size": 122050
     },
     {
      "slug": "reeses-sodium-options",
@@ -3820,11 +3820,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-1.21.6-21.8.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/9s4ZpGFq/BadOptimizations-2.4.1-1.21.6-21.8.jar",
-     "sha512": "74b460bb0792e00b5da906f17dba004232268074800c20fd1f365a3550723b9966c068eb66549b1cf74934ab3a84ae31a1b8f1359d3e41d2e179f577dda679a9",
-     "size": 283791
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/vMfAKInY/BadOptimizations-3.0.1-1.20.6-1.21.8.jar",
+     "sha512": "f11583b69e1749893d234f48a3ef29791f87f106b484241f8ef512dc2d93e85234950f93d281b427bcfeb1de7edd5d3122eac3e6de8a64682b45283f510de904",
+     "size": 122050
     },
     {
      "slug": "reeses-sodium-options",
@@ -4138,11 +4138,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-1.21.10.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/dOFYYhIv/BadOptimizations-2.4.1-1.21.10.jar",
-     "sha512": "f6a96fb3cbd8db2dc6af402c591f0c6f8259e8df9d7799c55e013fb00503b7585ffb45b6f05d7d4cf9b270af7c625bd74d17e8bd72d2b2e8d1141bde90b35268",
-     "size": 280916
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-1.21.10-11.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/v0MMPMmh/BadOptimizations-3.0.1-1.21.10-11.jar",
+     "sha512": "e1161262f2e71f5c0a951fc9a95c72e960710f59ae89f5732351a7268fd83ac8315a5448241852fcbd2796e114a9b21473e72e72b6e94a98fe7d5262cd09d02b",
+     "size": 130191
     },
     {
      "slug": "reeses-sodium-options",
@@ -4308,11 +4308,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-1.21.11.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/Q3Dusz2j/BadOptimizations-2.4.1-1.21.11.jar",
-     "sha512": "ff91f1866f21a13a32d379080b8efb5d4e07577591228c1d307b34d052696c9bdcbaf7706208dfbac56abc2c29482a15edcbf11f69fc0a01e459c4c20a5c2c28",
-     "size": 269545
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-1.21.10-11.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/v0MMPMmh/BadOptimizations-3.0.1-1.21.10-11.jar",
+     "sha512": "e1161262f2e71f5c0a951fc9a95c72e960710f59ae89f5732351a7268fd83ac8315a5448241852fcbd2796e114a9b21473e72e72b6e94a98fe7d5262cd09d02b",
+     "size": 130191
     },
     {
      "slug": "reeses-sodium-options",
@@ -4467,11 +4467,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-26.1-fabric.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/gjIvugXc/BadOptimizations-2.4.1-26.1-fabric.jar",
-     "sha512": "efba144dec306767da3aceb4b179e093daa60bc4c0ba6295d64c166092b8f62e4a4cc63a5bae76fb4c608f1dffa8ecd70c6884e48c804915e1b37ef042e31a99",
-     "size": 61928
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-26.1-4.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/J0NMnnFn/BadOptimizations-3.0.1-26.1-4.jar",
+     "sha512": "e3a467a36337421a54a94c6eee8fcde6a833ee25610861501bcf82742c82d5d1750b08d06d4b95152076e18adf1064cbad187be7c7928b761c0b8805a8cd6a86",
+     "size": 76190
     },
     {
      "slug": "reeses-sodium-options",
@@ -4626,11 +4626,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-26.1-fabric.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/gjIvugXc/BadOptimizations-2.4.1-26.1-fabric.jar",
-     "sha512": "efba144dec306767da3aceb4b179e093daa60bc4c0ba6295d64c166092b8f62e4a4cc63a5bae76fb4c608f1dffa8ecd70c6884e48c804915e1b37ef042e31a99",
-     "size": 61928
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-26.1-4.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/J0NMnnFn/BadOptimizations-3.0.1-26.1-4.jar",
+     "sha512": "e3a467a36337421a54a94c6eee8fcde6a833ee25610861501bcf82742c82d5d1750b08d06d4b95152076e18adf1064cbad187be7c7928b761c0b8805a8cd6a86",
+     "size": 76190
     },
     {
      "slug": "reeses-sodium-options",
@@ -4796,11 +4796,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-26.1-fabric.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/gjIvugXc/BadOptimizations-2.4.1-26.1-fabric.jar",
-     "sha512": "efba144dec306767da3aceb4b179e093daa60bc4c0ba6295d64c166092b8f62e4a4cc63a5bae76fb4c608f1dffa8ecd70c6884e48c804915e1b37ef042e31a99",
-     "size": 61928
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-26.1-4.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/J0NMnnFn/BadOptimizations-3.0.1-26.1-4.jar",
+     "sha512": "e3a467a36337421a54a94c6eee8fcde6a833ee25610861501bcf82742c82d5d1750b08d06d4b95152076e18adf1064cbad187be7c7928b761c0b8805a8cd6a86",
+     "size": 76190
     },
     {
      "slug": "reeses-sodium-options",
@@ -4966,11 +4966,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-26.2-fabric.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/JmPs4Wie/BadOptimizations-2.4.1-26.2-fabric.jar",
-     "sha512": "f91c409d4ce68d027ac0a11b6d2828c5f6d057e749ff0ce596f3a84a65fc1e3905b08f4d97a21a7302e2bfaf4ff865907272bd9c7ffa8487701b22e40dfe2f97",
-     "size": 60709
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-26.1-4.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/J0NMnnFn/BadOptimizations-3.0.1-26.1-4.jar",
+     "sha512": "e3a467a36337421a54a94c6eee8fcde6a833ee25610861501bcf82742c82d5d1750b08d06d4b95152076e18adf1064cbad187be7c7928b761c0b8805a8cd6a86",
+     "size": 76190
     },
     {
      "slug": "reeses-sodium-options",
@@ -5032,11 +5032,11 @@
      "id": "modmenu",
      "project": "mOgUt4GM",
      "name": "Mod Menu",
-     "version": "20.0.3",
-     "file": "modmenu-20.0.3.jar",
-     "url": "https://cdn.modrinth.com/data/mOgUt4GM/versions/iRo7AZXf/modmenu-20.0.3.jar",
-     "sha512": "c8224aa7a460d0c56ccb9978a112e4ad0d3eb17e2796e0c468a2392d220749f4f602838a11b3666145462c26078a879ab8a2fc177aa440f58e189c92a0088d6e",
-     "size": 616919
+     "version": "20.0.4",
+     "file": "modmenu-20.0.4.jar",
+     "url": "https://cdn.modrinth.com/data/mOgUt4GM/versions/6Y7arWuG/modmenu-20.0.4.jar",
+     "sha512": "00bb958327190bc82955491e1df1b92ba09c67c79805ef6fd3244f3fdb79570c6110476cf2b916fe44ddb67fae845b31227110059ea24f8acc6e53df9992ccb0",
+     "size": 858881
     },
     {
      "slug": "placeholder-api",
@@ -5114,11 +5114,11 @@
      "id": "scalablelux",
      "project": "Ps1zyz6x",
      "name": "ScalableLux",
-     "version": "0.3.0-alpha.0.6+26.3",
-     "file": "ScalableLux-fabric-mc26.3-0.3.0-alpha.0.6-all.jar",
-     "url": "https://cdn.modrinth.com/data/Ps1zyz6x/versions/g4eqNSKd/ScalableLux-fabric-mc26.3-0.3.0-alpha.0.6-all.jar",
-     "sha512": "ded5a939fb20ab81c1f33b147ca9b98050773dbb28dff16df939c7d567b626809522994ec8dbfb99e7f498dc6a4e62f25e141a87d18efb43f73fc5ad1569ccc9",
-     "size": 193021
+     "version": "0.3.0-alpha.0.7+26.3",
+     "file": "ScalableLux-fabric-mc26.3-0.3.0-alpha.0.7-all.jar",
+     "url": "https://cdn.modrinth.com/data/Ps1zyz6x/versions/Rk0njkTn/ScalableLux-fabric-mc26.3-0.3.0-alpha.0.7-all.jar",
+     "sha512": "22a176c9ef8b939b5692fb820e7b2f051fe8d35be3799aa27f352ffb24e3320db1463bcf5dce970d0e8a0d3cf09b7cf200b78476fb81556cb6c35f157bc616af",
+     "size": 192490
     },
     {
      "slug": "immersive-optimization",
@@ -5136,11 +5136,11 @@
      "id": "badoptimizations",
      "project": "g96Z4WVZ",
      "name": "BadOptimizations",
-     "version": "2.4.1",
-     "file": "BadOptimizations-2.4.1-26.3-fabric.jar",
-     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/Sp0ctspw/BadOptimizations-2.4.1-26.3-fabric.jar",
-     "sha512": "048a0979807afb96bae7801b7445746c985081bb55fab9b80b286036234a9869cc84f83c40ab77a2600b7e06ad44178ee17935b706b751c9b38f87ebc6e180f8",
-     "size": 60760
+     "version": "3.0.1",
+     "file": "BadOptimizations-3.0.1-26.1-4.jar",
+     "url": "https://cdn.modrinth.com/data/g96Z4WVZ/versions/J0NMnnFn/BadOptimizations-3.0.1-26.1-4.jar",
+     "sha512": "e3a467a36337421a54a94c6eee8fcde6a833ee25610861501bcf82742c82d5d1750b08d06d4b95152076e18adf1064cbad187be7c7928b761c0b8805a8cd6a86",
+     "size": 76190
     },
     {
      "slug": "reeses-sodium-options",
@@ -5180,11 +5180,11 @@
      "id": "cloth-config",
      "project": "9s6osm5g",
      "name": "Cloth Config API",
-     "version": "26.3.159+fabric",
-     "file": "cloth-config-fabric-26.3.159.jar",
-     "url": "https://cdn.modrinth.com/data/9s6osm5g/versions/fg2uyxOW/cloth-config-fabric-26.3.159.jar",
-     "sha512": "8924e19d41845096724fa10f3717bc51964a0edbbbcad0ff1e6c6187a398b08f356e49579a657c2dc44a7f92e3850771f3ca70bf8c1f654de60425163b91dbb1",
-     "size": 1135009
+     "version": "26.3.161+fabric",
+     "file": "cloth-config-fabric-26.3.161.jar",
+     "url": "https://cdn.modrinth.com/data/9s6osm5g/versions/x10ElkQ0/cloth-config-fabric-26.3.161.jar",
+     "sha512": "6c258fd152cc37d54d08e39a28bcf1e0bf663079f5c49dcd38d4065d9ec74b902de0c65f2bcea0525ed35e4a25da76b0f4c5e88255799e3abca3426d838f86d5",
+     "size": 1135028
     },
     {
      "slug": "ixeris",
@@ -5202,11 +5202,11 @@
      "id": "modmenu",
      "project": "mOgUt4GM",
      "name": "Mod Menu",
-     "version": "21.0.1",
-     "file": "modmenu-21.0.1.jar",
-     "url": "https://cdn.modrinth.com/data/mOgUt4GM/versions/xckkBHD5/modmenu-21.0.1.jar",
-     "sha512": "d00d52d5342728da13a6237f76c50fc5fd1c62d8112ae4e07726bbc64d2019a76130d6b2968765df81c6499225588eacee6681eebc13c0ada3cad91fc8ab2984",
-     "size": 862761
+     "version": "21.0.2",
+     "file": "modmenu-21.0.2.jar",
+     "url": "https://cdn.modrinth.com/data/mOgUt4GM/versions/Gu63yAGP/modmenu-21.0.2.jar",
+     "sha512": "981670d772d33c463f817d7c93b2197ff3aad482a891795c12ce1d58f9415df436844f6ac8ebad48c15ec450e52c35964dd303aef8bcd53ff773104e0760688d",
+     "size": 864098
     },
     {
      "slug": "placeholder-api",
