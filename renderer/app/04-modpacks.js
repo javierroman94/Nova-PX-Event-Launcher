@@ -428,6 +428,7 @@ async function renderContent() {
     paintContent(r.offline);
     if ($('mp-base-modal').open) paintBaseModal();
     if (!r.offline && r.items.length) autoCheckUpdates(p);
+    paintUndo(p);
   } catch (err) {
     list.replaceChildren();
     note.textContent = cleanError(err);
@@ -547,6 +548,7 @@ ctx($('mp-tab-content'), () => [
   { icon: '🔎', label: 'Explorar contenido', onClick: () => $('mp-add-explore').click() },
   { icon: '＋', label: 'Cargar archivos…', onClick: () => $('mp-add-local').click() },
   { icon: '⟳', label: 'Buscar actualizaciones', onClick: () => $('mp-check-updates').click() },
+  { icon: '🛠', label: 'Reparar perfil', onClick: () => $('mp-repair').click() },
   ...(isOwnPack(mp.pack) ? [
     'sep',
     { icon: '▶', label: 'Activar todo', hint: mp.filter === 'all' ? '' : 'este tipo', onClick: () => bulkToggle(true) },
@@ -1176,6 +1178,51 @@ function updatesDialog(ups) {
   });
 }
 
+// Deshacer la última actualización (se guarda una copia de los archivos de antes).
+async function paintUndo(p) {
+  const b = $('mp-undo-update');
+  b.hidden = true;
+  try {
+    const info = await window.api.instanceUpdatesUndoInfo(p.id);
+    if (mp.pack !== p || !info) return;
+    b.hidden = false;
+    b.title = `Vuelve a poner ${info.count} archivo${info.count === 1 ? '' : 's'} como estaban el ${new Date(info.at).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+  } catch {}
+}
+$('mp-undo-update').addEventListener('click', async () => {
+  const p = mp.pack;
+  if (!p || !(await askConfirm('¿Deshacer la última actualización? Los mods vuelven a la versión que tenías antes.', 'Deshacer', 'Cancelar'))) return;
+  try {
+    const r = await window.api.instanceUpdatesUndo(p.id);
+    toast(`Listo: ${r.restored} archivo${r.restored === 1 ? '' : 's'} como antes.`, 'success');
+  } catch (e) { toast(cleanError(e), 'error'); }
+  renderContent();
+});
+// Reparar: vuelve a bajar lo que falta o está dañado y aparta los .jar rotos.
+$('mp-repair').addEventListener('click', async () => {
+  const p = mp.pack;
+  if (!p) return;
+  const btn = $('mp-repair');
+  const note = $('mp-content-note');
+  btn.disabled = true;
+  note.textContent = 'Revisando los archivos…';
+  try {
+    const r = await window.api.modpackRepair(p.id);
+    const parts = [];
+    if (r.fixed) parts.push(`${r.fixed} archivo${r.fixed === 1 ? '' : 's'} repuesto${r.fixed === 1 ? '' : 's'}`);
+    if (r.broken.length) parts.push(`${r.broken.length} .jar dañado${r.broken.length === 1 ? '' : 's'} apartado${r.broken.length === 1 ? '' : 's'} en «mods-dañados»`);
+    if (r.client === 'redownload') parts.push('Minecraft se vuelve a bajar al jugar');
+    note.textContent = parts.length ? `Reparado: ${parts.join(' · ')}.` : 'Todo está en orden: no hacía falta reparar nada.';
+    r.errors.slice(0, 3).forEach((m) => toast(m, 'error'));
+    toast(parts.length ? 'Perfil reparado' : 'Perfil en orden', 'success');
+    await renderContent();
+  } catch (e) {
+    note.textContent = cleanError(e);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 // Aviso en el botón: al abrir el contenido se busca solo en segundo plano y se muestra cuántas hay.
 function setUpdBadge(n) {
   const b = $('mp-check-updates');
@@ -1204,7 +1251,7 @@ $('mp-check-updates').addEventListener('click', async () => {
     if (!chosen) { note.textContent = `${ups.length} actualizaciones disponibles.`; return; }
     note.textContent = 'Actualizando…';
     const r = await window.api.instanceUpdatesApply({ id: mp.pack.id, only: chosen });
-    toast(`${r.updated} elemento${r.updated === 1 ? '' : 's'} actualizado${r.updated === 1 ? '' : 's'}`, 'success');
+    toast(`${r.updated} elemento${r.updated === 1 ? '' : 's'} actualizado${r.updated === 1 ? '' : 's'}. Si algo falla, usa «Deshacer actualización».`, 'success');
     r.errors.forEach((m) => toast(m, 'error'));
     await renderContent();
   } catch (e) {

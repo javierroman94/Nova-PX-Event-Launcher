@@ -16,6 +16,7 @@ const crypto = require('crypto');
 // Librerías pesadas: se cargan la primera vez que se usan, no al abrir (arranque ~0,4 s más rápido).
 let mclcCache = null;
 const precarga = require('./lib/precarga');
+const reparar = require('./lib/reparar-perfil');
 const mclc = () => mclcCache || (mclcCache = require('minecraft-launcher-core'));
 const { Auth } = require('msmc');
 let updaterCache = null;
@@ -1411,6 +1412,13 @@ ipcMain.handle('instance:updatesApply', async (_e, arg) => {
   if (only) plan = plan.filter((u) => only.has(`${u.type}:${u.file}`));
   let done = 0;
   const errors = [];
+  // Copia de los archivos de antes, para poder «Deshacer» si algo se rompe (como Prism o la app de Modrinth).
+  try {
+    reparar.backupBeforeUpdate(root, plan.map((u) => {
+      const name = content.safeFileName(u.newFile, u.type);
+      return { type: u.type, dir: content.contentDir(root, u.type), file: u.file, newName: name ? (u.enabled ? name : `${name}.disabled`) : '' };
+    }));
+  } catch (err) { pushLog('launcher', `[Nova] No se pudo guardar la copia antes de actualizar: ${err.message}`); }
   // Varias descargas a la vez y con reintentos (antes iban de una en una).
   try {
     if (plan.length) send('modpack:progress', { text: `Actualizando 0 de ${plan.length}…` });
@@ -1432,6 +1440,68 @@ ipcMain.handle('instance:updatesApply', async (_e, arg) => {
   } finally { send('modpack:progress', { text: 'Listo' }); }
   try { extras.noteUpdates(entry.id, pending - done); } catch {}
   return { updated: done, errors };
+});
+
+
+// Deshacer la última actualización de mods de un perfil.
+ipcMain.handle('instance:updatesUndoInfo', (_e, id) => reparar.lastBackup(packRoot(id).root));
+ipcMain.handle('instance:updatesUndo', (_e, id) => {
+  assertEditable();
+  if (launching) throw new Error('Cierra Minecraft antes de deshacer la actualización.');
+  return reparar.undoLast(packRoot(id).root);
+});
+
+// Reparar perfil: vuelve a bajar lo que falta o está dañado del modpack, aparta los .jar rotos y revisa Minecraft.
+ipcMain.handle('modpacks:repair', async (_e, id) => {
+  if (launching) throw new Error('Cierra Minecraft antes de reparar el perfil.');
+  if (installingPack) throw new Error('Espera a que termine la instalación en curso.');
+  const { entry, root } = packRoot(id);
+  installingPack = true;
+  const progress = (text, done, total) => send('modpack:progress', { text, done, total });
+  const out = { fixed: 0, missing: 0, broken: [], client: 'ok', errors: [] };
+  try {
+    // 1. Archivos del modpack de Modrinth (con su lista oficial y huellas).
+    if (entry.provider === 'modrinth' && entry.projectId && entry.versionId) {
+      progress('Revisando los archivos del modpack…');
+      const v = (await providerFor('modrinth').versions(entry.projectId)).find((x) => x.id === entry.versionId);
+      if (v && v.downloadUrl && modpacks.allowedUrl(v.downloadUrl, modpacks.MODRINTH_HOSTS)) {
+        const zip = readZip(await downloadBuffer(v.downloadUrl));
+        const info = modpacks.parseMrpackIndex(JSON.parse(zip.read('modrinth.index.json').toString('utf8')));
+        const plan = reparar.planRepair(root, info.files);
+        out.missing = plan.length;
+        await descargas.pool(plan, async (f) => {
+          try {
+            let data = null;
+            for (const url of f.urls) {
+              try { data = await descargas.retry(() => downloadBuffer(url), { tries: 3, delayMs: 800, shouldRetry: descargas.shouldRetry }); break; } catch {}
+            }
+            if (!data) throw new Error('no se pudo descargar');
+            const okHash = f.sha512 ? crypto.createHash('sha512').update(data).digest('hex') === f.sha512.toLowerCase() : !f.sha1 || crypto.createHash('sha1').update(data).digest('hex') === f.sha1.toLowerCase();
+            if (!okHash) throw new Error('la huella no coincide');
+            const rel = path.relative(root, f.target);
+            modpacks.writeInside(root, rel, data);
+            out.fixed++;
+          } catch (err) { out.errors.push(`${f.path}: ${err.message}`); }
+        }, { concurrency: 4, onProgress: (n, total) => progress(`Reparando ${n} de ${total}…`, n, total) });
+      }
+    }
+    // 2. .jar rotos que no son del modpack: se apartan a «mods-dañados» para que el juego abra.
+    const modsDir = path.join(root, 'mods');
+    const bad = reparar.brokenJars(modsDir);
+    if (bad.length) {
+      const away = path.join(root, 'mods-dañados');
+      fs.mkdirSync(away, { recursive: true });
+      for (const n of bad) { try { fs.renameSync(path.join(modsDir, n), path.join(away, n)); out.broken.push(n); } catch {} }
+    }
+    // 3. Minecraft: si su .jar no coincide con la huella oficial se borra y se vuelve a bajar al jugar.
+    const ok = reparar.clientJarOk(GAME_DIR, entry.mcVersion);
+    if (ok === false) { try { fs.rmSync(path.join(GAME_DIR, 'versions', entry.mcVersion, `${entry.mcVersion}.jar`), { force: true }); out.client = 'redownload'; } catch {} }
+    pushLog('launcher', `[Nova] Reparar «${entry.title}»: ${out.fixed} archivos repuestos, ${out.broken.length} apartados${out.client === 'redownload' ? ', Minecraft se vuelve a bajar' : ''}.`);
+    return out;
+  } finally {
+    installingPack = false;
+    progress('Listo');
+  }
 });
 
 /* ---------- contador de uso (opcional, Cloudflare Worker) ---------- */
