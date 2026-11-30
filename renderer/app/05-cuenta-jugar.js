@@ -1,11 +1,33 @@
 /* Interfaz del launcher — Estado del servidor, sesión, modo streamer, varias cuentas y botón de jugar. (parte de lo que antes era app.js; se carga en este orden desde index.html). */
 
 /* ---------- estado del servidor ---------- */
+// Calidad de la conexión según el ping (como Battle.net): verde, amarillo o rojo.
+function pingLevel(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) return '';
+  return ms < 80 ? 'good' : ms < 160 ? 'ok' : 'bad';
+}
+let lastServer = null;
+window.eventServerState = () => lastServer;
+function paintHeroServer(s) {
+  const box = $('hero-server');
+  if (!box) return;
+  box.hidden = !s || !s.configured || s.unknown;
+  if (box.hidden) return;
+  const dot = box.querySelector('.dot');
+  dot.className = `dot ${s.online ? 'on' : 'off'}`;
+  box.dataset.ping = s.online ? pingLevel(s.ms) : '';
+  const parts = [s.online ? 'Servidor en línea' : 'Servidor apagado'];
+  if (s.online && s.players) parts.push(`${s.players.online}/${s.players.max} jugadores`);
+  if (s.online && s.ms) parts.push(`${s.ms} ms`);
+  $('hero-server-text').textContent = parts.join(' · ');
+}
 async function refreshServer() {
   if (document.hidden) return;
   const dot = $('server-dot');
   const detail = $('server-detail');
   const s = await window.api.serverStatus();
+  lastServer = s;
+  paintHeroServer(s);
   dot.className = 'dot';
   const topDot = $('top-dot');
   const topText = $('top-server-text');

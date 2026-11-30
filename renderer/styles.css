@@ -4093,3 +4093,132 @@ main { animation: px-page-in .28s ease-out; }
 .pg-canvas { display: block; margin: 8px auto 0; border-radius: 12px; }
 .pl-stats .pl-row { grid-template-columns: 104px 1fr 38px; }
 .pl-stats .pl-row:nth-child(4) .pl-bar i { background: linear-gradient(90deg, #a78bfa, #e07ad6); }
+
+/* ---------- Rediseño Nova: esquinas de bloque, Tus partidas, barra inferior, avisos de Pexy, Amigos ---------- */
+/* Esquinas cortadas como un bloque (en vez de redondas). */
+.nv-cut { --cut: 12px; border-radius: 0 !important; clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); }
+.nv-star { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: 1px; background: linear-gradient(135deg, var(--accent), var(--violet)); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+#continue-title small { margin-left: 10px; font-size: 12px; font-weight: 400; }
+
+/* Tus partidas: estantería de portadas con el tiempo jugado. */
+#page-home .continue-list.tp-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+.tp-shelf > .continue-card.event { grid-column: span 2; min-height: 150px; }
+.tp-shelf > .continue-card.empty { grid-column: 1 / -1; }
+.tp-card { position: relative; min-height: 220px; overflow: hidden; border: 1px solid var(--line); background: var(--raised); display: flex; align-items: flex-end; }
+.tp-card.tp-first { grid-column: span 2; }
+.tp-card .tp-cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0; font-size: 64px; display: grid; place-items: center; transition: transform .35s ease; }
+.tp-card:hover .tp-cover { transform: scale(1.04); }
+.tp-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(4, 6, 16, .96) 18%, rgba(4, 6, 16, .35) 62%, transparent); pointer-events: none; }
+.tp-body { position: relative; z-index: 1; display: grid; gap: 3px; padding: 14px 14px 14px; padding-right: 64px; min-width: 0; }
+.tp-title { font-size: 16px; overflow-wrap: anywhere; color: #fff; }
+.tp-first .tp-title { font-size: 22px; }
+.tp-meta { font-size: 12px; color: #c9d4ea; }
+.tp-time { font-size: 12px; color: color-mix(in srgb, var(--accent) 70%, #fff); }
+.tp-play { position: absolute; z-index: 2; right: 12px; bottom: 12px; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 12px; font-size: 18px; color: #05101c; background: linear-gradient(120deg, var(--accent), var(--violet)); box-shadow: 0 10px 24px -10px var(--accent); cursor: pointer; }
+.tp-first .tp-play { width: 56px; height: 56px; font-size: 22px; }
+.tp-play:hover { filter: brightness(1.1); }
+.tp-more { position: absolute; z-index: 2; top: 10px; right: 10px; width: 30px; height: 30px; padding: 0; border-radius: 8px; background: rgba(4, 6, 16, .6); border: 1px solid rgba(255, 255, 255, .15); color: #fff; opacity: 0; transition: opacity .15s; }
+.tp-card:hover .tp-more, .tp-more:focus-visible { opacity: 1; }
+
+/* Barra inferior fija dentro de la zona principal. */
+.novabar { position: sticky; bottom: -36px; z-index: 5; margin: 28px -32px -36px; padding: 8px 18px; display: flex; align-items: center; gap: 16px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
+.nb-hot { display: flex; gap: 4px; padding: 3px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); }
+.nb-slot { position: relative; width: 38px; height: 38px; padding: 0; border-radius: 0; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .05); overflow: hidden; cursor: pointer; }
+.nb-slot.empty { cursor: default; opacity: .55; }
+.nb-slot .nb-icon { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0; font-size: 16px; display: grid; place-items: center; }
+.nb-slot .nb-key { position: absolute; left: 2px; top: 0; z-index: 1; font: 700 10px var(--font); color: #fff; text-shadow: 0 1px 2px #000; }
+.nb-slot.sel { outline: 2px solid var(--accent); outline-offset: -1px; box-shadow: 0 0 14px -2px var(--accent); }
+.nb-slot:not(.empty):hover { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.nb-pick, .nb-dl { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; font-size: 13px; }
+.nb-pick strong, .nb-dl strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nb-dl .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nb-dl progress { width: 200px; flex: none; }
+.nb-friends { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; font-size: 13px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.nb-dot { width: 8px; height: 8px; border-radius: 50%; background: #6b7280; }
+.nb-dot.on { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+.nb-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: linear-gradient(135deg, #ff4fa3, #ff7a59); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+:root[data-theme="xp"] .novabar, :root[data-theme="win7"] .novabar { backdrop-filter: none; }
+
+/* Avisos de Pexy (abajo a la derecha, encima de la barra). */
+.toasts { bottom: 70px; }
+.ptoast { pointer-events: auto; display: flex; align-items: center; gap: 12px; width: 340px; padding: 10px 12px; background: color-mix(in srgb, var(--raised-solid, #141b36) 96%, transparent); border: 1px solid color-mix(in srgb, var(--violet) 55%, transparent); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .9); animation: toast-in .3s ease; }
+.ptoast.out { animation: toast-out .3s ease forwards; }
+.ptoast-pexy { width: 52px; height: 52px; object-fit: contain; flex: none; filter: drop-shadow(0 0 10px rgba(255, 79, 163, .55)); }
+.ptoast-body { display: grid; gap: 1px; min-width: 0; flex: 1; }
+.ptoast-kicker { font-size: 11px; color: #ffb3d9; }
+.ptoast-title { font-size: 14px; overflow-wrap: anywhere; }
+.ptoast-text { font-size: 12px; color: var(--text-2); }
+.ptoast-btn { flex: none; padding: 7px 11px; border: 0; border-radius: 9px; font-size: 12px; font-weight: 700; color: #05101c; background: linear-gradient(120deg, var(--accent), var(--violet)); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .ptoast, .ptoast.out { animation: none; } .tp-card .tp-cover { transition: none; } }
+
+/* Amigos: accesos rápidos de chat y grupos con contador. */
+.fr-recent { display: flex; gap: 12px; padding: 4px 2px 12px; overflow-x: auto; }
+.fr-recent-item { display: grid; justify-items: center; gap: 5px; width: 64px; padding: 0; border: 0; background: none; color: var(--text-2); font-size: 11px; cursor: pointer; }
+.fr-recent-face { position: relative; display: grid; place-items: center; width: 54px; height: 54px; border: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); background: rgba(255, 255, 255, .04); }
+.fr-recent-item:hover .fr-recent-face { border-color: var(--accent); box-shadow: 0 0 16px -4px var(--accent); }
+.fr-recent-badge { position: absolute; top: -7px; right: -8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: linear-gradient(135deg, #ff4fa3, #ff7a59); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; }
+.fr-recent-name { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-group { display: flex; align-items: center; gap: 8px; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; font-weight: 700; color: var(--muted); }
+.fr-group-n { padding: 1px 7px; border-radius: 99px; background: rgba(255, 255, 255, .07); color: var(--text-2); letter-spacing: 0; }
+.fr-group-line { flex: 1; height: 1px; background: var(--line); }
+.fr-group-playing { color: #c9b5ff; }
+.fr-group-playing .fr-group-n { background: rgba(157, 107, 255, .2); color: #e2d6ff; }
+.fr-row.st-playing { border-color: color-mix(in srgb, var(--violet) 40%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--violet) 14%, transparent), transparent 70%); }
+.fr-row.st-playing .fr-line { color: #c9b5ff; }
+
+/* ---------- Precarga del evento (1.0.196) ---------- */
+.preload-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 6px; }
+.preload-btn { padding: 7px 14px; border-radius: 10px; font-weight: 600; background: color-mix(in srgb, var(--accent) 22%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); color: #fff; }
+.preload-btn:disabled { opacity: .75; cursor: default; }
+.preload-row[data-state="done"] .preload-btn { background: rgba(80, 200, 120, .18); border-color: rgba(80, 200, 120, .6); }
+.preload-row[data-state="error"] .preload-text { color: #ffb4a8; }
+.soon-info .preload-text { font-size: 12.5px; color: rgba(255, 255, 255, .7); }
+.preload-row progress { flex-basis: 100%; height: 6px; }
+
+/* Estado del servidor junto al botón Jugar */
+.hero-server { display: inline-flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 12.5px; color: rgba(255, 255, 255, .8); }
+.hero-server[hidden] { display: none; }
+.hero-server .dot { width: 8px; height: 8px; }
+.hero-server[data-ping="good"] #hero-server-text { color: #9ff0b8; }
+.hero-server[data-ping="ok"] #hero-server-text { color: #ffe08a; }
+.hero-server[data-ping="bad"] #hero-server-text { color: #ffb4a8; }
+
+/* Inscripción al evento */
+.signup-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 6px; }
+.signup-row[hidden] { display: none; }
+.signup-btn { padding: 7px 14px; border-radius: 10px; font-weight: 600; background: var(--accent); color: var(--accent-ink, #001018); border: 0; }
+.signup-row[data-joined="1"] .signup-btn { background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, .35); }
+.signup-btn:disabled { opacity: .6; cursor: default; }
+.soon-info .signup-text { font-size: 12.5px; color: rgba(255, 255, 255, .78); }
+.ad-signups-list { max-height: 220px; overflow: auto; margin: 6px 0 0; padding-left: 22px; font-size: 13px; }
+
+/* Clasificación del evento */
+.ev-rank { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.ev-rank li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .05); }
+.ev-rank-pos { width: 22px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
+.ev-rank li.top-1 .ev-rank-pos { color: #ffd34d; }
+.ev-rank li.top-2 .ev-rank-pos { color: #d7dde6; }
+.ev-rank li.top-3 .ev-rank-pos { color: #e2a06a; }
+.ev-rank-detail { margin-left: auto; font-size: 12.5px; }
+
+/* Insignias de eventos */
+.nv-badges { display: grid; gap: 6px; margin-top: 10px; }
+.nv-badges-title { font-size: 12px; }
+.nv-badges-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.nv-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 7px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff;
+  background: hsl(var(--bh, 200) 60% 30% / .55); border: 1px solid hsl(var(--bh, 200) 70% 60% / .55); }
+.nv-badge::before { content: ''; width: 8px; height: 8px; transform: rotate(45deg); background: hsl(var(--bh, 200) 80% 65%); }
+.fr-badges { margin-left: 6px; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+
+/* Servidores recomendados */
+.srv-card { margin-top: 24px; }
+.srv-list { display: grid; gap: 8px; margin-top: 10px; }
+.srv-row { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 12px; background: var(--card, rgba(255, 255, 255, .05)); border: 1px solid var(--line, rgba(255, 255, 255, .08)); }
+.srv-info { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.srv-desc { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srv-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.srv-state .dot { width: 8px; height: 8px; }
+.srv-state[data-ping="good"] { color: #9ff0b8; }
+.srv-state[data-ping="ok"] { color: #ffe08a; }
+.srv-state[data-ping="bad"] { color: #ffb4a8; }
+.srv-pick-list { display: grid; gap: 6px; margin-top: 10px; }

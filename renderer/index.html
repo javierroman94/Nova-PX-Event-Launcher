@@ -164,9 +164,14 @@
         <div class="links-grid" id="links"></div>
       </section>
 
+      <section id="srv-card" class="srv-card" aria-labelledby="srv-title" hidden>
+        <h2 id="srv-title">Servidores recomendados</h2>
+        <div id="srv-list" class="srv-list"></div>
+      </section>
+
       <section aria-labelledby="continue-title" class="continue">
-        <h2 id="continue-title">Continuar</h2>
-        <div id="continue-list" class="continue-list"></div>
+        <h2 id="continue-title"><span class="nv-star" aria-hidden="true"></span>Tus partidas <small class="muted">Teclas 1 a 9 para elegir desde la barra de abajo</small></h2>
+        <div id="continue-list" class="continue-list tp-shelf"></div>
       </section>
 
         <section aria-labelledby="news-title" class="home-news">
@@ -233,12 +238,22 @@
           <div class="soon-info">
             <strong id="soon-when">Fecha por anunciar</strong>
             <span id="soon-note">El botón Jugar se activa cuando empiece el evento. Mientras tanto puedes preparar tu cuenta y tus ajustes.</span>
+            <div class="signup-row" id="signup-row" hidden>
+              <button type="button" id="signup-btn" class="signup-btn">Inscribirme</button>
+              <span id="signup-text" class="signup-text"></span>
+            </div>
+            <div class="preload-row" id="preload-row">
+              <button type="button" id="preload-btn" class="preload-btn">Precargar ahora</button>
+              <span id="preload-text" class="preload-text">Baja el evento antes para entrar al instante.</span>
+              <progress id="preload-progress" value="0" max="100" hidden></progress>
+            </div>
           </div>
         </div>
         <div class="hero-play">
           <div class="play-status">
             <span id="status">Listo para jugar</span>
             <progress id="progress" value="0" max="100" hidden></progress>
+            <span id="hero-server" class="hero-server" hidden><i class="dot"></i><span id="hero-server-text"></span></span>
           </div>
           <button id="play-btn" class="play"><svg class="play-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg><span id="play-label">Jugar</span></button>
         </div>
@@ -298,6 +313,7 @@
           <div id="event-modal-facts" class="facts"></div>
           <button id="event-modal-commissioner" class="commissioner" type="button" hidden></button>
           <div id="event-modal-winners" class="winners" hidden></div>
+          <div id="event-modal-results" class="winners ev-results" hidden></div>
           <div id="event-modal-people" class="winners" hidden></div>
           <button id="event-modal-close" type="button">Cerrar</button>
         </div>
@@ -478,6 +494,8 @@
             <button id="mp-add-local" type="button">Cargar archivos</button>
             <button id="mp-check-updates" type="button">Buscar actualizaciones</button>
             <button id="mp-update-all" type="button" hidden>Actualizar todo</button>
+            <button id="mp-undo-update" type="button" hidden title="Vuelve a poner los mods de antes de la última actualización">↶ Deshacer actualización</button>
+            <button id="mp-repair" type="button" title="Revisa los archivos y vuelve a bajar los que falten o estén dañados">🛠 Reparar</button>
             <button id="mp-perf" type="button" title="Instala mods de optimización compatibles y ajusta la RAM a tu PC">⚡ Modo rendimiento</button>
             <button id="mp-add-explore" type="button" class="primary">Explorar contenido</button>
           </div>
@@ -874,6 +892,12 @@
             <div class="field" id="ad-title-size-row" hidden><label for="ad-title-size">Tamaño del título en imagen <span id="ad-title-size-val" class="muted"></span></label><input id="ad-title-size" type="range" min="40" max="160" step="5" value="100" /><small class="muted">El título en imagen (PNG con fondo transparente) reemplaza al nombre en grande; la descripción queda debajo.</small></div>
             <p id="ad-status" class="muted" role="status"></p>
             <label class="check"><input id="ad-lock" type="checkbox" checked /> 🔒 Bloquear el modpack: los jugadores no pueden añadir ni cambiar mods, texturas ni shaders del evento</label>
+            <label class="check"><input id="ad-signup" type="checkbox" /> 📝 Inscripción desde el launcher (los jugadores se apuntan con un botón)</label>
+            <div class="field"><label for="ad-signup-cap">Cupo (vacío = sin límite)</label><input id="ad-signup-cap" type="number" min="1" max="2000" step="1" placeholder="Por ejemplo, 64" disabled /></div>
+            <div class="ad-signups" id="ad-signups" hidden>
+              <div class="btn-row"><button id="ad-signups-load" type="button">Ver inscritos</button><span id="ad-signups-count" class="muted"></span></div>
+              <ol id="ad-signups-list" class="ad-signups-list"></ol>
+            </div>
           </article>
           <article class="ad-card">
             <header><div><h3>Modpack del evento</h3><p class="muted">Lo que jugarán todos. Créalo y pruébalo en Modpacks; aquí eliges cuál lleva este evento.</p></div></header>
@@ -1007,6 +1031,7 @@
           <label class="check"><input id="cf-nonpremium" type="checkbox" /> Permitir inicio de sesión no premium</label>
           <label class="check"><input id="cf-import" type="checkbox" /> Permitir importar modpacks (.mrpack, .novapx, Prism)</label>
           <label class="check"><input id="cf-usage" type="checkbox" /> Contador de usuarios activo</label>
+          <div class="field"><label for="cf-servers">Servidores recomendados <span class="muted">(Inicio · una línea por servidor: «Nombre | dirección | descripción | versión»)</span></label><textarea id="cf-servers" rows="4" maxlength="2000" placeholder="Hypixel | mc.hypixel.net | Minijuegos | 1.21.1"></textarea><small class="muted">Solo servidores públicos. La IP del servidor del evento nunca va aquí: va dentro del modpack.</small></div>
           <div class="ad-launcher-actions"></div>
         </article>
       </div>
@@ -1200,6 +1225,7 @@
               <div class="input-row"><input id="ade-win" type="text" maxlength="16" placeholder="Nick de Minecraft" /><button id="ade-win-add" type="button">Añadir</button></div></div>
           </div>
           <div id="ade-winners" class="ade-winners"></div>
+          <div class="field"><label for="ade-results">Clasificación <span class="muted">(opcional, una línea por puesto: «Nick - detalle»)</span></label><textarea id="ade-results" rows="5" maxlength="1500" placeholder="W4TON - 12 kills&#10;Pepe_MC - equipo azul&#10;Luna"></textarea></div>
         </section>
 
         <section class="ade-card">
@@ -1432,6 +1458,13 @@
       <div id="account-msg" class="msg" role="status"></div>
       <button id="logout-btn" class="ghost" hidden>Cerrar sesión</button>
     </section>
+    <!-- Barra inferior: barra rápida (teclas 1-9 y Enter), lo que se está preparando y tus amigos. -->
+    <footer id="novabar" class="novabar" aria-label="Barra rápida">
+      <div id="nb-hot" class="nb-hot" role="group" aria-label="Tus últimos perfiles"></div>
+      <div id="nb-pick-box" class="nb-pick"><strong id="nb-pick"></strong><span id="nb-pick-hint" class="muted" hidden>Enter para jugar · Esc para soltar</span></div>
+      <div id="nb-dl" class="nb-dl" hidden><strong id="nb-dl-title"></strong><span id="nb-dl-status" class="muted"></span><progress id="nb-progress" max="100" value="0" hidden></progress></div>
+      <button id="nb-friends" class="nb-friends" type="button" hidden><span id="nb-friends-dot" class="nb-dot" aria-hidden="true"></span><span id="nb-friends-text">Amigos</span><span id="nb-friends-badge" class="nb-badge" hidden></span></button>
+    </footer>
   </main>
 
   <!-- Ajustes es una ventana superpuesta: va fuera de <main> (que contiene a sus hijos fijos) para cubrir toda la ventana, barra lateral incluida. -->
@@ -1599,6 +1632,29 @@
           </div>
         </fieldset>
 
+        <fieldset>
+          <legend>Inicio y bandeja</legend>
+          <label class="check" id="start-with-windows-row"><input id="start-with-windows" type="checkbox" /> Abrir Nova PX al iniciar Windows (se queda en la bandeja, sin ventana)</label>
+          <label class="check"><input id="close-to-tray" type="checkbox" /> Al cerrar la ventana, seguir en la bandeja junto al reloj (avisos de amigos y eventos)</label>
+          <small class="muted">Para cerrarlo del todo: clic derecho en el icono de la bandeja y «Salir».</small>
+        </fieldset>
+        <fieldset>
+          <legend>Descargas</legend>
+          <label class="check"><input id="auto-preload" type="checkbox" /> Precargar los eventos solos, 3 días antes de que empiecen</label>
+          <div class="field">
+            <label for="download-limit">Límite de velocidad de descarga</label>
+            <select id="download-limit">
+              <option value="0">Sin límite</option>
+              <option value="1">1 MB/s</option>
+              <option value="2">2 MB/s</option>
+              <option value="5">5 MB/s</option>
+              <option value="10">10 MB/s</option>
+              <option value="20">20 MB/s</option>
+              <option value="50">50 MB/s</option>
+            </select>
+          </div>
+          <small class="muted">Con un límite, el resto de la casa sigue teniendo internet mientras bajas un modpack grande. Se aplica a modpacks, mods y actualizaciones; Java y los archivos de Minecraft bajan a toda velocidad.</small>
+        </fieldset>
         <fieldset>
           <legend>Discord</legend>
           <label class="check"><input id="discord-rpc" type="checkbox" /> Mostrar mi actividad en Discord (qué modpack juegas)</label>
@@ -1772,6 +1828,9 @@
   <script src="app/09-ajustes-menu.js"></script>
   <script src="app/10-extras.js"></script>
   <script src="app/11-amigos.js"></script>
+  <script src="tiempo-jugado.js"></script>
+  <script src="app/12-nova-ui.js"></script>
+  <script src="app/13-eventos.js"></script>
   <script src="app/99-iniciar.js"></script>
   <script src="versions.js"></script>
   <script src="topbar.js"></script>

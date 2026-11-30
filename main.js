@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeImage, safeStorage: electronSafeStorage, Notification } = require('electron');
+const tiempoJugado = require('./renderer/tiempo-jugado');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
@@ -14,6 +15,13 @@ permisosLib.gatePermisos(ipcMain, () => adminPerms());
 const crypto = require('crypto');
 // Librerías pesadas: se cargan la primera vez que se usan, no al abrir (arranque ~0,4 s más rápido).
 let mclcCache = null;
+const precarga = require('./lib/precarga');
+const reparar = require('./lib/reparar-perfil');
+const redPrivada = require('./lib/red-privada');
+// Límite de velocidad (Ajustes → Descargas). Se guarda aquí para no leer el archivo de ajustes en cada trozo.
+let downloadLimit = 0;
+const limitador = require('./lib/limite-descarga').crearLimitador(() => downloadLimit);
+const { leerConLimite } = require('./lib/limite-descarga');
 const mclc = () => mclcCache || (mclcCache = require('minecraft-launcher-core'));
 const { Auth } = require('msmc');
 let updaterCache = null;
@@ -78,6 +86,7 @@ let session = null; // { mode, name, uuid, auth }
 let launching = false;
 let currentTarget = null; // qué se está jugando: { kind: 'event' | 'pack', title, icon }
 let gameStartedAt = 0;
+let gamePackId = ''; // perfil en juego, para sumarle su tiempo jugado
 let pendingClose = null; // resultado de la última partida, por si la ventana estaba cerrada
 let pendingSkin = null; // skin elegida en el selector, aún sin subir a Mojang
 let lastProfile = null;
@@ -155,7 +164,13 @@ function defaultSettings() {
     shareActivity: true,
     notifyFriends: true,
     notifyFriendsOnline: false,
-    mutedFriends: []
+    mutedFriends: [],
+    // Como otros launchers: abre con Windows (en la bandeja, sin ventana) y al cerrar sigue en la bandeja.
+    startWithWindows: true,
+    closeToTray: true,
+    trayNoticeShown: false,
+    autoPreload: true,
+    downloadLimitMbps: 0 // 0 = sin límite
   };
 }
 
@@ -210,7 +225,12 @@ function cleanSettings(s) {
     shareActivity: s.shareActivity !== false,
     notifyFriends: s.notifyFriends !== false,
     notifyFriendsOnline: s.notifyFriendsOnline === true,
-    mutedFriends: (Array.isArray(s.mutedFriends) ? s.mutedFriends : []).map(String).filter((n) => /^[A-Za-z0-9_]{3,16}$/.test(n)).slice(-200)
+    mutedFriends: (Array.isArray(s.mutedFriends) ? s.mutedFriends : []).map(String).filter((n) => /^[A-Za-z0-9_]{3,16}$/.test(n)).slice(-200),
+    startWithWindows: s.startWithWindows !== false,
+    closeToTray: s.closeToTray !== false,
+    trayNoticeShown: s.trayNoticeShown === true,
+    autoPreload: s.autoPreload !== false,
+    downloadLimitMbps: [0, 1, 2, 5, 10, 20, 50].includes(Number(s.downloadLimitMbps)) ? Number(s.downloadLimitMbps) : 0
   };
 }
 
@@ -365,7 +385,7 @@ function pushLog(source, raw) {
 }
 
 /* ---------- contraseña de instalación y mods: ahora en lib/main/contrasena-de-instalacion-y-mods.js ---------- */
-const { keyStore, downloadBuffer, installMods } = require('./lib/main/contrasena-de-instalacion-y-mods')({ memoryKeys, safeStorage, fs, KEYS_FILE, path, fetchWithTimeout, send, packInstall, app, instanceId });
+const { keyStore, downloadBuffer, installMods, preloadMods } = require('./lib/main/contrasena-de-instalacion-y-mods')({ memoryKeys, safeStorage, fs, KEYS_FILE, path, fetchWithTimeout, send, packInstall, app, instanceId, limitador, leerConLimite });
 
 /* ---------- loader (Fabric): ahora en lib/main/loader-fabric.js ---------- */
 const { ensureFabric } = require('./lib/main/loader-fabric')({ loaders, fetchJson, path, GAME_DIR, fs });
@@ -437,8 +457,14 @@ function lockWindow(wc) {
 }
 
 let windowShownBefore = false;
-function createWindow() {
+// Al arrancar con Windows se abre con --oculto: queda solo el icono en la bandeja hasta que lo abras.
+const START_HIDDEN_ARG = '--oculto';
+let quitting = false;
+app.on('before-quit', () => { quitting = true; });
+
+function createWindow(opts = {}) {
   mainWindow = new BrowserWindow({
+    show: opts.show !== false,
     width: 1120,
     height: 720,
     minWidth: 940,
@@ -483,6 +509,14 @@ function createWindow() {
       pendingClose = null;
     }
   });
+  // Con «seguir en la bandeja», la X esconde la ventana; «Salir» del icono cierra el launcher de verdad.
+  mainWindow.on('close', (e) => {
+    if (quitting || !readSettings().closeToTray) return;
+    e.preventDefault();
+    mainWindow.hide();
+    createTray();
+    trayNoticeOnce();
+  });
   mainWindow.on('closed', () => {
     mainWindow = null;
     // Si el jugador cierra la ventana en plena partida, queda un icono para volver a abrirla.
@@ -500,21 +534,58 @@ function showWindow() {
   mainWindow.focus();
 }
 
+function trayMenu() {
+  return Menu.buildFromTemplate([
+    { label: `Abrir ${config.launcherName}`, click: showWindow },
+    { type: 'separator' },
+    { label: 'Salir', click: () => { quitting = true; app.quit(); } }
+  ]);
+}
+
 function createTray() {
-  if (tray) return;
+  if (tray) {
+    tray.setToolTip(launching ? `${config.launcherName} (jugando)` : config.launcherName);
+    return;
+  }
   const image = nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 });
   tray = new Tray(image);
-  tray.setToolTip(`${config.launcherName} (jugando)`);
-  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Mostrar launcher', click: showWindow }]));
+  tray.setToolTip(launching ? `${config.launcherName} (jugando)` : config.launcherName);
+  tray.setContextMenu(trayMenu());
   tray.on('click', showWindow);
 }
 
+// El icono se queda si el jugador eligió «seguir en la bandeja»; si no, solo existe mientras juega.
 function destroyTray() {
-  if (tray) {
+  if (tray && !readSettings().closeToTray) {
     tray.destroy();
     tray = null;
+  } else if (tray) {
+    tray.setToolTip(config.launcherName);
   }
 }
+
+// La primera vez que la X deja el launcher en la bandeja, se avisa para que nadie piense que se cerró.
+function trayNoticeOnce() {
+  const s = readSettings();
+  if (s.trayNoticeShown) return;
+  writeSettings({ ...s, trayNoticeShown: true });
+  try {
+    if (Notification.isSupported()) {
+      new Notification({ title: config.launcherName, body: 'Sigue abierto en la bandeja, junto al reloj. Para cerrarlo del todo, clic derecho en el icono y «Salir».', icon: ICON }).show();
+    }
+  } catch {}
+}
+
+// Abrir con Windows: solo en la versión instalada con el .exe. En Microsoft Store y en Linux
+// el sistema no deja registrarlo así, y el ajuste no se muestra.
+function autostartSupported() {
+  return process.platform === 'win32' && app.isPackaged && !process.windowsStore;
+}
+function applyAutostart() {
+  if (!autostartSupported()) return;
+  try { app.setLoginItemSettings({ openAtLogin: readSettings().startWithWindows, args: [START_HIDDEN_ARG] }); } catch {}
+}
+ipcMain.handle('app:autostart-supported', () => autostartSupported());
 
 // Mientras se juega: minimiza, o cierra la ventana por completo (libera la memoria de la interfaz).
 function enterGameMode() {
@@ -567,7 +638,16 @@ function setupUpdater() {
   updater().on('download-progress', (p) =>
     setUpdate({ state: 'downloading', version: updateState.version, percent: Math.round(p.percent) })
   );
-  updater().on('update-downloaded', (i) => setUpdate({ state: 'ready', version: i.version }));
+  updater().on('update-downloaded', (i) => {
+    setUpdate({ state: 'ready', version: i.version });
+    // Si el launcher vive en la bandeja (ventana escondida y sin jugar), nunca se «cierra» y la
+    // actualización no se instalaría: se instala en silencio y vuelve a abrirse solo.
+    const hidden = () => !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible();
+    if (hidden() && !launching && readSettings().closeToTray) {
+      // Se vuelve a mirar al cumplirse el plazo: si en esos 30 s abriste el launcher o empezaste a jugar, no se toca.
+      setTimeout(() => { if (hidden() && !launching) { quitting = true; updater().quitAndInstall(true, true); } }, 30 * 1000);
+    }
+  });
   updater().on('update-not-available', () => setUpdate({ state: 'none' }));
   updater().on('error', (e) =>
     setUpdate({ state: 'error', reason: classifyNetworkError(e), message: String((e && e.message) || e).slice(0, 200) })
@@ -633,10 +713,16 @@ app.whenReady().then(() => {
   setInterval(() => { try { if (!launching) modsPx.sweepRunDirs(app.getPath('temp')); } catch {} }, 10 * 60 * 1000).unref();
   setTimeout(() => backfillIcons().catch(() => {}), 6000);
   restoring = restoreSession();
-  createWindow();
+  downloadLimit = readSettings().downloadLimitMbps;
+  applyAutostart();
+  const startHidden = process.argv.includes(START_HIDDEN_ARG);
+  createWindow({ show: !startHidden });
+  if (startHidden) createTray();
   setTimeout(setupUpdater, 5000); // busca actualizaciones cuando la ventana ya está abierta
   setTimeout(checkEventNotifications, 15000);
   setInterval(checkEventNotifications, 60000);
+  setTimeout(autoPreload, 60 * 1000).unref();
+  setInterval(autoPreload, 30 * 60 * 1000).unref();
 });
 
 app.on('window-all-closed', () => {
@@ -755,21 +841,19 @@ const cleanStr = (v, max = 200) => String(v == null ? '' : v).slice(0, max);
 // Descarga un archivo grande informando el avance (máximo 1,5 GB).
 async function downloadWithProgress(url, onProgress) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 15 * 60 * 1000);
+  // Con límite de velocidad un modpack grande tarda más: se le da hasta 3 horas.
+  const timer = setTimeout(() => ctrl.abort(), (downloadLimit ? 180 : 15) * 60 * 1000);
   try {
     const res = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': `Nova-PX-Event-Launcher/${app.getVersion()}` } });
     if (!res.ok) throw new Error(`HTTP ${res.status} al descargar el modpack`);
     const total = Number(res.headers.get('content-length')) || 0;
     if (total > 1.5 * 1024 ** 3) throw new Error('El modpack es demasiado grande para instalarlo desde el launcher.');
-    const chunks = [];
-    let got = 0;
-    for await (const chunk of res.body) {
-      chunks.push(chunk);
-      got += chunk.length;
-      if (got > 1.5 * 1024 ** 3) throw new Error('El modpack es demasiado grande para instalarlo desde el launcher.');
-      onProgress(got, total);
+    try {
+      return await leerConLimite(res, limitador, { max: 1.5 * 1024 ** 3, onChunk: (got) => onProgress(got, total) });
+    } catch (err) {
+      if (/demasiado grande/.test(err.message)) throw new Error('El modpack es demasiado grande para instalarlo desde el launcher.');
+      throw err;
     }
-    return Buffer.concat(chunks);
   } finally {
     clearTimeout(timer);
   }
@@ -1332,6 +1416,13 @@ ipcMain.handle('instance:updatesApply', async (_e, arg) => {
   if (only) plan = plan.filter((u) => only.has(`${u.type}:${u.file}`));
   let done = 0;
   const errors = [];
+  // Copia de los archivos de antes, para poder «Deshacer» si algo se rompe (como Prism o la app de Modrinth).
+  try {
+    reparar.backupBeforeUpdate(root, plan.map((u) => {
+      const name = content.safeFileName(u.newFile, u.type);
+      return { type: u.type, dir: content.contentDir(root, u.type), file: u.file, newName: name ? (u.enabled ? name : `${name}.disabled`) : '' };
+    }));
+  } catch (err) { pushLog('launcher', `[Nova] No se pudo guardar la copia antes de actualizar: ${err.message}`); }
   // Varias descargas a la vez y con reintentos (antes iban de una en una).
   try {
     if (plan.length) send('modpack:progress', { text: `Actualizando 0 de ${plan.length}…` });
@@ -1353,6 +1444,69 @@ ipcMain.handle('instance:updatesApply', async (_e, arg) => {
   } finally { send('modpack:progress', { text: 'Listo' }); }
   try { extras.noteUpdates(entry.id, pending - done); } catch {}
   return { updated: done, errors };
+});
+
+
+// Deshacer la última actualización de mods de un perfil.
+ipcMain.handle('instance:updatesUndoInfo', (_e, id) => reparar.lastBackup(packRoot(id).root));
+ipcMain.handle('instance:updatesUndo', (_e, id) => {
+  assertEditable();
+  if (launching) throw new Error('Cierra Minecraft antes de deshacer la actualización.');
+  return reparar.undoLast(packRoot(id).root);
+});
+
+// Reparar perfil: vuelve a bajar lo que falta o está dañado del modpack, aparta los .jar rotos y revisa Minecraft.
+ipcMain.handle('modpacks:repair', async (_e, id) => {
+  if (launching) throw new Error('Cierra Minecraft antes de reparar el perfil.');
+  if (installingPack) throw new Error('Espera a que termine la instalación en curso.');
+  const { entry, root } = packRoot(id);
+  installingPack = true;
+  const progress = (text, done, total) => send('modpack:progress', { text, done, total });
+  const out = { fixed: 0, missing: 0, broken: [], client: 'ok', errors: [] };
+  try {
+    // 1. Archivos del modpack de Modrinth (con su lista oficial y huellas).
+    if (entry.provider === 'modrinth' && entry.projectId && entry.versionId) {
+      progress('Revisando los archivos del modpack…');
+      const v = (await providerFor('modrinth').versions(entry.projectId)).find((x) => x.id === entry.versionId);
+      if (v && v.downloadUrl && modpacks.allowedUrl(v.downloadUrl, modpacks.MODRINTH_HOSTS)) {
+        const zip = readZip(await downloadBuffer(v.downloadUrl));
+        const info = modpacks.parseMrpackIndex(JSON.parse(zip.read('modrinth.index.json').toString('utf8')));
+        const plan = reparar.planRepair(root, info.files);
+        out.missing = plan.length;
+        await descargas.pool(plan, async (f) => {
+          try {
+            let data = null;
+            for (const url of f.urls) {
+              try { data = await descargas.retry(() => downloadBuffer(url), { tries: 3, delayMs: 800, shouldRetry: descargas.shouldRetry }); break; } catch {}
+            }
+            if (!data) throw new Error('no se pudo descargar');
+            // Hace falta al menos una huella y, si vienen las dos, se comprueban las dos.
+            if (!f.sha512 && !f.sha1) throw new Error('el modpack no trae su huella');
+            if (!reparar.hashOk(data, f)) throw new Error('la huella no coincide');
+            const rel = path.relative(root, f.target);
+            modpacks.writeInside(root, rel, data);
+            out.fixed++;
+          } catch (err) { out.errors.push(`${f.path}: ${err.message}`); }
+        }, { concurrency: 4, onProgress: (n, total) => progress(`Reparando ${n} de ${total}…`, n, total) });
+      }
+    }
+    // 2. .jar rotos que no son del modpack: se apartan a «mods-dañados» para que el juego abra.
+    const modsDir = path.join(root, 'mods');
+    const bad = reparar.brokenJars(modsDir);
+    if (bad.length) {
+      const away = path.join(root, 'mods-dañados');
+      fs.mkdirSync(away, { recursive: true });
+      for (const n of bad) { try { fs.renameSync(path.join(modsDir, n), path.join(away, n)); out.broken.push(n); } catch {} }
+    }
+    // 3. Minecraft: si su .jar no coincide con la huella oficial se borra y se vuelve a bajar al jugar.
+    const ok = reparar.clientJarOk(GAME_DIR, entry.mcVersion);
+    if (ok === false) { try { fs.rmSync(path.join(GAME_DIR, 'versions', entry.mcVersion, `${entry.mcVersion}.jar`), { force: true }); out.client = 'redownload'; } catch {} }
+    pushLog('launcher', `[Nova] Reparar «${entry.title}»: ${out.fixed} archivos repuestos, ${out.broken.length} apartados${out.client === 'redownload' ? ', Minecraft se vuelve a bajar' : ''}.`);
+    return out;
+  } finally {
+    installingPack = false;
+    progress('Listo');
+  }
 });
 
 /* ---------- contador de uso (opcional, Cloudflare Worker) ---------- */
@@ -1414,6 +1568,51 @@ async function presenceCall(op, body = {}, ms = 6000) {
     return r.ok ? { ok: true, data } : { ok: false, error: data.error || 'http_' + r.status };
   } catch { return { ok: false, error: 'network' }; } finally { clearTimeout(timer); }
 }
+/* ---------- inscripción al evento e insignias ---------- */
+// El Worker comprueba con el manifest del repositorio que el evento existe y su cupo; aquí solo se pasa el id.
+const SIGNUP_ERRORS = {
+  full: 'El cupo del evento ya está lleno.', closed: 'La inscripción de este evento está cerrada.', no_event: 'Este evento ya no está disponible.',
+  slow: 'Espera un momento antes de volver a intentarlo.', auth: 'Ese nick ya lo usa otra instalación. Entra con tu cuenta premium para verificarlo.',
+  verified_owner: 'Ese nick está verificado por otra cuenta premium.', network: 'No se pudo conectar. Revisa tu internet.', no_session: 'Inicia sesión para inscribirte.',
+  secure_storage_unavailable: 'Activa el llavero seguro del sistema para inscribirte.', disabled: 'La inscripción no está disponible en este launcher.'
+};
+async function currentEventId() {
+  const m = await loadData('manifest');
+  const ev = (m && m.event) || {};
+  return { id: /^[a-z0-9][a-z0-9-]{2,79}$/.test(String(ev.id || '')) ? String(ev.id) : '', signup: !!ev.signup };
+}
+function signupView(d) {
+  return { open: !!d.open, cap: Math.max(0, Number(d.cap) || 0), count: Math.max(0, Number(d.count) || 0), joined: !!d.joined };
+}
+ipcMain.handle('event:signupState', async () => {
+  const ev = await currentEventId();
+  if (!ev.id || !ev.signup) return { available: false };
+  const r = await presenceCall('signups', { event: ev.id });
+  if (!r.ok) return { available: true, error: SIGNUP_ERRORS[r.error] || 'No se pudo consultar la inscripción.' };
+  return { available: true, ...signupView(r.data) };
+});
+ipcMain.handle('event:signup', async (_e, join) => {
+  const ev = await currentEventId();
+  if (!ev.id || !ev.signup) throw new Error('Este evento no tiene inscripción.');
+  const r = await presenceCall('signup', { event: ev.id, join: join !== false });
+  if (!r.ok) throw new Error(SIGNUP_ERRORS[r.error] || 'No se pudo completar la inscripción.');
+  return { available: true, ...signupView(r.data) };
+});
+// Al jugar el evento activo se gana su insignia (la ven tus amigos).
+async function recordEventPlayed() {
+  try {
+    const ev = await currentEventId();
+    if (ev.id) await presenceCall('played', { event: ev.id });
+  } catch {}
+}
+ipcMain.handle('admin:signups', async () => {
+  const ev = await currentEventId();
+  if (!ev.id) return { event: '', count: 0, list: [] };
+  const r = await usersCall('GET', `/signups?event=${encodeURIComponent(ev.id)}`);
+  const list = (Array.isArray(r.list) ? r.list : []).slice(0, 2000).map((x) => ({ nick: String(x.nick || '').slice(0, 16), verified: !!x.verified, at: Number(x.at) || 0 }));
+  return { event: ev.id, count: list.length, list };
+});
+
 const FRIEND_ERRORS = {
   disabled: 'La función de amigos no está activa en este launcher.',
   secure_storage_unavailable: 'Activa el llavero seguro del sistema para usar amigos; el token no se guarda sin cifrado.',
@@ -1472,13 +1671,15 @@ ipcMain.handle('friends:list', async () => {
     friendsLib.save(FRIENDS_FILE, []);
   }
   const r = await amigos.call('sync', { playing: launching, act: presenceActivity() });
-  if (!r.ok) return { ...base, reachable: false, error: FRIEND_ERRORS[r.error] || '' };
+  // Aunque el servidor falle, la tarjeta «tú» muestra tu nick y tu skin, no la de otro jugador.
+  const me = { nick: session.name, premium: session.mode === 'premium' };
+  if (!r.ok) return { ...base, reachable: false, error: FRIEND_ERRORS[r.error] || '', me };
   const d = r.data;
   amigos.afterSync(d);
   return {
     ...base, friends: d.friends || [], incoming: d.incoming || [], outgoing: d.outgoing || [], now: d.now,
     blocked: d.blocked || [], invites: d.invites || [], party: d.party || null, partyInvites: d.partyInvites || [],
-    me: { ...(d.me || {}), nick: session.name, premium: session.mode === 'premium' }, muted: readSettings().mutedFriends || []
+    me: { ...(d.me || {}), ...me }, muted: readSettings().mutedFriends || []
   };
 });
 ipcMain.handle('friends:add', async (_e, nick) => {
@@ -2665,7 +2866,7 @@ ipcMain.handle('instance:log', (_e, id) => {
 const notified = new Set();
 async function checkEventNotifications() {
   try {
-    if (!readSettings().notifyEvents || !Notification.isSupported()) return;
+    if (!readSettings().notifyEvents) return;
     const manifest = await loadData('manifest');
     const ev = manifest.event || {};
     // Un evento finalizado no avisa aunque su fecha siga puesta.
@@ -2674,13 +2875,19 @@ async function checkEventNotifications() {
     if (!at) return;
     const left = at - Date.now();
     const name = ev.name || 'El evento';
+    // Aviso del sistema (sirve con el launcher en la bandeja) y aviso de Pexy dentro del launcher.
     const fire = (key, title, body) => {
       const id = `${at}:${key}`;
       if (notified.has(id)) return;
       notified.add(id);
-      new Notification({ title, body, silent: false }).show();
+      send('event:reminder', { key, title, body });
+      if (!Notification.isSupported()) return;
+      const n = new Notification({ title, body, silent: false });
+      n.on('click', () => { if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus(); } else createWindow(); });
+      n.show();
     };
     if (left <= 0 && left > -30 * 60000) fire('start', `${name} ya empezó`, 'Abre el launcher y entra a jugar.');
+    else if (left > 0 && left <= 15 * 60000) fire('15min', `${name} empieza en ${Math.max(1, Math.ceil(left / 60000))} min`, 'Prepárate: el botón Jugar se activa al empezar.');
     else if (left > 0 && left <= 60 * 60000) fire('hour', `${name} empieza en menos de 1 hora`, 'Ve preparando el launcher.');
   } catch {}
 }
@@ -2712,7 +2919,11 @@ ipcMain.handle('lang:openFolder', async () => {
 ipcMain.handle('settings:save', (_e, s) => {
   const clean = cleanSettings({ ...readSettings(), ...s, playSeconds: readSettings().playSeconds });
   writeSettings(clean);
+  downloadLimit = clean.downloadLimitMbps;
   applyDiscordSetting();
+  applyAutostart();
+  if (clean.closeToTray) createTray();
+  else if (tray && !launching) { tray.destroy(); tray = null; }
   return clean;
 });
 
@@ -2829,6 +3040,22 @@ ipcMain.handle('modpacks:serverStatus', async (_e, id) => {
   }
   packServerCache.set(key, { at: Date.now(), value });
   return value;
+});
+
+// Servidores recomendados de Inicio (data/launcher.json, firmado). Solo se puede hacer ping a los de esa lista.
+ipcMain.handle('reco-servers:list', () => (remoteCfg.servers || []).map((x, i) => ({ i, name: x.name, address: x.address, description: x.description || '', mc: x.mc || '' })));
+ipcMain.handle('reco-servers:ping', async (_e, i) => {
+  const x = (remoteCfg.servers || [])[Number.isInteger(i) ? i : -1];
+  if (!x) throw new Error('Ese servidor ya no está en la lista.');
+  const a = serversLib.parseAddress(x.address);
+  if (!a || redPrivada.esPrivada(a.host)) return { online: false };
+  try {
+    // Un nombre público que apunta a una IP de la red de casa tampoco se consulta.
+    const ips = await require('dns').promises.lookup(a.host, { all: true });
+    if (!ips.length || ips.some((r) => redPrivada.esPrivada(r.address))) return { online: false };
+    const p = await pingLib.pingCached(a.host, a.port, { timeout: 3500, ttl: 60000 });
+    return { online: true, ms: p.ms, players: p.players ? { online: p.players.online, max: p.players.max } : null, version: p.version || null };
+  } catch { return { online: false }; }
 });
 
 // Estado del servidor del evento (consulta pública a mcsrvstat.us).
@@ -3427,6 +3654,131 @@ const nova = require('./lib/main/ipc-nova')({
   novaPub: NOVA_PUB, novaObligatoria: NOVA_OBLIGATORIA, ipcMain, fs, path, app, readModpacks, writeModpacks, packRoot, loadData, send, pushLog, apiRequest, downloadBuffer, novaLib, assertEditable
 });
 
+/* ---------- precarga del evento (como Epic o Battle.net) ---------- */
+// Baja antes de que empiece todo lo que necesita el evento, para entrar al instante cuando abra.
+let preloadJob = null; // promesa en curso
+let preloadState = { state: 'none' }; // none | running | done | partial | need-password | error
+function setPreloadState(st) {
+  preloadState = { ...st, at: Date.now() };
+  send('preload:state', preloadState);
+}
+async function runPreload({ password = '', auto = false } = {}) {
+  if (preloadJob) return preloadJob;
+  if (launching) throw new Error('Cierra Minecraft antes de precargar el evento.');
+  preloadJob = (async () => {
+    const status = (text) => { send('preload:status', { text }); };
+    try {
+      setPreloadState({ state: 'running', text: 'Leyendo el evento…' });
+      const manifest = await loadData('manifest');
+      const estado = require('./lib/evento-estado').estadoEfectivo(manifest.event);
+      if (estado === 'ended') throw new Error('Este evento ya terminó.');
+      const eventDir = instanceDir(GAME_DIR, manifest);
+      if (precarga.estaPrecargado(eventDir, manifest)) { setPreloadState({ state: 'done' }); return preloadState; }
+      const loaderType = String((manifest.loader && manifest.loader.type) || 'vanilla').toLowerCase();
+      if (!loaders.SUPPORTED_LOADERS.includes(loaderType)) throw new Error(`El loader "${loaderType}" todavía no está soportado.`);
+      fs.mkdirSync(eventDir, { recursive: true });
+      // 1. Mods (primero, porque pueden pedir la contraseña).
+      status('Bajando los mods del evento…');
+      const m = await preloadMods(manifest, password, eventDir);
+      // 2. Java, loader y Minecraft.
+      const st = readSettings();
+      status('Preparando Java…');
+      const javaPath = await preferJavaw(await resolveJava(manifest, loaderType, st));
+      const { customId, forgeInstaller } = await prepareLoader({ manifest, loaderType, pack: null, eventDir, javaPath, status });
+      status('Bajando Minecraft…');
+      await precarga.precargarMinecraft(mclc().Client, {
+        root: GAME_DIR,
+        version: { number: manifest.minecraftVersion, type: 'release', ...(customId ? { custom: customId } : {}) },
+        overrides: { gameDirectory: eventDir, maxSockets: 8 },
+        memory: { max: `${st.ramGb}G`, min: '1G' },
+        ...(forgeInstaller ? { forge: forgeInstaller } : {}),
+        ...(javaPath ? { javaPath } : {})
+      }, {
+        onProgress: (e) => send('preload:progress', { type: e.type, task: e.task, total: e.total }),
+        onDebug: (t) => pushLog('launcher', t)
+      });
+      precarga.escribirMarca(eventDir, manifest, { mods: m.mods });
+      if (!m.mods && /contrasena/.test(m.motivo)) setPreloadState({ state: 'need-password', wrong: m.motivo === 'contrasena-incorrecta' });
+      else setPreloadState({ state: m.mods ? 'done' : 'partial' });
+      pushLog('launcher', `[Nova] Precarga ${auto ? 'automática ' : ''}del evento terminada${m.mods ? '' : ' (sin los mods protegidos)'}.`);
+      return preloadState;
+    } catch (err) {
+      setPreloadState({ state: 'error', error: cleanErr(err) });
+      throw err;
+    } finally {
+      preloadJob = null;
+    }
+  })();
+  return preloadJob;
+}
+const cleanErr = (err) => String((err && err.message) || err || 'Error').replace(/^Error:\s*/, '').slice(0, 300);
+ipcMain.handle('preload:start', async (_e, p = {}) => {
+  const password = typeof (p && p.password) === 'string' ? p.password.slice(0, 200) : '';
+  return runPreload({ password });
+});
+ipcMain.handle('preload:state', async () => {
+  if (preloadJob || preloadState.state === 'error' || preloadState.state === 'need-password') return preloadState;
+  try {
+    const manifest = await loadData('manifest');
+    const mark = precarga.leerMarca(instanceDir(GAME_DIR, manifest));
+    if (mark && mark.clave === precarga.claveEvento(manifest)) return { state: mark.mods ? 'done' : 'partial', at: Date.parse(mark.at) || 0 };
+  } catch {}
+  return { state: 'none' };
+});
+// Precarga automática: 3 días antes del evento, en segundo plano y sin molestar (si no hay partida abierta).
+async function autoPreload() {
+  try {
+    if (launching || preloadJob || readSettings().autoPreload === false) return;
+    const manifest = await loadData('manifest');
+    if (!precarga.debeAutoPrecargar(manifest.event)) return;
+    const eventDir = instanceDir(GAME_DIR, manifest);
+    const mark = precarga.leerMarca(eventDir);
+    if (mark && mark.clave === precarga.claveEvento(manifest)) return; // ya se hizo (completa o sin los mods protegidos)
+    await runPreload({ auto: true });
+  } catch {}
+}
+
+// Prepara el loader (Fabric, Quilt, Forge, NeoForge u OptiFine). Lo usan Jugar y la precarga del evento.
+async function prepareLoader({ manifest, loaderType, pack, eventDir, javaPath, status }) {
+  let customId = null;
+  let forgeInstaller = null;
+  if (pack && pack.preset === 'optifine' && loaderType === 'vanilla') {
+    customId = await ensureOptiFine(pack, javaPath);
+  } else if (loaderType === 'fabric') {
+    if (pack && pack.preset === 'nova') {
+      await fixNovaMods(eventDir, manifest.minecraftVersion);
+      try { await nova.autoGraphics(eventDir, manifest.minecraftVersion); } catch (err) { pushLog('launcher', `[Nova] No se pudieron ajustar los gráficos: ${err.message}`); }
+    }
+    status('Preparando Fabric…');
+    customId = await ensureFabric(manifest.minecraftVersion, manifest.loader.version);
+  } else if (loaderType === 'quilt') {
+    status('Preparando Quilt…');
+    customId = await ensureQuilt(manifest.minecraftVersion, manifest.loader.version);
+  } else if (loaderType === 'forge') {
+    status('Preparando Forge…');
+    forgeInstaller = await ensureForge(manifest.minecraftVersion, manifest.loader.version);
+    const finfo = forgeInstallerInfo(forgeInstaller);
+    if (finfo && finfo.bootstrap) {
+      customId = await installForgeClient(forgeInstaller, finfo, manifest.minecraftVersion, javaPath);
+      forgeInstaller = null;
+    }
+  } else if (loaderType === 'neoforge') {
+    status('Preparando NeoForge…');
+    forgeInstaller = await ensureNeoForge(manifest.minecraftVersion, manifest.loader.version);
+    const ninfo = forgeInstallerInfo(forgeInstaller);
+    if (ninfo && isNewForgeEra(manifest.minecraftVersion)) {
+      try {
+        customId = await installForgeClient(forgeInstaller, ninfo, manifest.minecraftVersion, javaPath, '--installClient');
+      } catch (err) {
+        if (!/unknown|unrecognized|no es una opci/i.test(String(err.message))) throw err;
+        customId = await installForgeClient(forgeInstaller, ninfo, manifest.minecraftVersion, javaPath, '--install-client');
+      }
+      forgeInstaller = null;
+    }
+  }
+  return { customId, forgeInstaller };
+}
+
 ipcMain.handle('game:launch', async (_e, opts = {}) => {
   // Si este modpack recuerda una cuenta, se cambia a ella antes de jugar.
   if (opts.modpackId && !launching) {
@@ -3445,6 +3797,8 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
   }
   if (!session) throw new Error('Primero inicia sesión.');
   if (launching) throw new Error('El juego ya se está iniciando.');
+  // Si se está precargando el evento, se espera a que termine (lo que ya bajó no se vuelve a bajar).
+  if (preloadJob) { send('game:status', { text: 'Terminando la precarga…' }); await preloadJob.catch(() => {}); }
   await freshPremium();
   await refreshRemote();
   const blocked = remote.blockReason(remoteCfg, app.getVersion(), { admin: await adminEligible() });
@@ -3504,42 +3858,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
     const st = packs.mergeSettings(readSettings(), pack && pack.settings);
     const javaPath = await preferJavaw(await resolveJava(manifest, loaderType, st));
 
-    let customId = null;
-    let forgeInstaller = null;
-    if (pack && pack.preset === 'optifine' && loaderType === 'vanilla') {
-      customId = await ensureOptiFine(pack, javaPath);
-    } else if (loaderType === 'fabric') {
-      if (pack && pack.preset === 'nova') {
-        await fixNovaMods(eventDir, manifest.minecraftVersion);
-        try { await nova.autoGraphics(eventDir, manifest.minecraftVersion); } catch (err) { pushLog('launcher', `[Nova] No se pudieron ajustar los gráficos: ${err.message}`); }
-      }
-      send('game:status', { text: 'Preparando Fabric…' });
-      customId = await ensureFabric(manifest.minecraftVersion, manifest.loader.version);
-    } else if (loaderType === 'quilt') {
-      send('game:status', { text: 'Preparando Quilt…' });
-      customId = await ensureQuilt(manifest.minecraftVersion, manifest.loader.version);
-    } else if (loaderType === 'forge') {
-      send('game:status', { text: 'Preparando Forge…' });
-      forgeInstaller = await ensureForge(manifest.minecraftVersion, manifest.loader.version);
-      const finfo = forgeInstallerInfo(forgeInstaller);
-      if (finfo && finfo.bootstrap) {
-        customId = await installForgeClient(forgeInstaller, finfo, manifest.minecraftVersion, javaPath);
-        forgeInstaller = null;
-      }
-    } else if (loaderType === 'neoforge') {
-      send('game:status', { text: 'Preparando NeoForge…' });
-      forgeInstaller = await ensureNeoForge(manifest.minecraftVersion, manifest.loader.version);
-      const ninfo = forgeInstallerInfo(forgeInstaller);
-      if (ninfo && isNewForgeEra(manifest.minecraftVersion)) {
-        try {
-          customId = await installForgeClient(forgeInstaller, ninfo, manifest.minecraftVersion, javaPath, '--installClient');
-        } catch (err) {
-          if (!/unknown|unrecognized|no es una opci/i.test(String(err.message))) throw err;
-          customId = await installForgeClient(forgeInstaller, ninfo, manifest.minecraftVersion, javaPath, '--install-client');
-        }
-        forgeInstaller = null;
-      }
-    }
+    const { customId, forgeInstaller } = await prepareLoader({ manifest, loaderType, pack, eventDir, javaPath, status: (text) => send('game:status', { text }) });
     if (customId && (loaderType === 'forge' || loaderType === 'neoforge')) pushLog('launcher', `[Nova] ${loaderType === 'forge' ? 'Forge' : 'NeoForge'}: se lanza la versión instalada ${customId}.`);
     else if (forgeInstaller) pushLog('launcher', `[Nova] ${loaderType === 'forge' ? 'Forge' : 'NeoForge'}: se usa el motor clásico (ForgeWrapper) con ${path.basename(forgeInstaller)}.`);
 
@@ -3598,7 +3917,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
     const launcher = new (mclc().Client)();
     launcher.on('progress', (e) => send('game:progress', { type: e.type, task: e.task, total: e.total }));
     launcher.on('package-extract', () => send('game:status', { text: 'Extrayendo archivos…' }));
-    launcher.on('arguments', () => send('game:status', { text: 'Iniciando Minecraft…' }));
+    launcher.on('arguments', () => { send('game:status', { text: 'Iniciando Minecraft…' }); if (!pack) recordEventPlayed(); });
     launcher.on('debug', (m) => pushLog('launcher', String(m)));
     launcher.on('data', (m) => pushLog('minecraft', String(m).trimEnd()));
     launcher.on('close', (code) => {
@@ -3627,6 +3946,12 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
           const current = readSettings();
           writeSettings({ ...current, playSeconds: current.playSeconds + seconds });
         } catch {}
+        // Y al perfil que se jugó (Inicio muestra «últimas dos semanas» y el total).
+        if (gamePackId) {
+          const id = gamePackId;
+          try { writeModpacks(readModpacks().map((x) => (x.id === id ? { ...x, play: tiempoJugado.sumar(x.play, seconds) } : x))); } catch {}
+        }
+        gamePackId = '';
       }
       // Si la ventana estaba cerrada (modo bandeja), se recrea y recibe el aviso cuando termina de cargar.
       const windowWasOpen = !!mainWindow && !mainWindow.isDestroyed();
@@ -3665,6 +3990,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
     // Se anota el proceso del juego en la carpeta temporal: así otra limpieza no le borra los mods en plena partida.
     try { if (currentRunDir && child.pid) modsPx.markRunGame(currentRunDir, child.pid); } catch {}
     gameStartedAt = Date.now();
+    gamePackId = pack ? pack.id : '';
     currentTarget = pack
       ? { kind: 'pack', title: pack.title, icon: pack.icon || '' }
       : { kind: 'event', title: (manifest.event && manifest.event.name) || 'Evento', icon: '' };

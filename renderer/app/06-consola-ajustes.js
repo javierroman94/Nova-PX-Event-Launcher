@@ -82,6 +82,11 @@ $('play-btn').addEventListener('click', async () => {
     showMsg('Inicia sesión como premium o no premium para jugar.', true);
     return;
   }
+  // Si sabemos que el servidor del evento está apagado, se avisa antes de abrir el juego.
+  const srv = window.eventServerState && window.eventServerState();
+  if (srv && srv.configured && !srv.unknown && srv.online === false) {
+    if (!(await askConfirm('El servidor del evento está apagado ahora mismo. Si entras, no podrás conectarte hasta que lo enciendan. ¿Abrir el juego igual?', 'Abrir igual', 'Esperar'))) return;
+  }
   launchTarget = { kind: 'event', title: eventInfo.name, icon: eventInfo.logo };
   // La contraseña del evento se pide ANTES de la pantalla de carga.
   let firstPassword = '';
@@ -304,7 +309,11 @@ function readSettingsForm() {
     shareActivity: $('share-activity').checked,
     notifyFriends: $('notify-friends').checked,
     notifyFriendsOnline: $('notify-friends-online').checked,
-    gameBehavior: $('behavior').value
+    gameBehavior: $('behavior').value,
+    startWithWindows: $('start-with-windows').checked,
+    closeToTray: $('close-to-tray').checked,
+    autoPreload: $('auto-preload').checked,
+    downloadLimitMbps: Number($('download-limit').value) || 0
   };
 }
 
@@ -326,8 +335,15 @@ function fillSettingsForm(s) {
   $('notify-friends').checked = s.notifyFriends !== false;
   $('notify-friends-online').checked = s.notifyFriendsOnline === true;
   $('behavior').value = s.gameBehavior;
+  $('start-with-windows').checked = s.startWithWindows !== false;
+  $('close-to-tray').checked = s.closeToTray !== false;
+  $('auto-preload').checked = s.autoPreload !== false;
+  $('download-limit').value = String(s.downloadLimitMbps || 0);
   $('res-w').disabled = $('res-h').disabled = s.fullscreen;
 }
+
+// En Microsoft Store y en Linux no se puede abrir con el sistema desde el launcher: se oculta la opción.
+Promise.resolve(window.api.autostartSupported && window.api.autostartSupported()).then((ok) => { $('start-with-windows-row').hidden = !ok; }).catch(() => { $('start-with-windows-row').hidden = true; });
 
 $('ram').addEventListener('input', () => {
   $('ram-out').textContent = `${$('ram').value} GB`;

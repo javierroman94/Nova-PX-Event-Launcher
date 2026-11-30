@@ -61,6 +61,12 @@ function revisarManifiesto(xml, version, tienda = TIENDA) {
   if (datos.version !== versionStore(version)) errores.push(`Version es «${datos.version}», se esperaba «${versionStore(version)}»`);
   if (datos.arch !== tienda.arch || !ARCH_OK.has(datos.arch))
     errores.push(`ProcessorArchitecture es «${datos.arch}», se esperaba «${tienda.arch}»`);
+  // La Store no acepta .msix con MinVersion <= 10.0.17134.0 (error «Package acceptance validation»).
+  const familia = /<TargetDeviceFamily\b[^>]*>/.exec(xml);
+  const minVersion = familia && atributo(familia[0], 'MinVersion');
+  datos.minVersion = minVersion;
+  if (!minVersion || compararVersion(minVersion, '10.0.17134.0') <= 0)
+    errores.push(`MinVersion es «${minVersion}»; la Store pide más de 10.0.17134.0 para paquetes .msix`);
   if (/\bEntryPoint\s*=\s*"Windows\.FullTrustApplication"/.test(xml) === false)
     errores.push('La aplicación no declara EntryPoint="Windows.FullTrustApplication" (app de escritorio)');
   return { datos, errores };

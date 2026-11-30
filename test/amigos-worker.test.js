@@ -33,7 +33,7 @@ const assert = require('assert');
   await call('status', { ...B, status: 'away', smsg: 'Buscando <equipo>' });
   fa = (await call('sync', A)).friends.find((f) => f.nick === 'Bobby');
   assert.strictEqual(fa.status, 'away'); assert.strictEqual(fa.smsg, 'Buscando equipo');
-  assert.deepStrictEqual((await call('sync', B)).me, { verified: false, status: 'away', smsg: 'Buscando equipo' });
+  assert.deepStrictEqual((await call('sync', B)).me, { verified: false, status: 'away', smsg: 'Buscando equipo', badges: [] });
 
   // Chat: aviso, leído y límite de mensajes
   inbox.Bobby.length = 0;

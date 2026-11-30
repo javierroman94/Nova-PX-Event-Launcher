@@ -307,30 +307,43 @@ async function renderContinue() {
 
   renderRecent(packs);
   renderLaunchpad(packs);
+  // «Tus partidas»: portadas con el tiempo jugado (últimas dos semanas y total), como una estantería.
+  const T = window.NovaTiempo;
   packs
     .slice()
     .sort((x, y) => String(y.lastPlayedAt || y.installedAt || '').localeCompare(String(x.lastPlayedAt || x.installedAt || '')))
-    .slice(0, 5)
-    .forEach((p) => {
-      const card = el('div', 'continue-card');
-      card.append(packIcon(p, 'np-icon'));
-      const body = el('div', 'mod-body');
+    .slice(0, 6)
+    .forEach((p, i) => {
+      const card = el('div', i === 0 && !eventActive ? 'tp-card tp-first nv-cut' : 'tp-card nv-cut');
+      card.append(packIcon(p, 'tp-cover'));
+      const shade = el('div', 'tp-shade');
+      const body = el('div', 'tp-body');
       const cs = el('span', 'srv-pill');
       cs.hidden = true;
-      body.append(el('strong', '', p.title), el('span', 'muted', `Minecraft ${p.mcVersion} · ${LOADER_NAMES[p.loader && p.loader.type] || 'Vanilla'}`), cs);
+      const recent = T ? T.recientes(p.play) : 0;
+      const total = p.play && p.play.total ? p.play.total : 0;
+      const time = recent ? `Últimas dos semanas: ${T.texto(recent)}` : p.lastPlayedAt ? `Jugado ${ago(p.lastPlayedAt)}` : 'Aún sin jugar';
+      body.append(
+        el('strong', 'tp-title', p.title),
+        el('span', 'tp-meta', `Minecraft ${p.mcVersion} · ${LOADER_NAMES[p.loader && p.loader.type] || 'Vanilla'}`),
+        el('span', 'tp-time', total ? `${time} · Total: ${T.texto(total)}` : time),
+        cs
+      );
       fillServerPill(cs, p.id);
-      const when = el('span', 'cont-when', ago(p.lastPlayedAt));
-      const play = el('button', 'primary cont-play', '▶ Jugar');
+      const play = el('button', 'tp-play', '▶');
       play.type = 'button';
+      play.setAttribute('aria-label', `Jugar ${p.title}`);
+      play.title = 'Jugar';
       play.addEventListener('click', () => playPack(p.id));
-      const more = el('button', 'cont-more', '⋮');
+      const more = el('button', 'tp-more', '⋮');
       more.type = 'button';
       more.setAttribute('aria-label', `Abrir ${p.title}`);
       more.title = 'Abrir la instancia';
       more.addEventListener('click', () => { goTo('modpacks'); openDetail(p); });
-      card.append(body, when, play, more);
+      card.append(shade, body, play, more);
       box.append(card);
     });
+  if (window.novaBarRefresh) window.novaBarRefresh();
   if (!eventActive && eventState !== 'ended') box.append(ev);
   if (!packs.length) {
     const hint = el('div', 'continue-card empty');

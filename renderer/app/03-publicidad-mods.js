@@ -199,6 +199,25 @@ function paintWinners(ev) {
   box.append(row);
 }
 
+// Clasificación del evento (como la pantalla de resultados de Riot): puesto, cabeza, nick y detalle.
+function paintResults(ev) {
+  const box = $('event-modal-results');
+  if (!box) return;
+  box.replaceChildren();
+  const list = (Array.isArray(ev.results) ? ev.results : []).filter((r) => r && /^[A-Za-z0-9_]{1,16}$/.test(String(r.nick || ''))).slice(0, 30);
+  box.hidden = !list.length;
+  if (!list.length) return;
+  box.append(el('h4', 'winners-title', `📊 Clasificación (${list.length})`));
+  const ol = el('ol', 'ev-rank');
+  list.forEach((r, i) => {
+    const li = el('li', i < 3 ? `top top-${i + 1}` : '');
+    li.append(el('span', 'ev-rank-pos', String(i + 1)), head3d({ nick: r.nick }, 28), el('strong', 'ev-rank-nick', r.nick));
+    if (r.detail) li.append(el('span', 'ev-rank-detail muted', String(r.detail).slice(0, 40)));
+    ol.append(li);
+  });
+  box.append(ol);
+}
+
 // Participantes y colaboradores con nombre: tarjetas con skin, rol y enlaces.
 function paintPeople(ev) {
   const box = $('event-modal-people');
@@ -257,6 +276,7 @@ async function renderEvents() {
       $('event-modal-facts').replaceChildren(...facts(ev, true).childNodes);
       paintEventExtras(ev);
       paintWinners(ev);
+      paintResults(ev);
       paintPeople(ev);
       if (!modal.open) modal.showModal();
     };
