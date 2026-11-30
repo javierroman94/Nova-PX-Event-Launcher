@@ -25,3 +25,12 @@ const chans = [...all.matchAll(/ipcMain\.handle\('([^']+)'/g)].map((m) => m[1]);
 const dup = chans.filter((c, i) => chans.indexOf(c) !== i);
 assert.deepStrictEqual(dup, [], `canales repetidos: ${dup.join(', ')}`);
 console.log('servidores-recomendados: ok');
+// Redes privadas, locales y reservadas (IPv4 e IPv6).
+const { esPrivada } = require('../lib/red-privada');
+for (const h of ['172.16.0.1', '172.31.255.255', '[::1]', '::1', 'fe80::1', 'fd00::5', '::ffff:192.168.0.2', '169.254.1.1', '100.64.0.1', '0.0.0.0', '224.0.0.1', 'localhost', 'router.lan', 'nas.home', 'impresora']) {
+  assert.strictEqual(esPrivada(h), true, h);
+}
+for (const h of ['mc.hypixel.net', '8.8.8.8', '172.32.0.1', '2001:4860::8888']) assert.strictEqual(esPrivada(h), false, h);
+assert.deepStrictEqual(remote.sanitizeServers([{ name: 'A', address: '172.16.0.1' }, { name: 'B', address: '[::1]:25565' }]), []);
+assert.match(main, /ips\.some\(\(r\) => redPrivada\.esPrivada\(r\.address\)\)/);
+console.log('servidores-recomendados (redes privadas): ok');

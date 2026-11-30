@@ -59,3 +59,12 @@ R.undoLast(root);
 assert.ok(!fs.existsSync(path.join(root, '..', 'fuera')));
 fs.rmSync(root, { recursive: true, force: true });
 console.log('reparar-perfil: ok');
+// Huellas: hace falta al menos una y, si vienen las dos, se comprueban las dos.
+{
+  const X = Buffer.from('x');
+  assert.strictEqual(R.hashOk(X, {}), false, 'sin huella no se acepta');
+  assert.strictEqual(R.hashOk(X, { sha1: sha1(X) }), true);
+  assert.strictEqual(R.hashOk(X, { sha512: sha512(X), sha1: 'mal' }), false, 'se comprueban las dos');
+  assert.strictEqual(R.hashOk(X, { sha512: sha512(X), sha1: sha1(X) }), true);
+  console.log('reparar-perfil (huellas): ok');
+}

@@ -17,6 +17,7 @@ const crypto = require('crypto');
 let mclcCache = null;
 const precarga = require('./lib/precarga');
 const reparar = require('./lib/reparar-perfil');
+const redPrivada = require('./lib/red-privada');
 // Límite de velocidad (Ajustes → Descargas). Se guarda aquí para no leer el archivo de ajustes en cada trozo.
 let downloadLimit = 0;
 const limitador = require('./lib/limite-descarga').crearLimitador(() => downloadLimit);
@@ -1479,8 +1480,9 @@ ipcMain.handle('modpacks:repair', async (_e, id) => {
               try { data = await descargas.retry(() => downloadBuffer(url), { tries: 3, delayMs: 800, shouldRetry: descargas.shouldRetry }); break; } catch {}
             }
             if (!data) throw new Error('no se pudo descargar');
-            const okHash = f.sha512 ? crypto.createHash('sha512').update(data).digest('hex') === f.sha512.toLowerCase() : !f.sha1 || crypto.createHash('sha1').update(data).digest('hex') === f.sha1.toLowerCase();
-            if (!okHash) throw new Error('la huella no coincide');
+            // Hace falta al menos una huella y, si vienen las dos, se comprueban las dos.
+            if (!f.sha512 && !f.sha1) throw new Error('el modpack no trae su huella');
+            if (!reparar.hashOk(data, f)) throw new Error('la huella no coincide');
             const rel = path.relative(root, f.target);
             modpacks.writeInside(root, rel, data);
             out.fixed++;
@@ -3046,8 +3048,11 @@ ipcMain.handle('reco-servers:ping', async (_e, i) => {
   const x = (remoteCfg.servers || [])[Number.isInteger(i) ? i : -1];
   if (!x) throw new Error('Ese servidor ya no está en la lista.');
   const a = serversLib.parseAddress(x.address);
-  if (!a) return { online: false };
+  if (!a || redPrivada.esPrivada(a.host)) return { online: false };
   try {
+    // Un nombre público que apunta a una IP de la red de casa tampoco se consulta.
+    const ips = await require('dns').promises.lookup(a.host, { all: true });
+    if (!ips.length || ips.some((r) => redPrivada.esPrivada(r.address))) return { online: false };
     const p = await pingLib.pingCached(a.host, a.port, { timeout: 3500, ttl: 60000 });
     return { online: true, ms: p.ms, players: p.players ? { online: p.players.online, max: p.players.max } : null, version: p.version || null };
   } catch { return { online: false }; }
