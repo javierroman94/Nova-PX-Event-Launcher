@@ -1,10 +1,10 @@
 {
   "event": {
-    "active": true,
+    "active": false,
     "name": "Sweet Vacations",
     "tagline": "Evento organizado por EzLuiiz con el mod de \"Sweet Vacations\" donde +15 jugadores tendran que descubrir quien es el asesino en un yate en medio del oceano.",
     "startsAt": "2026-11-28T21:29:38.411Z",
-    "status": "active",
+    "status": "ended",
     "image": "images/banner-sweet-vacations-mwwn9qno.png",
     "logo": "images/logo-murder-mistery-mwwn4f4v.png",
     "autoStart": false,
