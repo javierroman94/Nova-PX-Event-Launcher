@@ -2,6 +2,12 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.0.197
+- Nuevo modo Rendimiento de Nova (distancia 6, simulación 5) y el diálogo «¿Cómo vas a jugar?» ya no se corta.
+- Consola: el botón Copiar funciona (copia desde Electron) y el texto del registro se puede seleccionar.
+- Una sola barra de descarga (la de abajo) y la barra inferior queda fija abajo, también en Amigos.
+- Verificar nick: ahora dice el motivo real cuando falla (por ejemplo, tiempo de espera con Mojang).
+
 ## 1.0.196
 - Nuevo Inicio: «Tus partidas» muestra tus perfiles con su portada y el tiempo que jugaste en cada uno (últimas dos semanas y total).
 - Barra de abajo en todo el launcher: tus 9 últimos perfiles como en la barra de Minecraft (teclas 1 a 9 para elegir y Enter para jugar), lo que se está descargando y tus amigos conectados con sus mensajes.
