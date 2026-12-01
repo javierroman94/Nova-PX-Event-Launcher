@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('api', {
   winOverlay: (c) => ipcRenderer.invoke('win:overlay', c),
   openLink: (url) => ipcRenderer.invoke('link:open', url),
   serverStatus: () => ipcRenderer.invoke('server:status'),
+  statsGet: (rango) => ipcRenderer.invoke('stats:get', Number(rango) || 30),
   recoServersList: () => ipcRenderer.invoke('reco-servers:list'),
   recoServersPing: (i) => ipcRenderer.invoke('reco-servers:ping', Number(i)),
   // precarga del evento

@@ -50,6 +50,7 @@
       <button class="tab-btn" data-tab="modpacks"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7.5 10L12 14.5 16.5 10"/><path d="M4 15v3.5A2.5 2.5 0 006.5 21h11a2.5 2.5 0 002.5-2.5V15"/></svg><span class="nav-label">Modpacks</span></button>
       <button class="tab-btn" data-tab="skins"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z"/><path d="M3.5 7.3L12 12l8.5-4.7M12 12v9.5"/></svg><span class="nav-label">Skins</span></button>
       <button class="tab-btn" data-tab="shots"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13.5" rx="2.5"/><circle cx="12" cy="12.75" r="3.4"/><path d="M8.6 6l1.3-2.3h4.2L15.4 6"/></svg><span class="nav-label">Capturas</span></button>
+      <button class="tab-btn" data-tab="stats"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg><span class="nav-label">Estadísticas</span></button>
       <button class="tab-btn" data-tab="friends"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.4"/><path d="M2.8 19.5c.7-3.4 3.2-5.3 6.2-5.3s5.5 1.9 6.2 5.3"/><circle cx="17" cy="9.5" r="2.6"/><path d="M16.6 14.3c2.5.1 4.2 1.8 4.7 4.7"/></svg><span class="nav-label">Amigos</span><span class="nav-badge" id="fr-badge" hidden></span></button>
       <div id="nav-recent" class="nav-recent" hidden><span class="nav-group">Recientes</span></div>
       <span class="nav-group">Evento</span>
@@ -1335,6 +1336,24 @@
     </section>
 
     <!-- SKINS -->
+    <section class="page" id="page-stats">
+      <div class="st-head">
+        <div class="st-streak" id="st-streak"><span class="st-flame" aria-hidden="true"></span><div><b id="st-streak-n">0</b><small id="st-streak-t">días seguidos jugando</small></div></div>
+        <div class="st-range" role="group" aria-label="Rango del gráfico">
+          <button type="button" data-r="7">7 días</button><button type="button" data-r="30" class="active">30 días</button><button type="button" data-r="90">90 días</button>
+        </div>
+      </div>
+      <div class="st-cards" id="st-cards"></div>
+      <div class="st-block"><h3>Tiempo por día</h3><div class="st-bars" id="st-days" role="img"></div></div>
+      <div class="st-grid">
+        <div class="st-block"><h3>¿A qué hora juegas?</h3><div class="st-bars st-hours" id="st-hours" role="img"></div></div>
+        <div class="st-block"><h3>Por día de la semana</h3><div class="st-bars st-week" id="st-week" role="img"></div></div>
+        <div class="st-block"><h3>Duración de tus partidas</h3><div class="st-list" id="st-lengths"></div></div>
+        <div class="st-block"><h3>Lo que más juegas</h3><div class="st-list" id="st-top"></div></div>
+      </div>
+      <p class="muted st-note">Se guarda solo en tu PC. Cuenta desde la versión 1.0.197; el total incluye las horas de antes.</p>
+    </section>
+
     <section class="page" id="page-friends">
       <div class="fr-layout">
         <aside class="fr-side">
@@ -1831,6 +1850,7 @@
   <script src="tiempo-jugado.js"></script>
   <script src="app/12-nova-ui.js"></script>
   <script src="app/13-eventos.js"></script>
+  <script src="app/14-estadisticas.js"></script>
   <script src="app/99-iniciar.js"></script>
   <script src="versions.js"></script>
   <script src="topbar.js"></script>
