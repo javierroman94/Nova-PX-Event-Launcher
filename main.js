@@ -635,10 +635,12 @@ function setupUpdater() {
     setUpdate({ state: 'dev' });
     return;
   }
-  updater().autoDownload = true;
-  updater().autoInstallOnAppQuit = true;
+  // En Mac la app no va firmada por Apple y macOS no deja que se instale sola: se avisa y se baja de la web.
+  const manual = process.platform === 'darwin';
+  updater().autoDownload = !manual;
+  updater().autoInstallOnAppQuit = !manual;
   updater().on('checking-for-update', () => setUpdate({ state: 'checking' }));
-  updater().on('update-available', (i) => setUpdate({ state: 'downloading', version: i.version, percent: 0 }));
+  updater().on('update-available', (i) => setUpdate(manual ? { state: 'manual', version: i.version } : { state: 'downloading', version: i.version, percent: 0 }));
   updater().on('download-progress', (p) =>
     setUpdate({ state: 'downloading', version: updateState.version, percent: Math.round(p.percent) })
   );
@@ -748,6 +750,7 @@ ipcMain.handle('update:check', async () => {
   return updateState;
 });
 ipcMain.handle('update:install', () => {
+  if (updateState.state === 'manual') { openExternalLink('https://novapx.pages.dev/#descargar', mainWindow).catch(() => {}); return; }
   if (updateState.state !== 'ready') throw new Error('Todavía no hay una actualización descargada.');
   if (launching) throw new Error('Cierra Minecraft antes de actualizar el launcher.');
   updater().quitAndInstall();

@@ -416,6 +416,14 @@ function renderUpdate(s) {
     const n = Math.max(0, Math.min(100, Math.round(s.percent || 0)));
     window.Downloads.progress('update', `Actualización ${s.version || 'nueva'} del launcher`, 'Se instalará al reiniciar. Puedes seguir usándolo.', n);
     line.textContent = `Descargando la versión ${s.version || 'nueva'} (${s.percent || 0}%).`;
+  } else if (s.state === 'manual') {
+    // Mac: la nueva versión se baja de la web (macOS no deja instalarla sola sin firma de Apple).
+    banner.hidden = true;
+    const tu = $('top-update');
+    if (tu) { tu.hidden = false; $('top-update-text').textContent = `Descargar ${s.version}`; }
+    const uc = $('update-check');
+    if (uc) { uc.textContent = `Descargar la versión ${s.version}`; uc.dataset.ready = '1'; }
+    line.textContent = `Hay una versión nueva (${s.version}). En Mac se instala bajándola de la web.`;
   } else if (s.state === 'ready') {
     window.Downloads.done('update', true, `Versión ${s.version} lista para instalar`);
     banner.hidden = true; // sin franja verde: solo el botón discreto de arriba
