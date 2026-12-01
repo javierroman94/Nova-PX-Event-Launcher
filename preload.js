@@ -236,6 +236,7 @@ contextBridge.exposeInMainWorld('api', {
   shotsThumbs: (list) => ipcRenderer.invoke('shots:thumbs', list),
   shotsFull: (src, name) => ipcRenderer.invoke('shots:full', src, name),
   shotsCopy: (src, name) => ipcRenderer.invoke('shots:copy', src, name),
+  copyText: (text) => ipcRenderer.invoke('clipboard:writeText', text),
   shotsSave: (src, name) => ipcRenderer.invoke('shots:save', src, name),
   shotsDelete: (src, name) => ipcRenderer.invoke('shots:delete', src, name),
   shotsFolder: (src) => ipcRenderer.invoke('shots:folder', src),

@@ -243,12 +243,7 @@ $('log-clear').addEventListener('click', () => {
 
 $('log-copy').addEventListener('click', async () => {
   const btn = $('log-copy');
-  try {
-    await navigator.clipboard.writeText(logLines.join('\n'));
-    btn.textContent = 'Copiado';
-  } catch {
-    btn.textContent = 'No se pudo copiar';
-  }
+  btn.textContent = (await copyToClipboard(logLines.join('\n'))) ? 'Copiado' : 'No se pudo copiar';
   setTimeout(() => (btn.textContent = 'Copiar'), 1500);
 });
 
@@ -271,12 +266,7 @@ $('log-report').addEventListener('click', async () => {
     ...tail,
     '```'
   ].join('\n');
-  try {
-    await navigator.clipboard.writeText(maskNick(text));
-    btn.textContent = 'Copiado ✓';
-  } catch {
-    btn.textContent = 'No se pudo copiar';
-  }
+  btn.textContent = (await copyToClipboard(maskNick(text))) ? 'Copiado ✓' : 'No se pudo copiar';
   setTimeout(() => (btn.textContent = 'Copiar reporte'), 1800);
 });
 

@@ -821,6 +821,7 @@ button.primary { border-radius: 10px; }
 .console-tools .check { margin-top: 0; }
 .console-tools .seg { align-self: auto; }
 .log { height: calc(100vh - 270px); }
+.log, .log-line { user-select: text; -webkit-user-select: text; cursor: text; }
 .log-line { padding: 1px 0; border-left: 3px solid transparent; padding-left: 8px; }
 .log-line:hover { background: rgba(255, 255, 255, .04); }
 .log-warn { color: #f2b84b; border-left-color: #f2b84b; }
