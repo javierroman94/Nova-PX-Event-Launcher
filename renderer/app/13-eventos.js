@@ -59,7 +59,7 @@
   window.novaPreloadState = () => estado;
 })();
 
-/* ---------- recordatorio de Pexy antes del evento (como Riot o Battle.net) ---------- */
+/* ---------- recordatorio antes del evento (como Riot o Battle.net) ---------- */
 (function () {
   if (!window.api.onEventReminder) return;
   window.api.onEventReminder((d) => {
