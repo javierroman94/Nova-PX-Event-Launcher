@@ -11,9 +11,23 @@
   var fecha = function (d) { return d.getDate() + ' de ' + MESES[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? ' de ' + d.getFullYear() : ''); };
   var timer = 0;
 
-  function cuenta(inicio) {
+  // Misma regla que lib/evento-estado.js: un evento «soon» solo pasa a «active» solo si tiene autoStart.
+  function estadoEfectivo(ev, now) {
+    var st = ev.status || (ev.active === false ? 'soon' : 'active');
+    var t = Date.parse(ev.startsAt || '');
+    if (st === 'soon' && ev.autoStart === true && isFinite(t) && t <= now) return 'active';
+    return st === 'active' || st === 'soon' ? st : 'ended';
+  }
+  var activo = function () { box.dataset.state = 'active'; set('state', 'En curso'); set('count-label', 'Ahora'); set('count', 'Abre el launcher y entra'); };
+
+  function cuenta(ev, inicio) {
     var falta = inicio - Date.now();
-    if (falta <= 0) { set('state', 'En curso'); box.dataset.state = 'active'; set('count-label', 'Ahora'); set('count', 'Abre el launcher y entra'); clearInterval(timer); return; }
+    if (falta <= 0) {
+      clearInterval(timer);
+      if (estadoEfectivo(ev, Date.now()) === 'active') activo();
+      else { set('count-label', 'Empieza'); set('count', 'Muy pronto'); }
+      return;
+    }
     var d = Math.floor(falta / 864e5), h = Math.floor((falta % 864e5) / 36e5), m = Math.floor((falta % 36e5) / 6e4);
     set('count-label', 'Empieza en');
     set('count', d > 0 ? d + ' d ' + h + ' h' : h > 0 ? h + ' h ' + m + ' min' : m + ' min');
@@ -29,7 +43,7 @@
       var e = m && m.event;
       if (!e || typeof e.name !== 'string' || !e.name.trim()) return;
       var inicio = Date.parse(e.startsAt || '');
-      var estado = e.status === 'active' || e.active ? 'active' : e.status === 'soon' ? 'soon' : 'ended';
+      var estado = estadoEfectivo(e, Date.now());
       box.dataset.state = estado;
       set('state', { active: 'En curso', soon: 'Próximo evento', ended: 'Último evento' }[estado]);
       set('name', e.name.slice(0, 60));
@@ -38,8 +52,9 @@
       var texto = h ? h.description.split('\n')[0] : typeof e.tagline === 'string' ? e.tagline : '';
       if (texto) set('text', corto(texto, 170));
       if (!isNaN(inicio)) set('date', fecha(new Date(inicio)));
-      if (estado === 'soon' && !isNaN(inicio)) { cuenta(inicio); timer = setInterval(function () { cuenta(inicio); }, 30000); }
-      else if (estado === 'active') { set('count-label', 'Ahora'); set('count', 'Abre el launcher y entra'); }
+      if (estado === 'soon' && !isNaN(inicio)) { cuenta(e, inicio); timer = setInterval(function () { cuenta(e, inicio); }, 30000); }
+      else if (estado === 'soon') { set('count-label', 'Empieza'); set('count', 'Muy pronto'); }
+      else if (estado === 'active') activo();
       else { set('count-label', 'Se juega'); set('count', 'Desde el launcher'); }
       // Portada: solo imágenes de data/images del propio repositorio.
       var img = typeof e.image === 'string' && /^images\/[A-Za-z0-9._-]+\.(png|jpe?g|webp)$/.test(e.image) ? e.image : '';
