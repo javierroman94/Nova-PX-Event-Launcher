@@ -2,6 +2,9 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.0.198
+- Si el juego se cierra con error, el launcher ahora explica más causas: archivo dañado, fallo fuera de Java (driver gráfico u overlay), mod que no encaja con la versión y cierre demasiado lento.
+
 ## 1.0.197
 - Nuevo modo Rendimiento de Nova (distancia 6, simulación 5) y el diálogo «¿Cómo vas a jugar?» ya no se corta.
 - Consola: el botón Copiar funciona (copia desde Electron) y el texto del registro se puede seleccionar.
