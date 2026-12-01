@@ -76,6 +76,16 @@ const mod = (slug, id, f) => ({ slug, id, project: 'AAAAAAAA', name: slug, versi
   assert.strictEqual(perf.modeModules('pvp').cps, true);
   assert.deepStrictEqual([perf.modeModules('pvp').mode_pvp, perf.modeModules('pvp').mode_classic], [true, false]);
   assert.strictEqual(perf.modeModules('clasico').smooth_anim, true);
+  // Modo Rendimiento: lo más ligero, y los otros modos lo apagan.
+  const ren = perf.modeOptions('rendimiento', '1.21.1');
+  assert.ok(perf.NOVA_MODES.includes('rendimiento'));
+  assert.ok(ren.includes('renderDistance:6') && ren.includes('simulationDistance:5') && ren.includes('graphicsMode:0') && ren.includes('particles:2'));
+  assert.ok(perf.modeOptions('rendimiento', '1.16.5').includes('renderClouds:false'));
+  assert.ok(!perf.modeOptions('rendimiento', '1.16.5').some((l) => l.startsWith('simulationDistance')));
+  assert.ok(perf.modeOptions('pvp', '1.21.1').includes('renderDistance:8'));
+  assert.deepStrictEqual([perf.modeModules('rendimiento').mode_perf, perf.modeModules('rendimiento').mode_pvp, perf.modeModules('rendimiento').mode_classic], [true, false, false]);
+  assert.strictEqual(perf.modeModules('pvp').mode_perf, false);
+  assert.strictEqual(perf.modeModules('clasico').mode_perf, false);
   const merged = perf.mergeOptions('fov:0.7\nrenderDistance:20\nlang:es_es\n', ['renderDistance:8', 'maxFps:260']);
   assert.strictEqual(merged, 'fov:0.7\nrenderDistance:8\nlang:es_es\nmaxFps:260\n');
   assert.strictEqual(perf.optionValue(merged, 'lang'), 'es_es');
