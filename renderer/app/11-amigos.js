@@ -149,7 +149,7 @@ function paintMe(r) {
     const v = el('button', 'ghost fr-verify', 'Verificar mi nick');
     v.type = 'button';
     v.title = 'Confirma con Mojang que el nick es tuyo, así nadie más puede usarlo en amigos';
-    v.addEventListener('click', async () => { v.disabled = true; const ok = await window.api.friendsVerify().catch(() => false); toast(ok ? 'Nick verificado' : 'Mojang no lo confirmó. Vuelve a iniciar sesión e inténtalo otra vez.', ok ? 'success' : 'error'); friendsRefresh(); });
+    v.addEventListener('click', async () => { v.disabled = true; const r = await window.api.friendsVerify().catch(() => null); const ok = r === true || !!(r && r.ok); toast(ok ? 'Nick verificado' : (r && r.reason) || 'No se pudo verificar el nick. Inténtalo de nuevo.', ok ? 'success' : 'error'); friendsRefresh(); });
     who.append(v);
   } else who.append(el('span', 'muted fr-small', 'Cuenta no premium: el nick no se puede verificar'));
   top.append(who);
