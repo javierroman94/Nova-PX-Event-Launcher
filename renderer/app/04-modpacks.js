@@ -129,7 +129,7 @@ const libHidden = prefSet('novapx-lib-hidden');
 let libShowHidden = false;
 const OWN_PROVIDERS = ['custom', 'copy', 'imported'];
 const isOwnPack = (p) => !!p && OWN_PROVIDERS.includes(p.provider) && !p.protected;
-const copyText = async (t, ok) => { try { await navigator.clipboard.writeText(t); toast(ok || 'Copiado'); } catch { toast('No se pudo copiar', 'error'); } };
+const copyText = async (t, ok) => { if (await copyToClipboard(t)) toast(ok || 'Copiado'); else toast('No se pudo copiar', 'error'); };
 
 async function duplicatePack(p) {
   const withWorlds = await askConfirm('¿Copiar también los mundos?\n\nCon mundos: copia todo. Solo mods: copia los mods y ajustes.', 'Con mundos', 'Solo mods');
