@@ -80,7 +80,7 @@ const ACCOUNT_FILE = path.join(app.getPath('userData'), 'account.json');
 const ACCOUNTS_FILE = path.join(app.getPath('userData'), 'accounts.json');
 const BACKGROUND_FILE = path.join(app.getPath('userData'), 'background.jpg');
 const DATA_CACHE_DIR = path.join(app.getPath('userData'), 'data-cache');
-const ALLOWED_DATA = ['plugins', 'news', 'events', 'team', 'manifest', 'recommended', 'admins', 'launcher', 'ads', 'nicks'];
+const ALLOWED_DATA = ['plugins', 'news', 'events', 'team', 'manifest', 'recommended', 'admins', 'launcher', 'ads', 'nicks', 'capas'];
 const ICON = path.join(__dirname, 'build', 'icon.png');
 
 let mainWindow = null;
@@ -289,6 +289,7 @@ async function loadData(name) {
 }
 // Datos críticos (manifest, plugins, recommended, launcher): se comprueba su firma Ed25519 (lib/firma.js).
 const firmaLib = require('./lib/firma');
+const capasPropias = require('./lib/capas-propias');
 let FIRMA_PUB = null;
 try { FIRMA_PUB = fs.readFileSync(path.join(__dirname, 'config', 'firma-datos.pub.pem'), 'utf8'); } catch {}
 // Llave de las publicaciones automáticas de Nova (lista del loader y Nova Client).
@@ -1716,7 +1717,7 @@ const GROUP_ACTIONS = ['create', 'send', 'poll', 'add', 'kick', 'rename', 'leave
 const NICK_RE = /^[A-Za-z0-9_]{3,16}$/;
 ipcMain.handle('friends:cape', async (_e, cape) => {
   const c = String(cape || '').slice(0, 90);
-  if (c && !/^(nova-[a-z]+|temp-[a-z]+|ev:[a-z0-9][a-z0-9-]{2,79})$/.test(c)) throw new Error('Esa capa no existe.');
+  if (c && !/^(nova-[a-z]+|temp-[a-z]+|ev:[a-z0-9][a-z0-9-]{2,79}|cu:[a-z0-9][a-z0-9-]{1,39})$/.test(c)) throw new Error('Esa capa no existe.');
   const r = await amigos.call('cosmetic', { cape: c });
   if (!r.ok) friendFail(r);
   return { cape: String(r.data.cape || '') };
@@ -2144,7 +2145,7 @@ ipcMain.handle('admin:saveRecommended', async (_e, list) => {
   return clean;
 });
 // Historial y "deshacer": versiones anteriores de lo que se publicó (solo archivos seguros de restaurar).
-const RESTORABLE = ['launcher', 'news', 'events', 'team', 'recommended', 'ads'];
+const RESTORABLE = ['launcher', 'news', 'events', 'team', 'recommended', 'ads', 'capas'];
 const restorable = (name) => {
   if (!RESTORABLE.includes(name)) throw new Error('Ese archivo no se puede restaurar desde aquí.');
   return `data/${name}.json`;
@@ -2430,6 +2431,15 @@ ipcMain.handle('admin:adsStats', async () => {
   const out = {};
   for (const [id, v] of Object.entries(r.ads || {})) out[String(id).slice(0, 40)] = { v: Number(v.v) || 0, c: Number(v.c) || 0 };
   return out;
+});
+// Capas propias: dibujo de 10x16 y quién la puede usar (lib/capas-propias.js; el Worker lo vuelve a comprobar).
+ipcMain.handle('admin:saveCapas', async (_e, list) => {
+  if (!Array.isArray(list) || list.length > capasPropias.MAX_CAPAS) throw new Error('Lista de capas no válida.');
+  const r = await requireAdmin();
+  const clean = capasPropias.sanitize(list);
+  await r.putJson('data/capas.json', clean, 'Capas propias actualizadas (desde el launcher)');
+  remember('capas', clean);
+  return clean;
 });
 ipcMain.handle('admin:saveNews', async (_e, list) => {
   const r = await requireAdmin();

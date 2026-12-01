@@ -864,6 +864,7 @@
           <button type="button" data-ad-tab="warnings">Advertencias <span id="ad-warn-count" class="ad-chip" hidden></span></button>
           <button type="button" data-ad-tab="perms">Permisos</button>
           <button type="button" data-ad-tab="ads">Publicidad</button>
+          <button type="button" data-ad-tab="capes">Capas</button>
         </div>
       </div>
 
@@ -1153,6 +1154,44 @@
           <div class="mp-actions"><button id="ad-ads-add" type="button">+ Anuncio</button><button id="ad-ads-stats" type="button" class="ghost">Actualizar vistas y clics</button><button id="ad-ads-save" type="button" class="primary">Guardar publicidad</button></div>
           <p id="ad-ads-status" class="muted" role="status"></p>
           <p class="muted ad-fineprint">Las vistas y clics son un contador anónimo por anuncio (no guarda quién lo vio). Necesitas la «Clave del contador» en Usuarios para ver los números. Esto no es publicidad oficial de Minecraft ni de Mojang.</p>
+        </article>
+      </div>
+
+      <div id="ad-tab-capes" hidden>
+        <article class="ad-card">
+          <header><div><h3>Capas propias</h3><p class="muted">Dibuja una capa o sube una imagen y elige quién la puede usar. Aparece en Skins → Capas de Nova, en «Exclusivas». Al guardar se publica para todos los jugadores.</p></div></header>
+          <div id="ad-capes-list" class="ad-capes-list"></div>
+          <div class="mp-actions"><button id="ad-capes-new" type="button">+ Capa nueva</button></div>
+          <div id="ad-cape-edit" class="ad-cape-edit" hidden>
+            <div class="ad-cape-draw">
+              <canvas id="ad-cape-grid" width="200" height="320" tabindex="0" aria-label="Dibujo de la capa, 10 por 16 píxeles. Haz clic o arrastra para pintar."></canvas>
+              <canvas id="ad-cape-preview" width="40" height="64" aria-hidden="true"></canvas>
+            </div>
+            <div class="ad-cape-form">
+              <label>Nombre <input id="ad-cape-name" type="text" maxlength="40" placeholder="Capa del staff" /></label>
+              <div class="btn-row ad-cape-tools">
+                <label class="ad-cape-color">Color <input id="ad-cape-color" type="color" value="#7c3aed" /></label>
+                <button id="ad-cape-fill" type="button" class="ghost">Rellenar todo</button>
+                <button id="ad-cape-upload" type="button" class="ghost">Subir imagen…</button>
+                <input id="ad-cape-file" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+              </div>
+              <small class="muted">Clic derecho toma el color de un píxel. La imagen puede ser una capa de Minecraft (64x32) o cualquier dibujo: se usa la parte de afuera, de 10x16.</small>
+              <fieldset class="ad-cape-access">
+                <legend>Quién la puede usar</legend>
+                <label class="check"><input type="radio" name="ad-cape-acceso" value="todos" /> Todos los jugadores</label>
+                <label class="check"><input type="radio" name="ad-cape-acceso" value="lista" checked /> Solo los jugadores de la lista</label>
+                <label class="check"><input type="radio" name="ad-cape-acceso" value="bloqueada" /> Bloqueada (nadie, la guardas para después)</label>
+              </fieldset>
+              <label id="ad-cape-nicks-row">Nicks con acceso (separados por comas o uno por línea)
+                <textarea id="ad-cape-nicks" rows="4" placeholder="Javier, Pandrax"></textarea></label>
+              <div class="mp-actions">
+                <button id="ad-cape-save" type="button" class="primary">Guardar y publicar</button>
+                <button id="ad-cape-cancel" type="button" class="ghost">Cancelar</button>
+                <button id="ad-cape-del" type="button" class="ghost danger">Borrar capa</button>
+              </div>
+            </div>
+          </div>
+          <p id="ad-capes-status" class="muted" role="status"></p>
         </article>
       </div>
 
@@ -1851,6 +1890,7 @@
   <script src="app/12-nova-ui.js"></script>
   <script src="app/13-eventos.js"></script>
   <script src="app/14-estadisticas.js"></script>
+  <script src="app/15-capas-admin.js"></script>
   <script src="app/99-iniciar.js"></script>
   <script src="versions.js"></script>
   <script src="topbar.js"></script>

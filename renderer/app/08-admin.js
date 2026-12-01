@@ -19,8 +19,8 @@ function setAdminUi(on, repo, err, eligible) {
   moveIndicator();
 }
 // Permiso que pide cada pestaña (igual que lib/permisos.js; el programa vuelve a comprobarlo en cada acción).
-const AD_TAB_PERM = { event: 'eventos', events: 'eventos', reco: 'eventos', news: 'noticias', team: 'contenido', ads: 'contenido', plugins: 'plugins', warnings: 'moderacion', users: 'usuarios', look: 'ajustes', config: 'ajustes', control: 'ajustes', status: 'ajustes', perms: 'permisos' };
-const AD_PERMS = { eventos: 'Eventos y modpack del evento', noticias: 'Noticias', contenido: 'Equipo y publicidad', plugins: 'Plugins', moderacion: 'Advertencias de nicks', usuarios: 'Usuarios (contador)', ajustes: 'Ajustes, apariencia, Discord y estado' };
+const AD_TAB_PERM = { event: 'eventos', events: 'eventos', reco: 'eventos', news: 'noticias', team: 'contenido', ads: 'contenido', capes: 'contenido', plugins: 'plugins', warnings: 'moderacion', users: 'usuarios', look: 'ajustes', config: 'ajustes', control: 'ajustes', status: 'ajustes', perms: 'permisos' };
+const AD_PERMS = { eventos: 'Eventos y modpack del evento', noticias: 'Noticias', contenido: 'Equipo, publicidad y capas', plugins: 'Plugins', moderacion: 'Advertencias de nicks', usuarios: 'Usuarios (contador)', ajustes: 'Ajustes, apariencia, Discord y estado' };
 const AD_ROLES = { administrador: Object.keys(AD_PERMS), moderador: ['moderacion', 'usuarios', 'noticias'] };
 let adPerms = new Set();
 function applyAdminTabs(perms) {

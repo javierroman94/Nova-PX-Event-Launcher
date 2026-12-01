@@ -172,6 +172,7 @@ contextBridge.exposeInMainWorld('api', {
   adminNickScan: () => ipcRenderer.invoke('admin:nickScan'),
   adminWarningAct: (id, action, value) => ipcRenderer.invoke('admin:warningAct', id, action, value),
   adminSaveNews: (l) => ipcRenderer.invoke('admin:saveNews', l),
+  adminSaveCapas: (l) => ipcRenderer.invoke('admin:saveCapas', l),
   adminSaveAds: (l) => ipcRenderer.invoke('admin:saveAds', l),
   adminAdsStats: () => ipcRenderer.invoke('admin:adsStats'),
   adsTrack: (id, k) => ipcRenderer.invoke('ads:track', id, k),

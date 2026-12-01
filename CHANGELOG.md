@@ -2,6 +2,10 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.2
+- Capas propias: en Administración → Capas el administrador dibuja una capa o sube una imagen y elige quién la puede usar (todos, una lista de jugadores o nadie).
+- Las capas exclusivas aparecen en Skins → Capas de Nova, en «Exclusivas», solo para quien tiene acceso.
+
 ## 1.2.1
 - Pexy se va del launcher: ya no aparece el panda en pantalla, su ventana, su chat ni su botón en la barra.
 - Los avisos de amigos y el recordatorio de eventos siguen igual, ahora con el logo de Nova PX.

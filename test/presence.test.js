@@ -9,7 +9,7 @@ const assert = require('assert');
     async put(k, v) { mem.set(k, structuredClone(v)); },
     async delete(k) { mem.delete(k); }
   };
-  const mk = () => new Presence({ storage });
+  const mk = () => { const p = new Presence({ storage }); p.capasFetch = async () => ({ ok: true, json: async () => ({ capas: [] }) }); return p; };
   const call = async (d, op, body) => { const r = await d.fetch(new Request('https://presence/' + op, { method: 'POST', body: JSON.stringify(body) })); return { s: r.status, ...(await r.json()) }; };
   const A = { nick: 'Alice', token: 'a'.repeat(20) }, B = { nick: 'Bobby', token: 'b'.repeat(20) };
   let d = mk();
