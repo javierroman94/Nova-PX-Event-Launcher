@@ -21,6 +21,9 @@ contextBridge.exposeInMainWorld('api', {
   // precarga del evento
   preloadStart: (password) => ipcRenderer.invoke('preload:start', { password: typeof password === 'string' ? password : '' }),
   preloadState: () => ipcRenderer.invoke('preload:state'),
+  friendsLinkCode: () => ipcRenderer.invoke('friends:linkCode'),
+  friendsLinkClaim: (code) => ipcRenderer.invoke('friends:linkClaim', typeof code === 'string' ? code.slice(0, 20) : ''),
+  friendsUnlinkAll: () => ipcRenderer.invoke('friends:unlinkAll'),
   eventSignupState: () => ipcRenderer.invoke('event:signupState'),
   eventSignup: (join) => ipcRenderer.invoke('event:signup', join !== false),
   onEventReminder: (cb) => ipcRenderer.on('event:reminder', (_e, d) => cb(d)),

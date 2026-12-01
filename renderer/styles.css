@@ -4233,3 +4233,12 @@ main > .page.active { width: 100%; }
 .srv-state[data-ping="ok"] { color: #ffe08a; }
 .srv-state[data-ping="bad"] { color: #ffb4a8; }
 .srv-pick-list { display: grid; gap: 6px; margin-top: 10px; }
+
+/* Vincular otro PC al mismo nick */
+.fr-link { display: grid; gap: 6px; margin: 8px 0 12px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+.fr-link[hidden] { display: none; }
+.fr-link label { font-size: 13px; }
+.fr-link-row { display: flex; gap: 8px; }
+.fr-link-row input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; color: inherit; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .14); text-transform: uppercase; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
+.fr-link-btn { margin-top: 8px; justify-self: start; }
+.fr-link-code { font-size: 30px; font-weight: 800; letter-spacing: .2em; text-align: center; margin: 14px 0; font-variant-numeric: tabular-nums; user-select: all; }
