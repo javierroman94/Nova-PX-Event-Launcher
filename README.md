@@ -5,7 +5,7 @@
 # Nova PX Event Launcher
 
 **El launcher de Minecraft para los eventos de la comunidad Nova PX.**<br />
-Instálalo una vez y juega: eventos, modpacks, skins y amigos en un solo lugar.
+Instálalo una vez y juega: eventos, modpacks, Nova Client, skins, capas y amigos en un solo lugar.
 
 [![Última versión](https://img.shields.io/github/v/release/javierroman94/Nova-PX-Event-Launcher?style=for-the-badge&color=f2b84b&labelColor=0e1220&label=versi%C3%B3n)](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/latest)
 [![Descargas](https://img.shields.io/github/downloads/javierroman94/Nova-PX-Event-Launcher/total?style=for-the-badge&color=9d6bff&labelColor=0e1220&label=descargas)](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases)
@@ -15,7 +15,7 @@ Instálalo una vez y juega: eventos, modpacks, skins y amigos en un solo lugar.
 
 ### [🪟 Obtener en Microsoft Store](https://apps.microsoft.com/detail/9mvjl4gf5wj8) · [⬇️ Descargar para Windows, Mac y Linux](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/latest)
 
-[📖 Guía completa](docs/GUIA.md) · [💬 Discord](https://discord.gg/VAfuFEQtjv) · [𝕏 @NovaPX_](https://x.com/NovaPX_) · [🧾 Historial de cambios](CHANGELOG.md)
+[🌐 Web](https://novapx.pages.dev) · [📖 Guía completa](docs/GUIA.md) · [💬 Discord](https://discord.gg/VAfuFEQtjv) · [𝕏 @NovaPX_](https://x.com/NovaPX_) · [🧾 Historial de cambios](CHANGELOG.md)
 
 <br />
 
@@ -25,6 +25,16 @@ Instálalo una vez y juega: eventos, modpacks, skins y amigos en un solo lugar.
 </div>
 
 ---
+
+## 🆕 Lo nuevo en la 1.2
+
+| Versión | Qué trae |
+|---|---|
+| **1.2.2** | **Capas exclusivas**: en Administración → Capas el equipo dibuja una capa (o sube una imagen) y elige quién la puede usar: todos, una lista de jugadores o nadie. |
+| **1.2.1** | El launcher queda más limpio: sin mascota en pantalla. Los avisos de amigos y eventos siguen, con el logo de Nova PX. |
+| **1.2.0** | **Estadísticas** con tu racha de días seguidos · **chats de grupo** · **liberar espacio** · mismo nick en **otro PC** · mods nuevos en Nova Client · versión para **Mac**. |
+
+Todo el detalle en el [historial de cambios](CHANGELOG.md).
 
 ## ✨ Por qué Nova PX Launcher
 
@@ -78,9 +88,33 @@ El jugador lo instala **una sola vez**. Después, las noticias, los eventos, el 
 </tr>
 </table>
 
+## ⚡ Nova Client
+
+[**Nova Client**](https://github.com/javierroman94/Nova-Client) es el cliente propio de Nova PX: un mod de Fabric con su menú dentro del juego (**Shift derecho**), HUD que puedes mover y una pantalla de inicio con el evento de Nova PX en curso. Funciona en **36 versiones** de Minecraft: la 1.15.2 y de la 1.16.5 a la 26.3.
+
+Al crear un perfil elige el loader **Nova**: el launcher instala Fabric, Nova Client y **23 mods** probados entre sí, con los gráficos ajustados a tu PC. Luego eliges cómo vas a jugar:
+
+| Modo | Para qué |
+|---|---|
+| 🏡 **Clásico** | Construir y explorar: gráficos bonitos, nubes, sombras, coordenadas y animaciones suaves del jugador. |
+| ⚔️ **PvP** | Lo máximo de FPS para pelear: gráficos bajos, sin nubes ni balanceo de cámara, con CPS y teclas en pantalla. |
+| ⚡ **Rendimiento** | PC modestos: distancia de dibujo corta, partículas al mínimo y solo los FPS en pantalla. |
+
+**Los mods del perfil Nova**, todos de Modrinth y comprobados con su huella:
+
+- **Rendimiento:** Sodium, Lithium, FerriteCore, ModernFix, Entity Culling, ScalableLux, Immersive Optimization, BadOptimizations, Saturn, More Culling, Ixeris e Iris Shaders.
+- **Jugar con amigos:** e4mc (comparte tu mundo por internet), Simple Voice Chat y Controlify (mando).
+- **Pantalla e info:** ASH 2 (HUD), BetterF3, AppleSkin, Jade, Reese's Sodium Options y Mod Menu, más Cloth Config y Fabric API.
+
+La lista se revisa cada semana para cada versión de Minecraft: si un mod todavía no existe para la tuya, se salta y el resto se instala igual.
+
 ## 🖼️ Capturas
 
 <table>
+<tr>
+<td width="50%"><img src="docs/img/estadisticas.png" alt="Estadísticas" /><br /><sub><b>Estadísticas</b> · racha de días seguidos, tiempo total y gráficos</sub></td>
+<td width="50%"><img src="docs/img/capas.png" alt="Skins y capas" /><br /><sub><b>Skins y capas</b> · skin en 3D y armario de capas de Nova</sub></td>
+</tr>
 <tr>
 <td width="50%"><img src="docs/img/versiones.png" alt="Versiones de Minecraft con Nova Client" /><br /><sub><b>Versiones</b> · solo lo que funciona con cada loader, con las portadas oficiales</sub></td>
 <td width="50%"><img src="docs/img/versiones-vanilla.png" alt="Versiones Vanilla" /><br /><sub><b>Vanilla</b> · de la 1.0 a la última, con versiones de prueba aparte</sub></td>
@@ -107,8 +141,6 @@ El jugador lo instala **una sola vez**. Después, las noticias, los eventos, el 
 | 🎨 **Temas y temporadas** | Oscuro, claro, OLED y **Nova Neón** (animado). Decoración automática por temporada (Halloween, Navidad, San Valentín, Carnaval…), estela del cursor propia de cada tema y criaturas pixeladas paseando por la pantalla. |
 | 🌍 **Idiomas** | Paquetes de idioma (inglés incluido); la comunidad puede añadir más con un `.json`. |
 | 🧭 **Asistente de primer uso** | Te guía: cuenta, RAM recomendada según tu equipo y listo. |
-| 🤖 **PX AI (opcional)** | PX puede charlar, bromear y ayudarte con errores del juego. Es opt-in, con límite diario y sin datos personales; el detalle está en [`PRIVACY.md`](PRIVACY.md). |
-| ⚡ **Nova Client** | Los perfiles Nova instalan el mod propio con menú en el juego (Shift derecho) y módulos FPS, CPS, coordenadas, teclas, armadura y zoom. Disponible en Minecraft 1.15.2 y de la 1.16.5 a la 26.3. |
 | 🎬 **Inicio y acceso** | Animación de inicio con el logo NOVA PX (con sonido opcional) y pantalla de acceso: hasta que inicias sesión o te registras no se muestra el launcher. |
 | 🩺 **Diagnóstico** | Consola con filtros, análisis de cierres inesperados, **Reparar instalación** del evento y **Reparar perfil** de cada modpack. |
 | 🪶 **Siempre a mano** | Se abre al iniciar Windows y se queda junto al reloj para avisarte de amigos y eventos (se apaga en Ajustes). Mientras juegas libera memoria. |
