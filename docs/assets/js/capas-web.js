@@ -4,14 +4,24 @@
   var rack = document.querySelector('[data-cape-rack]');
   var C = window.NovaCapes;
   if (!rack || !C || !C.textura) return;
-  function group(title, capes) {
+  // Cada grupo es una fila que se desplaza en horizontal (como el muro de mods). Las capas se repiten
+  // para que la fila siempre sea más ancha que la caja y el bucle no deje huecos.
+  function group(title, capes, reverse) {
     var h = document.createElement('h3');
     h.textContent = title;
-    var list = document.createElement('ul');
-    list.className = 'cape-list';
-    list.setAttribute('aria-label', title);
-    capes.forEach(function (cape) { add(list, cape); });
-    return [h, list];
+    var row = document.createElement('div');
+    row.className = 'cape-marquee' + (reverse ? ' is-reverse' : '');
+    var lista = [];
+    while (lista.length < 12) lista = lista.concat(capes);
+    for (var copia = 0; copia < 2; copia++) {
+      var list = document.createElement('ul');
+      list.className = 'cape-list cape-track';
+      if (copia) list.setAttribute('aria-hidden', 'true');
+      else list.setAttribute('aria-label', title);
+      lista.forEach(function (cape) { add(list, cape); });
+      row.append(list);
+    }
+    return [h, row];
   }
   function add(list, cape) {
     var tex = C.textura(cape.id, [], document);
@@ -30,5 +40,5 @@
     li.append(cv, name);
     list.append(li);
   }
-  rack.replaceChildren.apply(rack, group('Colección Nova', C.NOVA).concat(group('De temporada', C.TEMPORADA)));
+  rack.replaceChildren.apply(rack, group('Colección Nova', C.NOVA, false).concat(group('De temporada', C.TEMPORADA, true)));
 }());

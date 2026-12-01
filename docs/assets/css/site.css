@@ -170,7 +170,7 @@ p { margin: 0 0 1em; }
 /* Muro de mods: una fila que se desplaza en horizontal (con movimiento reducido, se desliza a mano). */
 .mod-wall { position: relative; display: flex; flex-wrap: nowrap; gap: 12px; overflow: hidden; margin-bottom: 40px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
 .mod-track { list-style: none; display: flex; flex-direction: row; flex-wrap: nowrap; gap: 12px; padding: 0; margin: 0; flex: none; animation: mod-scroll 60s linear infinite; }
-.mod-wall:hover .mod-track { animation-play-state: paused; }
+.mod-wall:hover .mod-track, .mod-wall:active .mod-track, .mod-wall:focus-within .mod-track { animation-play-state: paused; }
 .mod-track li { display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; white-space: nowrap; font-weight: 600; }
 .mod-track img, .mod-letter { width: 48px; height: 48px; border-radius: 10px; flex: none; }
 .mod-letter { display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--line-hi); color: var(--purple-hi); font: 800 1.3rem var(--font-display); }
@@ -194,13 +194,16 @@ p { margin: 0 0 1em; }
 /* Capas: rejilla en filas horizontales. */
 .cape-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; margin: 24px 0 28px; }
 .cape-groups h3 { margin-bottom: .2em; font-size: 1.08rem; }
-.cape-rack { margin: 0; padding: 24px 20px; border-radius: var(--radius); border: 1px solid var(--line); background: radial-gradient(ellipse at 50% 20%, rgb(139 92 246 / .22), transparent 70%), var(--panel); }
-.cape-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 18px 8px; }
-.cape-list li { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; font-size: .85rem; color: var(--muted); }
+.cape-rack { margin: 0; padding: 24px 0; overflow: hidden; border-radius: var(--radius); border: 1px solid var(--line); background: radial-gradient(ellipse at 50% 20%, rgb(139 92 246 / .22), transparent 70%), var(--panel); }
+.cape-marquee { display: flex; flex-wrap: nowrap; gap: 14px; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+.cape-list { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: nowrap; gap: 14px; flex: none; animation: mod-scroll 40s linear infinite; }
+.cape-marquee.is-reverse .cape-list { animation-direction: reverse; animation-duration: 46s; }
+.cape-marquee:hover .cape-list { animation-play-state: paused; }
+.cape-list li { width: 76px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; font-size: .82rem; line-height: 1.3; color: var(--muted); }
 .cape-list canvas { width: 50px; height: 80px; image-rendering: pixelated; filter: drop-shadow(0 8px 12px rgb(0 0 0 / .5)); transition: transform .2s; }
 .cape-list li:hover canvas { transform: translateY(-4px) rotate(-3deg); }
-.cape-rack h3 { margin: 0 0 14px; font-size: 1rem; color: var(--muted); }
-.cape-rack .cape-list + h3 { margin-top: 26px; }
+.cape-rack h3 { margin: 0 20px 14px; font-size: 1rem; color: var(--muted); }
+.cape-rack .cape-marquee + h3 { margin-top: 26px; }
 .cape-note { margin-top: 22px; }
 
 /* Mods .px */
@@ -329,9 +332,12 @@ details p { margin: 0; padding: 0 18px 18px; color: var(--muted); }
 /* Movimiento reducido: sin animaciones; el muro de mods se puede deslizar a mano. */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  *, *::before, *::after { transition: none !important; }
+  *:not(.mod-track):not(.cape-list), *::before, *::after { animation: none !important; }
+  /* Los muros de mods y capas siguen moviéndose (lo pidió el equipo), pero más lento. */
+  .mod-track { animation-duration: 110s; }
+  .cape-list { animation-duration: 80s; }
+  .cape-marquee.is-reverse .cape-list { animation-duration: 90s; }
   .btn-primary:hover, .download-card:hover { transform: none; }
   .ticket { transform: none; }
-  .mod-wall { overflow-x: auto; -webkit-mask-image: none; mask-image: none; scrollbar-width: thin; padding-bottom: 8px; }
-  .mod-track-copy { display: none; }
 }
