@@ -31,12 +31,12 @@
     const max = Math.max(1, ...filas.map((f) => f.v));
     if (!filas.some((f) => f.v)) { box.append(el('p', 'muted', vacio)); return; }
     filas.forEach((f) => {
-      const row = el('div', 'st-row');
+      const row = el('div', 'stt-row');
       const fill = el('i', '');
       fill.style.width = `${Math.round((f.v / max) * 100)}%`;
-      const track = el('span', 'st-track');
+      const track = el('span', 'stt-track');
       track.append(fill);
-      row.append(el('span', 'st-row-l', f.l), track, el('span', 'st-row-v muted', f.t));
+      row.append(el('span', 'stt-row-l', f.l), track, el('span', 'stt-row-v muted', f.t));
       box.append(row);
     });
   }
@@ -72,4 +72,69 @@
   }));
   window.statsShow = pintar;
   if (window.api.onClose) window.api.onClose(() => { if (g('page-stats').classList.contains('active')) setTimeout(pintar, 1500); });
+})();
+
+/* ---------- Liberar espacio (idea de OneClient) ---------- */
+(function () {
+  const btn = document.getElementById('free-space');
+  if (!btn) return;
+  const fmt = (b) => (b >= 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : b >= 1048576 ? `${Math.round(b / 1048576)} MB` : b > 0 ? `${Math.max(1, Math.round(b / 1024))} KB` : '0 MB');
+  async function abrir() {
+    const m = openModal('free-space-dlg', 'Liberar espacio');
+    m.body.append(el('h3', '', 'Liberar espacio'), el('p', 'muted', 'Esto ocupa espacio y ya no se usa. Nada de lo que está en uso se toca.'));
+    const box = el('div', 'fs-list');
+    box.append(el('p', 'muted', 'Revisando tus carpetas…'));
+    m.body.append(box);
+    m.open();
+    let groups = [];
+    try { groups = await window.api.storageAnalyze(); } catch (e) { box.replaceChildren(el('p', '', cleanError(e))); return; }
+    const pintar = () => {
+      box.replaceChildren();
+      groups.forEach((gr) => {
+        const card = el('div', 'fs-group');
+        const head = el('div', 'fs-head');
+        head.append(el('b', '', gr.label), el('span', 'fs-size', fmt(gr.bytes)));
+        card.append(head, el('small', 'muted', gr.detail));
+        const checks = [];
+        if (!gr.safe && gr.items.length) {
+          const ul = el('div', 'fs-items');
+          gr.items.forEach((it) => {
+            const lab = el('label', 'check');
+            const cb = el('input');
+            cb.type = 'checkbox';
+            cb.value = it.name;
+            checks.push(cb);
+            lab.append(cb, document.createTextNode(` ${it.name} · ${fmt(it.bytes)}${it.worlds ? ` · ${it.worlds} mundo${it.worlds === 1 ? '' : 's'}` : ''}`));
+            ul.append(lab);
+          });
+          card.append(ul);
+        }
+        const go = el('button', gr.safe ? '' : 'danger', gr.safe ? 'Limpiar' : 'Borrar las elegidas');
+        go.type = 'button';
+        go.disabled = !gr.bytes;
+        go.addEventListener('click', async () => {
+          let names = null;
+          if (!gr.safe) {
+            names = checks.filter((c) => c.checked).map((c) => c.value);
+            if (!names.length) { toast('Marca las carpetas que quieres borrar.', 'info'); return; }
+            const mundos = gr.items.filter((i) => names.includes(i.name)).reduce((a, i) => a + i.worlds, 0);
+            if (!(await askConfirm(`Se borran ${names.length} carpeta${names.length === 1 ? '' : 's'}${mundos ? ` con ${mundos} mundo${mundos === 1 ? '' : 's'}` : ''}. No se puede deshacer. ¿Seguir?`, 'Borrar', 'Cancelar'))) return;
+          }
+          go.disabled = true;
+          try {
+            const r = await window.api.storageClean(gr.key, names);
+            toast(`Listo: liberaste ${fmt(r.bytes)}.`, 'success');
+            groups = await window.api.storageAnalyze();
+            pintar();
+          } catch (e) { toast(cleanError(e), 'error'); go.disabled = false; }
+        });
+        card.append(go);
+        box.append(card);
+      });
+      const total = groups.reduce((a, gr) => a + gr.bytes, 0);
+      box.prepend(el('p', 'fs-total', total ? `Puedes liberar hasta ${fmt(total)}.` : 'Todo está en orden: no hay nada que limpiar.'));
+    };
+    pintar();
+  }
+  btn.addEventListener('click', abrir);
 })();

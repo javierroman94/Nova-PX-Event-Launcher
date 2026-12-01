@@ -4262,9 +4262,18 @@ main > .page.active { width: 100%; }
 .st-col small { font-size: 10.5px; color: var(--muted); text-align: center; height: 14px; overflow: hidden; white-space: nowrap; }
 .st-hours, .st-week { height: 120px; }
 .st-list { display: grid; gap: 8px; }
-.st-row { display: grid; grid-template-columns: minmax(80px, 34%) 1fr auto; align-items: center; gap: 10px; font-size: 13px; }
-.st-row-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.st-track { height: 8px; border-radius: 8px; background: rgba(255, 255, 255, .07); overflow: hidden; }
-.st-track i { display: block; height: 100%; background: var(--accent); border-radius: 8px; }
-.st-row-v { font-variant-numeric: tabular-nums; }
+.stt-row { display: grid; grid-template-columns: minmax(80px, 34%) 1fr auto; align-items: center; gap: 10px; font-size: 13px; }
+.stt-row-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stt-track { height: 8px; border-radius: 8px; background: rgba(255, 255, 255, .07); overflow: hidden; }
+.stt-track i { display: block; height: 100%; background: var(--accent); border-radius: 8px; }
+.stt-row-v { font-variant-numeric: tabular-nums; }
 .st-note { margin-top: 12px; font-size: 12px; }
+
+/* Liberar espacio */
+.fs-list { display: grid; gap: 10px; max-height: 60vh; overflow: auto; }
+.fs-total { font-weight: 600; margin: 0; }
+.fs-group { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .08); }
+.fs-group button { justify-self: start; }
+.fs-head { display: flex; justify-content: space-between; gap: 10px; }
+.fs-size { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 700; }
+.fs-items { display: grid; gap: 4px; max-height: 180px; overflow: auto; font-size: 13px; }

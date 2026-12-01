@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('api', {
   autostartSupported: () => ipcRenderer.invoke('app:autostart-supported'),
   systemInfo: () => ipcRenderer.invoke('system:info'),
   systemStorage: () => ipcRenderer.invoke('system:storage'),
+  storageAnalyze: () => ipcRenderer.invoke('storage:analyze'),
+  storageClean: (key, names) => ipcRenderer.invoke('storage:clean', String(key || ''), Array.isArray(names) ? names.map(String) : null),
   modpackSyncSettings: () => ipcRenderer.invoke('modpacks:syncSettings'),
   appState: () => ipcRenderer.invoke('app:state'),
   openGameFolder: () => ipcRenderer.invoke('folder:open'),

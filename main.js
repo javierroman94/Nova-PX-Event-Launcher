@@ -18,6 +18,7 @@ let mclcCache = null;
 const precarga = require('./lib/precarga');
 const reparar = require('./lib/reparar-perfil');
 const estadisticas = require('./lib/estadisticas');
+const almacenamiento = require('./lib/almacenamiento');
 const redPrivada = require('./lib/red-privada');
 // Límite de velocidad (Ajustes → Descargas). Se guarda aquí para no leer el archivo de ajustes en cada trozo.
 let downloadLimit = 0;
@@ -2950,6 +2951,36 @@ ipcMain.handle('system:storage', async () => {
   const out = [];
   for (const n of names) out.push({ name: n, bytes: await folderSize(path.join(GAME_DIR, n)) });
   return out.sort((a, b) => b.bytes - a.bytes).slice(0, 8);
+});
+
+// Liberar espacio: qué se puede borrar sin tocar nada en uso (perfiles instalados ni el evento actual).
+async function storageCtx() {
+  const keep = new Set(readModpacks().map((e) => instanceId({ event: { id: e.id } })));
+  try { keep.add(instanceId(await loadData('manifest'))); } catch { keep.add('evento'); }
+  return { gameDir: GAME_DIR, userData: app.getPath('userData'), keepInstances: keep };
+}
+ipcMain.handle('storage:analyze', async () => {
+  const groups = await almacenamiento.analizar(await storageCtx());
+  let web = 0;
+  try { web = await require('electron').session.defaultSession.getCacheSize(); } catch {}
+  return [...groups.map((g) => ({ key: g.key, label: g.label, detail: g.detail, safe: g.safe, bytes: g.bytes,
+    items: g.items.slice(0, 200).map((i) => ({ name: i.name, bytes: i.bytes, worlds: i.worlds || 0 })) })),
+  { key: 'cache-web', label: 'Caché de imágenes del launcher', detail: 'Portadas e imágenes; se vuelven a bajar al verlas.', safe: true, bytes: web, items: [] }];
+});
+ipcMain.handle('storage:clean', async (_e, key, names) => {
+  if (launching || installingPack || preloadJob) throw new Error('Espera a que termine la partida o la descarga en curso.');
+  const k = String(key || '');
+  if (k === 'cache-web') {
+    let before = 0;
+    try { before = await require('electron').session.defaultSession.getCacheSize(); await require('electron').session.defaultSession.clearCache(); } catch {}
+    return { borrados: 1, bytes: before };
+  }
+  if (!['cache-eventos', 'registros', 'huerfanas'].includes(k)) throw new Error('No sé qué limpiar.');
+  const list = Array.isArray(names) ? names.map((n) => String(n).slice(0, 200)).slice(0, 500) : null;
+  if (k === 'huerfanas' && !list) throw new Error('Elige qué carpetas borrar.');
+  const r = await almacenamiento.limpiar(k, list, await storageCtx());
+  pushLog('launcher', `[Nova] Liberar espacio (${k}): ${r.borrados} elementos, ${Math.round(r.bytes / 1048576)} MB.`);
+  return r;
 });
 
 // «Sincronizar perfiles»: quita los ajustes propios (RAM, ventana, Java) de todos los perfiles para que usen los globales.
