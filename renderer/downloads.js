@@ -25,17 +25,13 @@
   let panel = null;
   const idleTimers = new Map();
 
+  // El avance de lo que se descarga se ve solo en la barra de abajo (#novabar); este botón solo abre el historial.
   function paintButton() {
     const b = $('top-dl'), t = $('top-dl-text');
     if (!b || !t) return;
-    const list = [...tasks.values()];
-    if (!list.length) { b.classList.remove('busy'); t.hidden = true; b.style.removeProperty('--p'); return; }
-    const known = list.filter((x) => x.pct >= 0);
-    const pct = known.length ? Math.round(known.reduce((n, x) => n + x.pct, 0) / known.length) : 0;
-    b.classList.add('busy');
-    t.hidden = false;
-    t.textContent = known.length ? `${pct}%` : '…';
-    b.style.setProperty('--p', `${known.length ? pct : 0}%`);
+    b.classList.remove('busy');
+    t.hidden = true;
+    b.style.removeProperty('--p');
   }
 
   function paintPanel() {

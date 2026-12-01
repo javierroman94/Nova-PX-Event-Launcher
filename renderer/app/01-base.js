@@ -9,6 +9,14 @@ function el(tag, className, text) {
   return node;
 }
 
+// Copia texto al portapapeles. Primero con el de Electron (proceso principal): el launcher niega todos los permisos de la
+// ventana y eso puede bloquear navigator.clipboard. -> true si se copió.
+async function copyToClipboard(text) {
+  const t = String(text);
+  try { if (window.api && window.api.copyText) { await window.api.copyText(t); return true; } } catch {}
+  try { await navigator.clipboard.writeText(t); return true; } catch { return false; }
+}
+
 // Skins por nick (sirve para premium y no premium; si no existe, muestra la skin de Steve).
 const skinBust = (nick) => `https://minotar.net/armor/bust/${encodeURIComponent(nick)}/160.png`;
 const skinHead = (nick) => `https://minotar.net/helm/${encodeURIComponent(nick)}/64.png`;

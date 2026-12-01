@@ -120,6 +120,8 @@
     prog.hidden = pct < 0;
     if (pct >= 0) prog.value = pct;
   }
+  // El panel de Inicio ya no se dibuja (ver #np en styles.css): su clic, que reabre el panel de juego, pasa a la barra.
+  $('nb-dl').addEventListener('click', () => { if (np) np.click(); });
   if (np) new MutationObserver(syncProgress).observe(np, { attributes: true, childList: true, subtree: true, characterData: true });
   syncProgress();
 

@@ -821,6 +821,7 @@ button.primary { border-radius: 10px; }
 .console-tools .check { margin-top: 0; }
 .console-tools .seg { align-self: auto; }
 .log { height: calc(100vh - 270px); }
+.log, .log-line { user-select: text; -webkit-user-select: text; cursor: text; }
 .log-line { padding: 1px 0; border-left: 3px solid transparent; padding-left: 8px; }
 .log-line:hover { background: rgba(255, 255, 255, .04); }
 .log-warn { color: #f2b84b; border-left-color: #f2b84b; }
@@ -1665,7 +1666,7 @@ html.no-fx .sp-stars, html.no-fx .sp-halo, html.no-fx .sp-orbit { display: none;
 .mcw-emoji { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--raised); font-size: 18px; cursor: pointer; padding: 0; }
 .mcw-emoji:hover { border-color: var(--accent); }
 .mcw-label { margin-top: 6px; font-weight: 700; }
-.mcw-loaders { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.mcw-loaders { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
 .mcw-loader { display: grid; gap: 6px; text-align: left; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--raised); color: inherit; font: inherit; cursor: pointer; transition: transform .15s, border-color .15s; }
 .mcw-loader:hover:not(:disabled) { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
 .mcw-loader.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--raised)); box-shadow: 0 0 0 1px var(--accent) inset; }
@@ -2613,7 +2614,7 @@ button.ad-card-banner:hover { transform: translateY(-1px); border-color: var(--a
 .wn-ver b { font-size: 24px; letter-spacing: -.01em; }
 .wn-ver span { font-size: 12px; color: var(--muted); }
 .wn-sec { margin: 22px 0 12px; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-.wn-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.wn-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 .wn-tile { display: grid; align-content: start; gap: 4px; justify-items: start; text-align: left; padding: 16px 18px; border-radius: 16px; background: var(--raised); border: 1px solid var(--line); color: var(--text); cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; }
 .wn-tile:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: 0 14px 30px -20px var(--accent); }
 .wn-tile strong { font-size: 14.5px; }
@@ -4007,11 +4008,13 @@ main { animation: px-page-in .28s ease-out; }
 .nova-bar-mark { font-size: 18px; }
 .nova-bar #mp-nova-text { flex: 1; font-size: 13px; }
 
-/* 1.0.190: elegir modo Clásico / PvP */
-.nova-mode-modal .event-modal-body { width: min(600px, 88vw); }
+/* 1.0.190: elegir modo Clásico / PvP (y Rendimiento). El diálogo se ensancha: antes el cuerpo medía 600px dentro de un
+   diálogo de 560px máximo y la tarjeta de la derecha se cortaba. */
+.event-modal.nova-mode-modal { max-width: min(780px, 94vw); }
+.nova-mode-modal .event-modal-body { width: auto; }
 .nova-mode-head h3 { margin: 0 0 4px; }
-.nova-mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
-.nova-mode-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 18px; border-radius: 14px; border: 1px solid var(--border, rgba(255,255,255,.12)); background: rgba(255,255,255,.03); cursor: pointer; }
+.nova-mode-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-top: 16px; }
+.nova-mode-card { min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 18px; border-radius: 14px; border: 1px solid var(--border, rgba(255,255,255,.12)); background: rgba(255,255,255,.03); cursor: pointer; }
 .nova-mode-card:hover, .nova-mode-card:focus-visible { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .nova-mode-card.current { border-color: var(--accent); }
 .nova-mode-card strong { font-size: 18px; }
@@ -4121,6 +4124,14 @@ main { animation: px-page-in .28s ease-out; }
 .tp-card:hover .tp-more, .tp-more:focus-visible { opacity: 1; }
 
 /* Barra inferior fija dentro de la zona principal. */
+.content > .page.active { margin-bottom: 28px; }
+/* El avance de la descarga / «Jugando ahora» se ve solo en la barra de abajo (#novabar), que copia lo que dice este panel.
+   El panel sigue existiendo (con su atributo hidden) para alimentar la barra, pero no se dibuja: antes salían tres barras. */
+#np { display: none; }
+/* La barra de abajo va siempre pegada al fondo de la ventana, también con páginas cortas: <main> es una cuadrícula de dos
+   filas (la página y la barra); antes era un bloque y la barra quedaba justo debajo del contenido. */
+main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; }
+main > .page.active { width: 100%; }
 .novabar { position: sticky; bottom: -36px; z-index: 5; margin: 28px -32px -36px; padding: 8px 18px; display: flex; align-items: center; gap: 16px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
 .nb-hot { display: flex; gap: 4px; padding: 3px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); }
 .nb-slot { position: relative; width: 38px; height: 38px; padding: 0; border-radius: 0; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .05); overflow: hidden; cursor: pointer; }
