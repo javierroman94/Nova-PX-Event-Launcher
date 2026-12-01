@@ -556,7 +556,7 @@ window.api.onFriendsEvent((evt) => {
   const from = evt.from || '';
   const quiet = from && isMuted(from);
   const chatting = window.chatWithNick && window.chatWithNick() && from && window.chatWithNick().toLowerCase() === from.toLowerCase();
-  // Los avisos de amigos los da Pexy (con botón para actuar); si no está, queda el aviso simple.
+  // Los avisos de amigos van en tarjeta (con botón para actuar); si no está, queda el aviso simple.
   const say = (title, text, label, run) => (window.pexyToast ? window.pexyToast({ nick: from, title, text, label, run }) : toast(`${title} ${text}`, 'info'));
   const toFriends = () => goTo('friends');
   if (evt.t === 'msg' && !quiet && !chatting) say(from, 'te escribió', 'Responder', () => { goTo('friends'); const f = (fr.data && fr.data.friends || []).find((x) => x.nick === from) || { nick: from }; openChat(f); });

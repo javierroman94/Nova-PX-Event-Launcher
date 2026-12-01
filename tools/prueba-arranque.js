@@ -50,10 +50,9 @@ try { ({ chromium } = require('playwright')); } catch {
       if (await page.evaluate(() => document.getElementById('page-settings').classList.contains('open'))) errors.push('Ajustes no se cierra con Esc.');
     }
   }
-  await page.click('#pet-chip').catch(() => errors.push('No se pudo abrir la ventana de la mascota.'));
-  await page.waitForTimeout(400);
-  const petOpen = await page.evaluate(() => !!document.querySelector('dialog.pl-care[open]'));
-  if (!petOpen) errors.push('La ventana de la mascota no se abrió.');
+  // Pexy está desactivado desde la 1.2.1: no debe quedar ni su botón ni su ventana ni su globo.
+  const pexy = await page.evaluate(() => ['#pet-chip', '#pet-bubble', '#pet-hit', 'dialog.pl-care', '#fun-pet'].filter((q) => document.querySelector(q)).concat(window.NovaMascot ? ['NovaMascot'] : []));
+  if (pexy.length) errors.push('Quedan restos de Pexy: ' + pexy.join(', ') + '.');
   await browser.close();
   const uniq = [...new Set(errors)];
   if (uniq.length) { console.error('Prueba de arranque: FALLÓ\n - ' + uniq.join('\n - ')); process.exit(1); }

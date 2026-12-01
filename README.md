@@ -42,7 +42,7 @@ El jugador lo instala **una sola vez**. Después, las noticias, los eventos, el 
 - **Estado del servidor** junto a Jugar, con jugadores y ping
 - **Precarga del evento** días antes, para entrar al instante
 - **Inscripción con cupo** desde el launcher
-- Recordatorio de Pexy **15 minutos antes** del evento
+- Recordatorio **15 minutos antes** del evento
 
 </td>
 <td width="33%" valign="top">
@@ -107,7 +107,6 @@ El jugador lo instala **una sola vez**. Después, las noticias, los eventos, el 
 | 🎨 **Temas y temporadas** | Oscuro, claro, OLED y **Nova Neón** (animado). Decoración automática por temporada (Halloween, Navidad, San Valentín, Carnaval…), estela del cursor propia de cada tema y criaturas pixeladas paseando por la pantalla. |
 | 🌍 **Idiomas** | Paquetes de idioma (inglés incluido); la comunidad puede añadir más con un `.json`. |
 | 🧭 **Asistente de primer uso** | Te guía: cuenta, RAM recomendada según tu equipo y listo. |
-| 🐼 **Pexy, la mascota** | El panda de Nova PX en 3D: lo cuidas, juega cuatro minijuegos contigo y te avisa de mensajes de amigos y de cada evento. Se puede apagar en Ajustes. |
 | 🤖 **PX AI (opcional)** | PX puede charlar, bromear y ayudarte con errores del juego. Es opt-in, con límite diario y sin datos personales; el detalle está en [`PRIVACY.md`](PRIVACY.md). |
 | ⚡ **Nova Client** | Los perfiles Nova instalan el mod propio con menú en el juego (Shift derecho) y módulos FPS, CPS, coordenadas, teclas, armadura y zoom. Disponible en Minecraft 1.15.2 y de la 1.16.5 a la 26.3. |
 | 🎬 **Inicio y acceso** | Animación de inicio con el logo NOVA PX (con sonido opcional) y pantalla de acceso: hasta que inicias sesión o te registras no se muestra el launcher. |
@@ -188,8 +187,6 @@ docs/                     Guía, Cloudflare, Microsoft y capturas
 ```
 
 ## 👥 Equipo y comunidad
-
-La mascota de NovaPX (el panda rosa) es un diseño de [@DekerModMaker](https://x.com/DekerModMaker).
 
 Hecho por el equipo de **Nova PX** · [Cómo colaborar](CONTRIBUTING.md) · [Discord](https://discord.gg/VAfuFEQtjv) · [X](https://x.com/NovaPX_)
 

@@ -68,7 +68,6 @@
 
     <div class="sidebar-foot">
       <button id="rail-toggle" type="button" class="ghost rail-toggle" aria-label="Barra lateral compacta" title="Barra lateral compacta">⇤</button>
-      <button class="account-chip pet-chip" id="pet-chip" type="button" aria-label="Mascota" title="Abrir la ventana de tu mascota"><span class="pet-chip-av" aria-hidden="true">🐼</span><span class="chip-text"><span id="pet-chip-name">Pexy</span><span id="pet-chip-sub" class="chip-mode">Nivel 1</span></span></button>
       <button class="account-chip" id="account-chip" data-tab="account" aria-label="Cuenta" hidden style="display:none">
         <img id="chip-avatar" alt="" width="36" height="36" hidden />
         <span class="chip-text">
@@ -1619,12 +1618,6 @@
           <label class="check"><input id="fun-critters" type="checkbox" /> Criaturas pixeladas paseando por la pantalla</label>
           <label class="check"><input id="fun-sound" type="checkbox" /> Sonidos al pasar el cursor (solo con los temas Nova Eclipse y Vice Sunset)</label>
           <label class="check" style="gap:10px">Volumen de los sonidos <input id="fun-volume" type="range" min="0" max="100" step="1" value="35" style="width:180px" /></label>
-          <label class="check"><input id="fun-pet" type="checkbox" /> Pexy, la mascota, habla y reacciona (saluda, se duerme, comenta)</label>
-          <div class="mp-actions"><button id="pet-care-open" type="button">🐼 Cuidar a Pexy (comer, jugar, nombre, nivel)</button></div>
-          <label class="check"><input id="fun-pet-overlay" type="checkbox" /> Pexy te acompaña flotando sobre Minecraft mientras juegas (solo en ventana o ventana sin bordes; los clics pasan al juego)</label>
-          <label class="check"><input id="fun-pet-watch" type="checkbox" /> Pexy reacciona a lo que pasa en tu partida (muertes, avances, servidores, menciones). Solo lee el texto del registro en tu PC; no se envía nada.</label>
-          <label class="check" id="fun-pet-ai-row" hidden><input id="fun-pet-ai" type="checkbox" /> Pexy con IA: charla, bromas, memoria y ayuda con errores (usa internet)</label>
-          <small class="muted" id="fun-pet-ai-note" hidden>Al activarlo, lo que le escribas a Pexy (y, si se lo pides, el final de un registro de error ya sin tu usuario ni claves) se envía a un servidor de Nova PX que usa Claude, de Anthropic, para responder. No escribas datos personales. Hay un tope diario de mensajes. Lo que Pexy aprende de ti se guarda solo en este PC y lo borras con «Olvidar todo» en su chat.</small>
           <label class="check"><input id="intro-on" type="checkbox" /> Animación de inicio con el logo de Nova PX</label>
           <label class="check" hidden><input id="intro-sound" type="checkbox" /> Sonido de la animación de inicio</label>
           <small id="theme-msg" class="msg" role="status"></small>
@@ -1763,12 +1756,6 @@
   <script src="mob3d.js"></script>
   <script src="fun.js"></script>
   <script src="nova-sound.js"></script>
-  <script src="mascot-brain.js"></script>
-  <script src="mascot.js"></script>
-  <script src="mascot-chat.js"></script>
-  <script src="pet-games.js"></script>
-  <script src="pet-life.js"></script>
-  <script src="game-events.js"></script>
   <script src="cropper.js"></script>
   <script src="nick-alias.js"></script>
   <script src="viewer3d.js"></script>

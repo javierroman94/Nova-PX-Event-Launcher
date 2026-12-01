@@ -4154,7 +4154,7 @@ main > .page.active { width: 100%; }
 .toasts { bottom: 70px; }
 .ptoast { pointer-events: auto; display: flex; align-items: center; gap: 12px; width: 340px; padding: 10px 12px; background: color-mix(in srgb, var(--raised-solid, #141b36) 96%, transparent); border: 1px solid color-mix(in srgb, var(--violet) 55%, transparent); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .9); animation: toast-in .3s ease; }
 .ptoast.out { animation: toast-out .3s ease forwards; }
-.ptoast-pexy { width: 52px; height: 52px; object-fit: contain; flex: none; filter: drop-shadow(0 0 10px rgba(255, 79, 163, .55)); }
+.ptoast-pexy { width: 52px; height: 52px; object-fit: contain; flex: none; filter: drop-shadow(0 0 10px rgba(124, 58, 237, .55)); }
 .ptoast-body { display: grid; gap: 1px; min-width: 0; flex: 1; }
 .ptoast-kicker { font-size: 11px; color: #ffb3d9; }
 .ptoast-title { font-size: 14px; overflow-wrap: anywhere; }

@@ -1,20 +1,20 @@
-/* Nova PX — barra inferior (barra rápida 1-9, descarga en curso y amigos) y avisos de Pexy. */
+/* Nova PX — barra inferior (barra rápida 1-9, descarga en curso y amigos) y avisos con botón. */
 (function () {
   'use strict';
   const T = window.NovaTiempo;
 
-  /* ---------- avisos de Pexy ---------- */
-  // Tarjeta con Pexy, un título, un texto y un botón. Se va sola a los 6 s (o al pasar el mouse, espera).
+  /* ---------- avisos ---------- */
+  // Tarjeta con el logo de Nova PX, un título, un texto y un botón. Se va sola a los 6 s (o al pasar el mouse, espera).
   function pexyToast(o) {
     const box = $('toasts');
     if (!box || !o) return;
     const t = el('div', 'ptoast nv-cut');
     t.setAttribute('role', 'status');
     const img = el('img', 'ptoast-pexy');
-    img.src = 'images/pexy.webp';
+    img.src = 'images/logo.png';
     img.alt = '';
     const body = el('div', 'ptoast-body');
-    body.append(el('span', 'ptoast-kicker', 'Pexy te avisa'), el('strong', 'ptoast-title pii', o.title || ''), el('span', 'ptoast-text', o.text || ''));
+    body.append(el('span', 'ptoast-kicker', 'Nova PX te avisa'), el('strong', 'ptoast-title pii', o.title || ''), el('span', 'ptoast-text', o.text || ''));
     t.append(img, body);
     if (o.label && typeof o.run === 'function') {
       const b = el('button', 'ptoast-btn', o.label);

@@ -140,11 +140,11 @@
   /* ---------- criaturas pixeladas (diseños propios) ---------- */
   const PAL = { W: '#f6f1ea', P: '#ffb6c9', K: '#1b1b24', Y: '#ffd84a', O: '#ff9a2e', R: '#e8742a', D: '#6b3a1e', G: '#3f8f3a', L: '#dff1ff', B: '#8fb8ff', M: '#d95bcf', Q: '#a232a0', H: '#ec82e0', N: '#23232d', p: '#e58aa6', e: '#c9b8a6', J: '#3fa84a', j: '#7ee07a', S: '#3b3b48', V: '#07070b', E: '#ff3b3b', X: '#e8334a', Z: '#8f1d2c' };
   const SPRITES = {
-    // Mascota de NovaPX (panda rosa de bloques, diseño de @DekerModMaker). Va siempre en el elenco.
+    // Mascota de NovaPX (panda rosa de bloques). Desactivada desde la 1.2.1: ya no sale en el elenco.
     px: { mob3d: true, scale: 4, rows: ['...........'], feet: null },
     // Skin secreta de PX: «Sombra» (encapuchado oscuro con ojos rojos). Solo se activa en modo administrador.
     shadow: { scale: 4, rows: ['..NNNNNNN..', '.NSSNNNSSN.', '.NNNNNNNNN.', 'NNVVVVVVVNN', 'NVVEEVEEVVN', 'NVVEEVEEVVN', 'NVVVVVVVVVN', '.NNVVVVVNN.', '.NNNNNNNNN.', 'XXNNXNXNNXX', 'NSNNNXNNNSN', 'XXNNXNXNNXX', 'NSNZNNNZNSN'], feet: 'X' },
-    // Mobs de bloques, minimalistas y de diseño propio (acompañan a Pexy, la mascota oficial).
+    // Mobs de bloques, minimalistas y de diseño propio.
     zombie: { mob3d: true, rows: ['.PPPPPPPPP.'], feet: null },
     skeleton: { mob3d: true, rows: ['.PPPPPPPPP.'], feet: null },
     spider: { mob3d: true, rows: ['.PPPPPPPPP.'], feet: null },
@@ -197,7 +197,7 @@
     const r = sb ? sb.getBoundingClientRect() : null;
     return (r && r.width ? r.right : 0) + 14;
   }
-  function rosterNow() { return ['px'].concat((ROSTER[root.dataset.season] || THEME_ROSTER[root.dataset.theme] || DEFAULT_ROSTER).slice(0, 2)); }
+  function rosterNow() { return (ROSTER[root.dataset.season] || THEME_ROSTER[root.dataset.theme] || DEFAULT_ROSTER).slice(0, 2); }
   function makeCritters() {
     crits = [];
     if (!opt.critters || root.classList.contains('no-fx')) return;
