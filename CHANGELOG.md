@@ -2,6 +2,10 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.1
+- Pexy se va del launcher: ya no aparece el panda en pantalla, su ventana, su chat ni su botón en la barra.
+- Los avisos de amigos y el recordatorio de eventos siguen igual, ahora con el logo de Nova PX.
+
 ## 1.2.0
 - Estadísticas: nueva pestaña con tu racha de días seguidos jugando, la mejor racha, el tiempo total, tus partidas y gráficos por día, por hora y por día de la semana.
 - Liberar espacio (Ajustes → Archivos del juego): muestra lo que ya no se usa y lo borra si lo confirmas. Incluye mods de eventos pasados, registros viejos, perfiles borrados y la caché de imágenes.
