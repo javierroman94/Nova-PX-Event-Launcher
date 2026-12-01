@@ -441,9 +441,10 @@ window.paintNovaBar = paintNovaBar;
 /* ---------- modo del cliente Nova: Clásico o PvP (1.0.191) ---------- */
 const NOVA_MODE_INFO = {
   clasico: { icon: '🏡', name: 'Clásico', desc: 'Para construir, explorar y jugar tranquilo.', items: ['Gráficos ajustados a tu PC', 'Animaciones suaves del jugador', 'Texture pack Nova', 'Coordenadas en pantalla'] },
-  pvp: { icon: '⚔️', name: 'PvP', desc: 'Lo máximo de FPS para pelear sin tirones.', items: ['Gráficos bajos, sin nubes ni sombras', 'Menos partículas y distancia', 'CPS y teclas en pantalla', 'Sin balanceo de cámara'] }
+  pvp: { icon: '⚔️', name: 'PvP', desc: 'Lo máximo de FPS para pelear sin tirones.', items: ['Gráficos bajos, sin nubes ni sombras', 'Menos partículas y distancia', 'CPS y teclas en pantalla', 'Sin balanceo de cámara'] },
+  rendimiento: { icon: '⚡', name: 'Rendimiento', desc: 'Para PC modestos: lo más ligero posible.', items: ['Distancia de dibujo 6: mucho menos trabajo', 'Gráficos rápidos, sin nubes ni sombras', 'Partículas al mínimo', 'Solo los FPS en pantalla'] }
 };
-// Muestra la elección. -> 'clasico' | 'pvp' | null si se cierra.
+// Muestra la elección. -> 'clasico' | 'pvp' | 'rendimiento' | null si se cierra.
 function askNovaMode(current) {
   return new Promise((resolve) => {
     const m = openModal('nova-mode-modal', 'Elige el modo de Nova');
