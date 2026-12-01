@@ -25,7 +25,48 @@
   var status = document.querySelector('[data-release-status]');
 
   function fallback() {
-    if (status) status.textContent = 'No pudimos comprobar si hay una versión más nueva; el botón baja la 1.0.196 y luego se actualiza sola ·';
+    if (status) status.textContent = 'No pudimos comprobar si hay una versión más nueva; los botones bajan la 1.2.0 y luego se actualiza sola ·';
+  }
+
+  // Botón principal según tu sistema (en Mac se ofrece el de Apple; el de Intel está al lado).
+  var ua = String(navigator.userAgent || '');
+  var plat = String((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
+  var os = /Android|iPhone|iPad/i.test(ua) ? 'windows' : /Mac/i.test(plat + ua) ? 'mac-arm64' : /Linux/i.test(plat + ua) ? 'linux' : 'windows';
+  var OS_LABEL = { windows: 'Descargar para Windows', 'mac-arm64': 'Descargar para Mac', linux: 'Descargar para Linux' };
+  function syncAuto() {
+    var src = document.querySelector('[data-download="' + os + '"]');
+    document.querySelectorAll('[data-download="auto"]').forEach(function (el) {
+      if (src) el.href = src.href;
+      var label = el.querySelector('[data-auto-label]');
+      if (label) label.textContent = OS_LABEL[os];
+    });
+  }
+  syncAuto();
+
+  // Recorrido por pestañas (con flechas del teclado, como pide el patrón de pestañas).
+  var tour = document.querySelector('[data-tour]');
+  if (tour) {
+    var tabs = Array.prototype.slice.call(tour.querySelectorAll('[role="tab"]'));
+    var select = function (tab, focus) {
+      tabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        var panel = document.getElementById(t.getAttribute('aria-controls'));
+        if (panel) panel.hidden = !on;
+      });
+      if (focus) tab.focus();
+    };
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { select(t); });
+      t.addEventListener('keydown', function (e) {
+        var n = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null;
+        if (n === null) return;
+        e.preventDefault();
+        select(tabs[(n + tabs.length) % tabs.length], true);
+      });
+    });
+    if (tabs[0]) select(tabs[0]);
   }
   if (!window.fetch) return;
 
@@ -55,28 +96,19 @@
     var mb = function (a) { return Math.round(a.size / 1048576) + ' MB'; };
 
     document.querySelectorAll('[data-version]').forEach(function (el) { el.textContent = version; });
-    if (exe) {
-      document.querySelectorAll('[data-download="windows"]').forEach(function (el) { el.href = exe.browser_download_url; });
-      var w = document.querySelector('[data-file="windows"]');
-      if (w) w.textContent = 'Instalador directo (' + mb(exe) + '). Se actualiza solo.';
+    function setAsset(key, asset, text) {
+      if (!asset) return;
+      document.querySelectorAll('[data-download="' + key + '"]').forEach(function (el) { el.href = asset.browser_download_url; });
+      var f = document.querySelector('[data-file="' + key + '"]');
+      if (f) f.textContent = text(mb(asset));
     }
-    var linux = document.querySelector('[data-download="linux"]');
-    if (linux && appImage) {
-      linux.href = appImage.browser_download_url;
-      linux.hidden = false;
-      var l = document.querySelector('[data-file="linux"]');
-      if (l) l.textContent = 'Archivo portable (' + mb(appImage) + ').';
-    }
-    // Mac (.dmg por procesador): solo aparece si la publicación lo trae.
+    setAsset('windows', exe, function (m) { return 'Instalador directo (' + m + '). Se actualiza solo.'; });
+    setAsset('linux', appImage, function (m) { return 'Archivo portable (' + m + ').'; });
     ['arm64', 'x64'].forEach(function (arch) {
       var dmg = find(new RegExp('^Nova-PX-Event-Launcher-\\d+\\.\\d+\\.\\d+-mac-' + arch + '\\.dmg$'));
-      var card = document.querySelector('[data-download="mac-' + arch + '"]');
-      if (!card || !dmg) return;
-      card.href = dmg.browser_download_url;
-      card.hidden = false;
-      var f = document.querySelector('[data-file="mac-' + arch + '"]');
-      if (f) f.textContent = 'Instalador .dmg (' + mb(dmg) + ').';
+      setAsset('mac-' + arch, dmg, function (m) { return 'Instalador .dmg (' + m + ').'; });
     });
+    syncAuto();
     var rel = document.querySelector('[data-release]');
     if (rel && RELEASE_URL.test(String(data.html_url))) rel.href = data.html_url;
   }).catch(function () {
