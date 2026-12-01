@@ -8,7 +8,7 @@ const leer = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8')
 const css = leer('renderer', 'styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
 
 assert.match(css, /(^|\})\s*#np\s*\{\s*display:\s*none;\s*\}/, '#np no se dibuja');
-assert.match(css, /\.novabar\s*\{[^}]*margin:\s*auto -32px -36px/, 'la barra de abajo se pega al fondo aunque la página sea corta');
+assert.match(css, /(^|\})\s*main\s*\{[^}]*display:\s*grid;[^}]*grid-template-rows:\s*1fr auto/, 'la barra de abajo se pega al fondo aunque la página sea corta (main es una cuadrícula)');
 const dl = leer('renderer', 'downloads.js');
 const fn = dl.slice(dl.indexOf('function paintButton()'), dl.indexOf('function paintPanel()'));
 assert.ok(!/classList\.add\('busy'\)/.test(fn) && !/setProperty\('--p'/.test(fn), 'el botón de arriba no muestra el avance');

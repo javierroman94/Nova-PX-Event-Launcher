@@ -4125,8 +4125,11 @@ main { animation: px-page-in .28s ease-out; }
 /* El avance de la descarga / «Jugando ahora» se ve solo en la barra de abajo (#novabar), que copia lo que dice este panel.
    El panel sigue existiendo (con su atributo hidden) para alimentar la barra, pero no se dibuja: antes salían tres barras. */
 #np { display: none; }
-/* margin-top:auto pega la barra al fondo de la ventana también cuando la página es corta (antes quedaba justo debajo del contenido). */
-.novabar { position: sticky; bottom: -36px; z-index: 5; margin: auto -32px -36px; padding: 8px 18px; display: flex; align-items: center; gap: 16px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
+/* La barra de abajo va siempre pegada al fondo de la ventana, también con páginas cortas: <main> es una cuadrícula de dos
+   filas (la página y la barra); antes era un bloque y la barra quedaba justo debajo del contenido. */
+main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; }
+main > .page.active { width: 100%; }
+.novabar { position: sticky; bottom: -36px; z-index: 5; margin: 28px -32px -36px; padding: 8px 18px; display: flex; align-items: center; gap: 16px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
 .nb-hot { display: flex; gap: 4px; padding: 3px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); }
 .nb-slot { position: relative; width: 38px; height: 38px; padding: 0; border-radius: 0; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .05); overflow: hidden; cursor: pointer; }
 .nb-slot.empty { cursor: default; opacity: .55; }
