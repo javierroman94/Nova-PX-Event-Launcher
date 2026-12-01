@@ -18,8 +18,11 @@ async function copyToClipboard(text) {
 }
 
 // Skins por nick (sirve para premium y no premium; si no existe, muestra la skin de Steve).
-const skinBust = (nick) => `https://minotar.net/armor/bust/${encodeURIComponent(nick)}/160.png`;
-const skinHead = (nick) => `https://minotar.net/helm/${encodeURIComponent(nick)}/64.png`;
+// Un nick vacío o mal escrito (espacios, símbolos) usa MHF_Steve: «Steve» es un jugador real con otra skin.
+const STEVE = 'MHF_Steve';
+const nickSkin = (nick) => { const n = String(nick || '').trim(); return /^[A-Za-z0-9_]{1,16}$/.test(n) ? n : STEVE; };
+const skinBust = (nick) => `https://minotar.net/armor/bust/${encodeURIComponent(nickSkin(nick))}/160.png`;
+const skinHead = (nick) => `https://minotar.net/helm/${encodeURIComponent(nickSkin(nick))}/64.png`;
 
 /* ---------- animación de inicio ---------- */
 // El launcher se muestra cuando termina de cargar (mínimo ~3,2 s para que se vea la animación, máximo 6 s).
@@ -133,9 +136,14 @@ function imageUrl(path) {
   return new URL(p, document.baseURI).href;
 }
 
-// Si una skin no carga (sin internet, nick inexistente), oculta el icono de imagen rota.
+// Si una skin no carga (nick inexistente o no premium), prueba con la de Steve; si tampoco
+// (sin internet), oculta el icono de imagen rota.
 document.addEventListener('error', (e) => {
-  if (e.target.tagName === 'IMG') e.target.style.visibility = 'hidden';
+  const img = e.target;
+  if (img.tagName !== 'IMG') return;
+  const m = /^(https:\/\/minotar\.net\/(?:armor\/bust|helm)\/)([^/]+)(\/\d+\.png)$/.exec(img.src || '');
+  if (m && m[2] !== STEVE) { img.src = m[1] + STEVE + m[3]; return; }
+  img.style.visibility = 'hidden';
 }, true);
 document.addEventListener('load', (e) => {
   if (e.target.tagName === 'IMG') e.target.style.visibility = '';

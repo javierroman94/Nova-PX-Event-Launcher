@@ -858,7 +858,7 @@ function paintTeam() {
     const paintAv = () => {
       const src = avatarPreviews.get(m) || imageUrl(m.avatar);
       av.classList.toggle('is-photo', !!src);
-      av.src = src || (/^[A-Za-z0-9_]{1,16}$/.test(m.nick || '') ? skinBust(m.nick) : 'images/logo.png');
+      av.src = src || skinBust(m.nick);
     };
     paintAv();
     const id = el('div', 'tm2-id');

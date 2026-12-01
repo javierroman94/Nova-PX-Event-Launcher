@@ -218,7 +218,7 @@ function setSession(info) {
     $('chip-name').textContent = 'Iniciar sesión';
     $('chip-mode').textContent = '';
     chipAvatar.hidden = true;
-    bust.src = skinBust('Steve');
+    bust.src = skinBust(STEVE);
     loadHomeSkin(null);
     $('player-name').textContent = 'Sin sesión';
     $('player-mode').textContent = 'Elige cómo quieres entrar';
