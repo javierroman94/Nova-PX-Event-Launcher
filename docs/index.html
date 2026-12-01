@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nova PX — Launcher de Minecraft para los eventos de la comunidad</title>
-  <meta name="description" content="Nova PX es un launcher de Minecraft gratuito y de código abierto: entra a los eventos de la comunidad con un clic, gestiona modpacks y versiones, juega con tus amigos y conoce a Pexy.">
+  <meta name="description" content="Nova PX es un launcher de Minecraft gratuito y de código abierto: entra a los eventos de la comunidad con un clic, gestiona modpacks y versiones y juega con tus amigos.">
   <meta name="theme-color" content="#07060c">
   <meta name="color-scheme" content="dark">
   <meta name="robots" content="index,follow">
@@ -19,23 +19,19 @@
   <meta property="og:locale" content="es_ES">
   <meta property="og:site_name" content="Nova PX">
   <meta property="og:title" content="Nova PX — Launcher de Minecraft para los eventos de la comunidad">
-  <meta property="og:description" content="Entra a los eventos de Nova PX con un clic. Modpacks, versiones, amigos y Pexy, el panda de la comunidad. Gratis y de código abierto.">
+  <meta property="og:description" content="Entra a los eventos de Nova PX con un clic. Modpacks, versiones, amigos y capas de Nova. Gratis y de código abierto.">
   <meta property="og:url" content="https://novapx.pages.dev/">
   <meta property="og:image" content="https://novapx.pages.dev/assets/images/nova-px-social.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Logo de Nova PX y Pexy, el panda rosa de bloques, en un mundo voxel de noche">
+  <meta property="og:image:alt" content="Logo de Nova PX sobre un brillo morado">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:site" content="@NovaPX_">
   <meta name="twitter:title" content="Nova PX — Launcher de Minecraft para los eventos de la comunidad">
-  <meta name="twitter:description" content="Entra a los eventos de Nova PX con un clic. Modpacks, versiones, amigos y Pexy.">
+  <meta name="twitter:description" content="Entra a los eventos de Nova PX con un clic. Modpacks, versiones, amigos y capas de Nova.">
   <meta name="twitter:image" content="https://novapx.pages.dev/assets/images/nova-px-social.jpg">
-  <meta name="twitter:image:alt" content="Logo de Nova PX y Pexy, el panda rosa de bloques, en un mundo voxel de noche">
+  <meta name="twitter:image:alt" content="Logo de Nova PX sobre un brillo morado">
   <script src="assets/js/site.js" defer></script>
-  <script src="assets/js/mob3d.js" defer></script>
-  <script src="assets/js/pet-life.js" defer></script>
-  <script src="assets/js/pet-games.js" defer></script>
-  <script src="assets/js/pexy-web.js" defer></script>
   <script src="assets/js/capas-nova.js" defer></script>
   <script src="assets/js/capas-web.js" defer></script>
 </head>
@@ -57,7 +53,6 @@
         <a href="#nova-client">Nova Client</a>
         <a href="#eventos">Eventos</a>
         <a href="#capas">Capas</a>
-        <a href="#pexy">Pexy</a>
         <a href="#preguntas">Preguntas</a>
         <a class="nav-cta" href="#descargar">Descargar</a>
       </nav>
@@ -171,7 +166,7 @@
           <article class="feature">
             <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>
             <h3>Eventos sin esperas</h3>
-            <p>Inscríbete desde el launcher y precarga el evento días antes, así entras al instante. Pexy te avisa 15 minutos antes y ves si el servidor está en línea, con jugadores y ping.</p>
+            <p>Inscríbete desde el launcher y precarga el evento días antes, así entras al instante. El launcher te avisa 15 minutos antes y ves si el servidor está en línea, con jugadores y ping.</p>
           </article>
           <article class="feature">
             <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 000 16z"/></svg>
@@ -374,67 +369,7 @@
       </div>
     </section>
 
-    <section class="section" id="pexy" aria-labelledby="pexy-title">
-      <div class="wrap">
-        <header class="section-head">
-          <h2 id="pexy-title">Pexy vive en tu launcher</h2>
-          <p>Pexy es el panda de bloques de Nova PX. El diseño original es el panda rosa de <a href="https://x.com/DekerModMaker" rel="noopener">MegaDeker</a>; en el armario también puedes ponerle la sudadera morada con la estrella nova. Pasea por el launcher, te avisa de lo que pasa y crece contigo.</p>
-        </header>
-        <div class="pexy-split">
-          <ul class="checks">
-            <li>Dale de comer, juega con él, acarícialo y déjalo dormir: tiene hambre, energía, cariño y felicidad.</li>
-            <li>Tiene su propia personalidad: juguetón, glotón, dormilón o cariñoso.</li>
-            <li>Sube de nivel y desbloquea accesorios: moño, sombrero, gafas, corona y una bufanda por tu racha de días.</li>
-            <li>Cuatro minijuegos: Atrapar estrellas, Bambú saltarín, Memoria de Pexy y Corre, Pexy.</li>
-            <li>En el launcher también puedes agarrarlo y lanzarlo por la pantalla.</li>
-          </ul>
-          <noscript><p class="note">Activa JavaScript para jugar con Pexy aquí.</p></noscript>
-        </div>
-
-        <div class="pexy-play" id="pexy-play" hidden>
-          <div class="pexy-stage">
-            <canvas data-pexy-canvas tabindex="0" role="img" aria-label="Pexy, el panda de Nova PX. Tócalo o pulsa Enter para acariciarlo."></canvas>
-            <p class="pexy-say" data-pexy-say aria-live="polite"></p>
-          </div>
-          <div class="pexy-panel">
-            <p class="pexy-level"><strong data-pexy-level>Nivel 1</strong> <span class="pexy-xptext" data-pexy-xptext></span></p>
-            <div class="pexy-bar pexy-xp" data-pexy-xp aria-hidden="true"><i></i></div>
-            <div class="pexy-stats">
-              <div class="pexy-stat"><span>Hambre</span><div class="pexy-bar" data-bar="hunger" aria-hidden="true"><i></i></div><b data-val="hunger"></b></div>
-              <div class="pexy-stat"><span>Energía</span><div class="pexy-bar" data-bar="energy" aria-hidden="true"><i></i></div><b data-val="energy"></b></div>
-              <div class="pexy-stat"><span>Cariño</span><div class="pexy-bar" data-bar="love" aria-hidden="true"><i></i></div><b data-val="love"></b></div>
-              <div class="pexy-stat"><span>Felicidad</span><div class="pexy-bar" data-bar="happy" aria-hidden="true"><i></i></div><b data-val="happy"></b></div>
-            </div>
-            <h3 class="pexy-h">Cuidados</h3>
-            <div class="pexy-actions">
-              <button class="pexy-btn" type="button" data-act="feed">🍖 Dar de comer</button>
-              <button class="pexy-btn" type="button" data-act="pet">🤗 Acariciar</button>
-              <button class="pexy-btn" type="button" data-act="play">🎾 Jugar</button>
-              <button class="pexy-btn" type="button" data-act="sleep">😴 Dormir</button>
-            </div>
-            <h3 class="pexy-h">Minijuegos</h3>
-            <div class="pexy-actions" data-pexy-games></div>
-            <h3 class="pexy-h">Armario</h3>
-            <div class="pexy-ward" role="group" aria-label="Accesorios">
-              <button class="pexy-acc" type="button" data-acc="" aria-label="Sin accesorio">🚫</button>
-              <button class="pexy-acc" type="button" data-acc="bow" aria-label="Moño">🎀</button>
-              <button class="pexy-acc" type="button" data-acc="hat" aria-label="Sombrero">🎩</button>
-              <button class="pexy-acc" type="button" data-acc="scarf" aria-label="Bufanda">🧣</button>
-              <button class="pexy-acc" type="button" data-acc="glasses" aria-label="Gafas">🕶️</button>
-              <button class="pexy-acc" type="button" data-acc="crown" aria-label="Corona">👑</button>
-            </div>
-            <div class="pexy-look" role="group" aria-label="Diseño de Pexy">
-              <button class="pexy-btn" type="button" data-design="rosa">Rosa (original)</button>
-              <button class="pexy-btn" type="button" data-design="sudadera">Sudadera</button>
-            </div>
-            <p class="pexy-note" data-pexy-note role="status"></p>
-            <p class="pexy-fine"><span data-pexy-xpday></span><br>Este Pexy se guarda solo en este navegador. Todavía no se sincroniza con el Pexy de tu launcher.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section section-alt" id="confianza" aria-labelledby="confianza-title">
+    <section class="section" id="confianza" aria-labelledby="confianza-title">
       <div class="wrap split">
         <div>
           <h2 id="confianza-title">¿Por qué confiar en un launcher?</h2>
@@ -464,7 +399,7 @@ if (!px.checkHashes(buf, { sha1: want1, sha256: want256 })) {
       </div>
     </section>
 
-    <section class="section" id="descargar" aria-labelledby="descargar-title">
+    <section class="section section-alt" id="descargar" aria-labelledby="descargar-title">
       <div class="wrap">
         <header class="section-head">
           <h2 id="descargar-title">Descarga Nova PX</h2>
@@ -505,7 +440,7 @@ if (!px.checkHashes(buf, { sha1: want1, sha256: want256 })) {
       </div>
     </section>
 
-    <section class="section section-alt" id="empezar" aria-labelledby="empezar-title">
+    <section class="section" id="empezar" aria-labelledby="empezar-title">
       <div class="wrap">
         <header class="section-head">
           <h2 id="empezar-title">Tres pasos y estás dentro</h2>
@@ -518,7 +453,7 @@ if (!px.checkHashes(buf, { sha1: want1, sha256: want256 })) {
       </div>
     </section>
 
-    <section class="section" id="preguntas" aria-labelledby="preguntas-title">
+    <section class="section section-alt" id="preguntas" aria-labelledby="preguntas-title">
       <div class="wrap narrow">
         <header class="section-head">
           <h2 id="preguntas-title">Preguntas frecuentes</h2>
@@ -534,7 +469,7 @@ if (!px.checkHashes(buf, { sha1: want1, sha256: want256 })) {
       </div>
     </section>
 
-    <section class="section section-alt" id="comunidad" aria-labelledby="comunidad-title">
+    <section class="section" id="comunidad" aria-labelledby="comunidad-title">
       <div class="wrap">
         <header class="section-head">
           <h2 id="comunidad-title">La comunidad detrás de Nova PX</h2>
