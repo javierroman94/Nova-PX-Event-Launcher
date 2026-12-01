@@ -43,6 +43,7 @@
   async function pintar() {
     let r;
     try { r = await window.api.statsGet(rango); } catch { return; }
+    if (!r || !Array.isArray(r.serie) || !r.masLarga) return;
     g('st-streak-n').textContent = String(r.racha);
     g('st-streak-t').textContent = r.racha === 1 ? 'día seguido jugando' : 'días seguidos jugando';
     g('st-streak').dataset.on = r.racha > 0 ? '1' : '';
