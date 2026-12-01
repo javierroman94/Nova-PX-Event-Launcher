@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nova PX — Launcher de Minecraft para los eventos de la comunidad</title>
   <meta name="description" content="Nova PX es un launcher de Minecraft gratuito y de código abierto: entra a los eventos de la comunidad con un clic, gestiona modpacks y versiones y juega con tus amigos.">
-  <meta name="theme-color" content="#07060c">
+  <meta name="theme-color" content="#0d0820">
   <meta name="color-scheme" content="dark">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://novapx.pages.dev/">
@@ -14,12 +14,12 @@
   <link rel="preload" href="assets/fonts/oxanium-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/images/nova-px-marca.webp" as="image" type="image/webp">
-  <link rel="stylesheet" href="assets/css/site.css">
+  <link rel="stylesheet" href="assets/css/site.css?v=1.2.2-2">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="es_ES">
   <meta property="og:site_name" content="Nova PX">
   <meta property="og:title" content="Nova PX — Launcher de Minecraft para los eventos de la comunidad">
-  <meta property="og:description" content="Entra a los eventos de Nova PX con un clic. Modpacks, versiones, amigos y capas de Nova. Gratis y de código abierto.">
+  <meta property="og:description" content="Entra a los eventos de Nova PX con un clic. Modpacks, Nova Client, amigos y capas de Nova. Gratis y de código abierto.">
   <meta property="og:url" content="https://novapx.pages.dev/">
   <meta property="og:image" content="https://novapx.pages.dev/assets/images/nova-px-social.jpg">
   <meta property="og:image:width" content="1200">
@@ -31,9 +31,10 @@
   <meta name="twitter:description" content="Entra a los eventos de Nova PX con un clic. Modpacks, versiones, amigos y capas de Nova.">
   <meta name="twitter:image" content="https://novapx.pages.dev/assets/images/nova-px-social.jpg">
   <meta name="twitter:image:alt" content="Logo de Nova PX sobre un brillo morado">
-  <script src="assets/js/site.js" defer></script>
-  <script src="assets/js/capas-nova.js" defer></script>
-  <script src="assets/js/capas-web.js" defer></script>
+  <script src="assets/js/site.js?v=1.2.2-2" defer></script>
+  <script src="assets/js/capas-nova.js?v=1.2.2-2" defer></script>
+  <script src="assets/js/capas-web.js?v=1.2.2-2" defer></script>
+  <script src="assets/js/evento-web.js?v=1.2.2-2" defer></script>
 </head>
 <body>
   <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -48,8 +49,8 @@
         <span class="menu-icon" aria-hidden="true"></span><span>Menú</span>
       </button>
       <nav class="nav-links" id="nav-principal" data-nav aria-label="Navegación principal">
+        <a href="#novedades">Novedades</a>
         <a href="#vistazo">Vistazo</a>
-        <a href="#funciones">Funciones</a>
         <a href="#nova-client">Nova Client</a>
         <a href="#eventos">Eventos</a>
         <a href="#capas">Capas</a>
@@ -61,30 +62,76 @@
 
   <main id="contenido">
     <section class="hero" id="inicio" aria-labelledby="hero-title">
-      <div class="hero-bg" aria-hidden="true"></div>
+      <div class="hero-sky" aria-hidden="true"></div>
       <div class="wrap hero-grid">
         <div class="hero-copy">
+          <img class="hero-logo" src="assets/images/nova-px-marca.webp" alt="Nova PX" width="900" height="317" fetchpriority="high">
           <h1 id="hero-title">Entra al evento. El launcher se encarga del resto.</h1>
-          <p class="lead">Nova PX descarga la versión, el loader y los mods de cada evento de la comunidad, los comprueba y abre Minecraft por ti. Además organiza tus modpacks, tus skins y tus amigos.</p>
+          <p class="lead">Nova PX baja la versión, el loader y los mods de cada evento de la comunidad, los comprueba y abre Minecraft por ti. También organiza tus modpacks, tus skins, tus capas y tus amigos.</p>
           <div class="hero-actions">
-            <a class="btn btn-primary" data-download="auto" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-Setup-1.2.0.exe">
+            <a class="btn btn-primary" data-download="auto" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.2/Nova-PX-Event-Launcher-Setup-1.2.2.exe">
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>
               <span data-auto-label>Descargar para Windows</span>
             </a>
             <a class="btn btn-ghost" href="#vistazo">Ver cómo se ve</a>
           </div>
           <ul class="platforms" aria-label="Otras descargas">
-            <li><a class="pill" data-download="windows" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-Setup-1.2.0.exe">Windows</a></li>
+            <li><a class="pill" data-download="windows" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.2/Nova-PX-Event-Launcher-Setup-1.2.2.exe">Windows</a></li>
             <li><a class="pill" href="https://apps.microsoft.com/detail/9mvjl4gf5wj8" rel="noopener">Microsoft Store</a></li>
-            <li><a class="pill" data-download="mac-arm64" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-1.2.0-mac-arm64.dmg">Mac con Apple</a></li>
-            <li><a class="pill" data-download="mac-x64" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-1.2.0-mac-x64.dmg">Mac con Intel</a></li>
-            <li><a class="pill" data-download="linux" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-1.2.0.AppImage">Linux</a></li>
+            <li><a class="pill" data-download="mac-arm64" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.2/Nova-PX-Event-Launcher-1.2.2-mac-arm64.dmg">Mac con Apple</a></li>
+            <li><a class="pill" data-download="mac-x64" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.2/Nova-PX-Event-Launcher-1.2.2-mac-x64.dmg">Mac con Intel</a></li>
+            <li><a class="pill" data-download="linux" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.2/Nova-PX-Event-Launcher-1.2.2.AppImage">Linux</a></li>
           </ul>
-          <p class="hero-meta">Versión <strong data-version>1.2.0</strong> · Gratis y de código abierto (MIT) · <a href="https://discord.gg/VAfuFEQtjv" rel="noopener">Ayuda en Discord</a> · <a href="https://github.com/javierroman94/Nova-PX-Event-Launcher" rel="noopener">Código en GitHub</a></p>
+          <p class="hero-meta">Versión <strong data-version>1.2.2</strong> · Gratis y de código abierto (MIT) · <a href="https://discord.gg/VAfuFEQtjv" rel="noopener">Ayuda en Discord</a></p>
         </div>
-        <div class="hero-logo">
-          <img src="assets/images/nova-px-marca.webp" alt="Nova PX" width="900" height="317" fetchpriority="high">
-        </div>
+
+        <aside class="ticket" data-ticket aria-labelledby="ticket-title">
+          <div class="ticket-cover" data-ticket-cover aria-hidden="true"></div>
+          <div class="ticket-body">
+            <p class="ticket-state"><span class="ticket-dot" aria-hidden="true"></span><span data-ticket-state>Último evento</span></p>
+            <h2 class="ticket-title" id="ticket-title" data-ticket-name>Sweet Vacations</h2>
+            <p class="ticket-text" data-ticket-text>Más de 15 jugadores en un yate en medio del océano tienen que descubrir quién es el asesino.</p>
+            <dl class="ticket-facts">
+              <div><dt>Fecha</dt><dd data-ticket-date>30 de noviembre</dd></div>
+              <div><dt data-ticket-count-label>Se juega</dt><dd data-ticket-count>Desde el launcher</dd></div>
+            </dl>
+          </div>
+          <div class="ticket-stub">
+            <span>Cada evento se juega desde el launcher: te avisa antes y lo precarga para que entres al instante.</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section novedades" id="novedades" aria-labelledby="novedades-title">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 id="novedades-title">Lo nuevo en la 1.2</h2>
+          <p>Lo que trajeron las últimas versiones. El launcher se actualiza solo, así que ya lo tienes si lo abriste hoy.</p>
+        </header>
+        <ul class="news-list">
+          <li>
+            <span class="news-ver">1.2.2</span>
+            <h3>Capas exclusivas</h3>
+            <p>El equipo dibuja capas propias y se las da a quien quiera: staff, ganadores de eventos o toda la comunidad.</p>
+          </li>
+          <li>
+            <span class="news-ver">1.2.0</span>
+            <h3>Estadísticas y racha</h3>
+            <p>Una pestaña nueva con tus días seguidos jugando, tu tiempo total y gráficos por día, por hora y por día de la semana.</p>
+          </li>
+          <li>
+            <span class="news-ver">1.2.0</span>
+            <h3>Chats de grupo</h3>
+            <p>Grupos de hasta 16 amigos dentro del launcher, y tu mismo nick en otro PC con un código.</p>
+          </li>
+          <li>
+            <span class="news-ver">1.2.0</span>
+            <h3>Ahora también en Mac</h3>
+            <p>Versión para Mac con Apple o Intel, además de Windows, Microsoft Store y Linux.</p>
+          </li>
+        </ul>
+        <p class="news-more"><a href="https://github.com/javierroman94/Nova-PX-Event-Launcher/blob/main/CHANGELOG.md" rel="noopener">Ver el historial de cambios completo</a></p>
       </div>
     </section>
 
@@ -136,68 +183,44 @@
       </div>
     </section>
 
-    <section class="section" id="funciones" aria-labelledby="funciones-title">
+    <section class="section" id="nova-client" aria-labelledby="nova-title">
       <div class="wrap">
         <header class="section-head">
-          <h2 id="funciones-title">Todo lo de Minecraft en un solo lugar</h2>
-          <p>Lo instalas una vez. Después, los eventos, las noticias y el propio launcher se actualizan solos.</p>
+          <h2 id="nova-title">Nova Client, el cliente de Nova PX</h2>
+          <p>Un mod de Fabric hecho por el equipo, con su propio menú dentro del juego. Al crear un perfil elige el loader <strong>Nova</strong> y el launcher instala Nova Client junto a los mods de rendimiento, con los gráficos ajustados a tu PC.</p>
         </header>
-        <div class="feature-grid">
-          <article class="feature">
-            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
-            <h3>Jugar sin configurar nada</h3>
-            <p>El evento trae su versión y su loader (Vanilla, Fabric, Quilt, Forge o NeoForge). Si falta Java, el launcher lo instala. Cada evento va en su propia carpeta.</p>
+        <dl class="nc-facts">
+          <div><dt>versiones de Minecraft</dt><dd>36</dd></div>
+          <div><dt>mods probados entre sí</dt><dd>23</dd></div>
+          <div><dt>abre su menú en el juego</dt><dd>Shift der.</dd></div>
+        </dl>
+        <div class="nc-modes">
+          <article>
+            <h3>Clásico</h3>
+            <p>Para construir y explorar: gráficos bonitos, nubes, sombras, coordenadas y animaciones suaves del jugador.</p>
           </article>
-          <article class="feature">
-            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4"/></svg>
-            <h3>Modpacks e importación</h3>
-            <p>Biblioteca con Modrinth, archivos <code>.mrpack</code>, modpacks de CurseForge y el catálogo de FTB. Importa tus perfiles de Prism, MultiMC, ATLauncher, CurseForge y Modrinth App. Si algo falla, Reparar vuelve a bajar lo dañado y puedes deshacer una actualización de mods.</p>
+          <article>
+            <h3>PvP</h3>
+            <p>Lo máximo de FPS para pelear: gráficos bajos, sin nubes ni balanceo de cámara, con CPS y teclas en pantalla.</p>
           </article>
-          <article class="feature">
-            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h16M9 9v11"/></svg>
-            <h3>Todas las versiones</h3>
-            <p>Vanilla desde la 1.0 hasta la última, con snapshots aparte. Puedes fijar la versión exacta del loader, elegir RAM, Java y cuenta para cada modpack y limitar la velocidad de descarga.</p>
-          </article>
-          <article class="feature">
-            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l1 4h3v4h-3v10H7V11H4V7h3z"/></svg>
-            <h3>Skins en 3D y capas</h3>
-            <p>Mira tu skin en 3D, cámbiala desde el launcher y elige una capa de Nova. Inicia sesión con Microsoft o con un nick local, y cambia entre varias cuentas.</p>
-          </article>
-          <article class="feature">
-            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>
-            <h3>Eventos sin esperas</h3>
-            <p>Inscríbete desde el launcher y precarga el evento días antes, así entras al instante. El launcher te avisa 15 minutos antes y ves si el servidor está en línea, con jugadores y ping.</p>
-          </article>
-          <article class="feature">
-            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 000 16z"/></svg>
-            <h3>18 temas</h3>
-            <p>Del tema Nova con neón a estilos clásicos como Windows XP y Windows 7. Cambia el aspecto del launcher cuando quieras.</p>
-          </article>
-          <article class="feature">
-            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
-            <h3>Tus estadísticas</h3>
-            <p>Racha de días seguidos, tiempo total, tu partida más larga y gráficos por día, por hora y por día de la semana. Todo se guarda solo en tu PC.</p>
-          </article>
-          <article class="feature">
-            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
-            <h3>Liberar espacio</h3>
-            <p>Encuentra mods de eventos pasados, registros viejos y perfiles que ya no usas. Las carpetas que pueden tener mundos las eliges una por una.</p>
-          </article>
-          <article class="feature">
-            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg>
-            <h3>Windows, Mac y Linux</h3>
-            <p>Instalador para Windows y Microsoft Store, versión para Mac con Apple o Intel y AppImage para Linux.</p>
+          <article>
+            <h3>Rendimiento</h3>
+            <p>Para PC modestos: distancia de dibujo corta, partículas al mínimo y solo los FPS en pantalla.</p>
           </article>
         </div>
-      </div>
-    </section>
-
-    <section class="section section-alt" id="nova-client" aria-labelledby="nova-title">
-      <div class="wrap">
-        <header class="section-head center">
-          <h2 id="nova-title">Nova Client: 23 mods, un solo clic</h2>
-          <p>Al crear un perfil elige el loader <strong>Nova</strong>: el launcher instala Fabric, mods de rendimiento probados entre sí y Nova Client, con los gráficos ajustados a tu PC. Todo viene de Modrinth.</p>
-        </header>
+        <div class="nc-menu">
+          <div>
+            <h3>Su propio menú y HUD</h3>
+            <ul class="checks">
+              <li>Panel de módulos con pestañas y buscador: FPS, CPS, coordenadas, teclas, armadura, pociones, ping, reloj, zoom y más.</li>
+              <li>Editar HUD: arrastra cada elemento a donde quieras y se queda en su sitio.</li>
+              <li>Pantalla de inicio propia con el evento de Nova PX en curso o el próximo, con cuenta atrás.</li>
+              <li>Texture pack Nova para que los menús combinen con el cliente.</li>
+            </ul>
+            <p class="nc-links"><a class="btn btn-ghost" href="https://github.com/javierroman94/Nova-Client" rel="noopener">Nova Client en GitHub</a></p>
+          </div>
+        </div>
+        <h3 class="nc-wall-title">Los 23 mods del perfil Nova</h3>
         <div class="mod-wall">
           <ul class="mod-track" aria-label="Mods que instala el perfil Nova">
               <li><img src="assets/images/mods/sodium.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Sodium</span></li>
@@ -260,8 +283,64 @@
             <p>Comparte tu mundo por internet sin servidor con e4mc, habla con Simple Voice Chat en los servidores que lo tengan y usa tu mando con Controlify.</p>
           </article>
           <article>
-            <h3>Ajustes en un solo lugar</h3>
-            <p>Mod Menu reúne todos tus mods y sus ajustes dentro del juego. El menú de Nova Client se abre con Shift derecho.</p>
+            <h3>Descargas comprobadas</h3>
+            <p>Los mods vienen de Modrinth y Nova Client de su publicación en GitHub. Cada archivo se comprueba con su huella antes de instalarse.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="funciones" aria-labelledby="funciones-title">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 id="funciones-title">Todo lo de Minecraft en un solo lugar</h2>
+          <p>Lo instalas una vez. Después, los eventos, las noticias y el propio launcher se actualizan solos.</p>
+        </header>
+        <div class="feature-grid">
+          <article class="feature">
+            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+            <h3>Jugar sin configurar nada</h3>
+            <p>El evento trae su versión y su loader (Vanilla, Fabric, Quilt, Forge o NeoForge). Si falta Java, el launcher lo instala. Cada evento va en su propia carpeta.</p>
+          </article>
+          <article class="feature">
+            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4"/></svg>
+            <h3>Modpacks e importación</h3>
+            <p>Biblioteca con Modrinth, archivos <code>.mrpack</code>, modpacks de CurseForge y el catálogo de FTB. Importa tus perfiles de Prism, MultiMC, ATLauncher, CurseForge y Modrinth App. Si algo falla, Reparar vuelve a bajar lo dañado y puedes deshacer una actualización de mods.</p>
+          </article>
+          <article class="feature">
+            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h16M9 9v11"/></svg>
+            <h3>Todas las versiones</h3>
+            <p>Vanilla desde la 1.0 hasta la última, con snapshots aparte. Puedes fijar la versión exacta del loader, elegir RAM, Java y cuenta para cada modpack y limitar la velocidad de descarga.</p>
+          </article>
+          <article class="feature">
+            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l1 4h3v4h-3v10H7V11H4V7h3z"/></svg>
+            <h3>Skins en 3D y capas</h3>
+            <p>Mira tu skin en 3D, cámbiala desde el launcher y elige una capa de Nova. Inicia sesión con Microsoft o con un nick local, y cambia entre varias cuentas.</p>
+          </article>
+          <article class="feature">
+            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>
+            <h3>Eventos sin esperas</h3>
+            <p>Inscríbete desde el launcher y precarga el evento días antes, así entras al instante. El launcher te avisa 15 minutos antes y ves si el servidor está en línea, con jugadores y ping.</p>
+          </article>
+          <article class="feature">
+            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 000 16z"/></svg>
+            <h3>18 temas</h3>
+            <p>Del tema Nova con neón a estilos clásicos como Windows XP y Windows 7. Cambia el aspecto del launcher cuando quieras.</p>
+          </article>
+          <article class="feature">
+            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+            <h3>Tus estadísticas</h3>
+            <p>Racha de días seguidos, tiempo total, tu partida más larga y gráficos por día, por hora y por día de la semana. Todo se guarda solo en tu PC.</p>
+          </article>
+          <article class="feature">
+            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
+            <h3>Liberar espacio</h3>
+            <p>Encuentra mods de eventos pasados, registros viejos y perfiles que ya no usas. Las carpetas que pueden tener mundos las eliges una por una.</p>
+          </article>
+          <article class="feature">
+            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg>
+            <h3>Windows, Mac y Linux</h3>
+            <p>Instalador para Windows y Microsoft Store, versión para Mac con Apple o Intel y AppImage para Linux.</p>
           </article>
         </div>
       </div>
@@ -307,26 +386,23 @@
       </div>
     </section>
 
-    <section class="section section-alt" id="mods-px" aria-labelledby="mods-title">
+    <section class="section section-alt" id="capas" aria-labelledby="capas-title">
       <div class="wrap split">
         <div>
-          <h2 id="mods-title">Mods de eventos protegidos con .px</h2>
-          <p>Algunos eventos usan mods propios. Para que no queden sueltos en tu carpeta, el launcher los guarda cifrados y solo los prepara cuando juegas.</p>
-          <ol class="steps">
-            <li><strong>Descarga comprobada.</strong> Cada archivo se verifica con su huella SHA-1 o SHA-256 y solo se aceptan enlaces <code>https</code>.</li>
-            <li><strong>Caché cifrada.</strong> Los mods se guardan como archivos <code>.px</code> cifrados con AES-256-GCM, con una llave derivada de la contraseña del evento.</li>
-            <li><strong>Solo al jugar.</strong> Con Fabric se descifran en una carpeta temporal propia; con Forge y NeoForge, en la carpeta <code>mods</code> del evento.</li>
-            <li><strong>Limpieza.</strong> Al cerrar el juego se borran los archivos descifrados. La carpeta temporal de Fabric también se limpia si falla el arranque y al abrir o cerrar el launcher.</li>
-          </ol>
-          <p class="note"><strong>Lo que no hace:</strong> mientras Minecraft está abierto, los mods descifrados existen en tu disco, porque el juego los necesita. El cifrado evita que queden a la vista, pero no hace imposible copiarlos. <a href="https://github.com/javierroman94/Nova-PX-Event-Launcher/blob/main/docs/SEGURIDAD.md" rel="noopener">Lee los detalles en SEGURIDAD.md</a>.</p>
+          <h2 id="capas-title">Capas de Nova</h2>
+          <p>Elige una capa en Skins y tus amigos la ven en tu perfil. Todas son gratis: unas están siempre, otras solo en su fecha y otras las regala el equipo.</p>
+          <div class="cape-groups">
+            <article><h3>Colección Nova</h3><p>Nova Clásica, Aurora, Lava, Océano, Noche y Bosque. Siempre disponibles.</p></article>
+            <article><h3>De temporada</h3><p>Navidad, Año Nuevo, Carnaval, San Valentín, Día de la Madre, 10 de Agosto y Halloween. Solo aparecen en su fecha.</p></article>
+            <article><h3>De tus eventos</h3><p>Una por cada evento que juegas, con el color de su insignia.</p></article>
+            <article><h3>Exclusivas</h3><p>Capas que dibuja el equipo de Nova PX y que solo tienen los jugadores elegidos: staff, ganadores de un evento o quien se la gane.</p></article>
+          </div>
+          <a class="btn btn-primary" href="#descargar">Descargar y elegir la tuya</a>
+          <p class="note cape-note">Por ahora las capas se ven en el launcher. Que se vean dentro del juego llegará con Nova Client.</p>
         </div>
-        <div class="px-diagram" aria-hidden="true">
-          <div class="px-file"><span>mod.jar</span></div>
-          <div class="px-arrow"></div>
-          <div class="px-file px-locked"><span>mod.px</span></div>
-          <div class="px-arrow"></div>
-          <div class="px-file px-temp"><span>Minecraft</span></div>
-        </div>
+        <figure class="cape-rack" data-cape-rack>
+          <img src="assets/images/galeria/capas-640.webp" alt="Armario de capas de Nova en el launcher" width="640" height="400" loading="lazy" decoding="async">
+        </figure>
       </div>
     </section>
 
@@ -350,22 +426,26 @@
       </div>
     </section>
 
-    <section class="section section-alt" id="capas" aria-labelledby="capas-title">
+    <section class="section section-alt" id="mods-px" aria-labelledby="mods-title">
       <div class="wrap split">
         <div>
-          <h2 id="capas-title">Capas de Nova</h2>
-          <p>Elige una capa en Skins y tus amigos la ven en tu perfil. Son gratis: unas están siempre y otras solo en su fecha.</p>
-          <div class="cape-groups">
-            <article><h3>Colección Nova</h3><p>Nova Clásica, Aurora, Lava, Océano, Noche y Bosque. Siempre disponibles.</p></article>
-            <article><h3>De temporada</h3><p>Navidad, Año Nuevo, Carnaval, San Valentín, Día de la Madre, 10 de Agosto y Halloween. Solo aparecen en su fecha.</p></article>
-            <article><h3>De tus eventos</h3><p>Una por cada evento que juegas, con el color de su insignia.</p></article>
-          </div>
-          <a class="btn btn-primary" href="#descargar">Descargar y elegir la tuya</a>
-          <p class="note cape-note">Por ahora las capas se ven en el launcher. Que se vean dentro del juego llegará con Nova Client.</p>
+          <h2 id="mods-title">Mods de eventos protegidos con .px</h2>
+          <p>Algunos eventos usan mods propios. Para que no queden sueltos en tu carpeta, el launcher los guarda cifrados y solo los prepara cuando juegas.</p>
+          <ol class="steps">
+            <li><strong>Descarga comprobada.</strong> Cada archivo se verifica con su huella SHA-1 o SHA-256 y solo se aceptan enlaces <code>https</code>.</li>
+            <li><strong>Caché cifrada.</strong> Los mods se guardan como archivos <code>.px</code> cifrados con AES-256-GCM, con una llave derivada de la contraseña del evento.</li>
+            <li><strong>Solo al jugar.</strong> Con Fabric se descifran en una carpeta temporal propia; con Forge y NeoForge, en la carpeta <code>mods</code> del evento.</li>
+            <li><strong>Limpieza.</strong> Al cerrar el juego se borran los archivos descifrados. La carpeta temporal de Fabric también se limpia si falla el arranque y al abrir o cerrar el launcher.</li>
+          </ol>
+          <p class="note"><strong>Lo que no hace:</strong> mientras Minecraft está abierto, los mods descifrados existen en tu disco, porque el juego los necesita. El cifrado evita que queden a la vista, pero no hace imposible copiarlos. <a href="https://github.com/javierroman94/Nova-PX-Event-Launcher/blob/main/docs/SEGURIDAD.md" rel="noopener">Lee los detalles en SEGURIDAD.md</a>.</p>
         </div>
-        <figure class="cape-rack" data-cape-rack>
-          <img src="assets/images/galeria/capas-640.webp" alt="Armario de capas de Nova en el launcher" width="640" height="400" loading="lazy" decoding="async">
-        </figure>
+        <div class="px-diagram" aria-hidden="true">
+          <div class="px-file"><span>mod.jar</span></div>
+          <div class="px-arrow"></div>
+          <div class="px-file px-locked"><span>mod.px</span></div>
+          <div class="px-arrow"></div>
+          <div class="px-file px-temp"><span>Minecraft</span></div>
+        </div>
       </div>
     </section>
 
@@ -381,7 +461,7 @@
             <li>También se distribuye en Microsoft Store.</li>
           </ul>
           <div class="hero-actions">
-            <a class="btn btn-primary" data-download="auto" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-Setup-1.2.0.exe"><span data-auto-label>Descargar para Windows</span></a>
+            <a class="btn btn-primary" data-download="auto" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.2/Nova-PX-Event-Launcher-Setup-1.2.2.exe"><span data-auto-label>Descargar para Windows</span></a>
             <a class="btn btn-ghost" href="https://github.com/javierroman94/Nova-PX-Event-Launcher" rel="noopener">Ver el código</a>
           </div>
         </div>
@@ -411,24 +491,24 @@ if (!px.checkHashes(buf, { sha1: want1, sha256: want256 })) {
             <strong>Microsoft Store</strong>
             <span>Para Windows. Se instala y se actualiza desde la Tienda, sin el aviso de SmartScreen.</span>
           </a>
-          <a class="download-card" data-download="windows" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-Setup-1.2.0.exe">
+          <a class="download-card" data-download="windows" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.2/Nova-PX-Event-Launcher-Setup-1.2.2.exe">
             <strong>Windows (.exe)</strong>
             <span data-file="windows">Instalador directo (103 MB). Se actualiza solo.</span>
           </a>
-          <a class="download-card" data-download="mac-arm64" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-1.2.0-mac-arm64.dmg">
+          <a class="download-card" data-download="mac-arm64" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.2/Nova-PX-Event-Launcher-1.2.2-mac-arm64.dmg">
             <strong>Mac con Apple (M1 a M4)</strong>
             <span data-file="mac-arm64">Instalador .dmg (116 MB).</span>
           </a>
-          <a class="download-card" data-download="mac-x64" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-1.2.0-mac-x64.dmg">
+          <a class="download-card" data-download="mac-x64" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.2/Nova-PX-Event-Launcher-1.2.2-mac-x64.dmg">
             <strong>Mac con Intel</strong>
             <span data-file="mac-x64">Instalador .dmg (120 MB).</span>
           </a>
-          <a class="download-card" data-download="linux" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-1.2.0.AppImage">
+          <a class="download-card" data-download="linux" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.2/Nova-PX-Event-Launcher-1.2.2.AppImage">
             <strong>Linux (AppImage)</strong>
             <span data-file="linux">Archivo portable (124 MB).</span>
           </a>
         </div>
-        <p class="download-status" role="status"><span data-release-status>Versión <strong data-version>1.2.0</strong> ·</span> <a data-release href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/latest" rel="noopener">Todas las publicaciones en GitHub</a></p>
+        <p class="download-status" role="status"><span data-release-status>Versión <strong data-version>1.2.2</strong> ·</span> <a data-release href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/latest" rel="noopener">Todas las publicaciones en GitHub</a></p>
         <details class="smartscreen">
           <summary>Windows dice «Windows protegió su PC» al abrir el .exe</summary>
           <p>El instalador de GitHub todavía no está firmado digitalmente, así que Windows SmartScreen puede mostrar ese aviso. Si lo descargaste desde el enlace de arriba, pulsa <strong>Más información</strong> y luego <strong>Ejecutar de todas formas</strong>. Si prefieres no ver el aviso, instala desde Microsoft Store.</p>
@@ -463,6 +543,8 @@ if (!px.checkHashes(buf, { sha1: want1, sha256: want256 })) {
           <details><summary>¿Necesito Minecraft premium?</summary><p>Puedes iniciar sesión con tu cuenta de Microsoft o jugar con un nick local. Algunos servidores solo aceptan cuentas premium.</p></details>
           <details><summary>¿Es seguro?</summary><p>El código está abierto en GitHub y el launcher también se distribuye en Microsoft Store. Tu sesión de Microsoft se guarda cifrada con el almacén seguro de tu sistema y nunca se envía a Nova PX.</p></details>
           <details><summary>¿Cómo se actualiza?</summary><p>La versión de Microsoft Store se actualiza desde la Tienda. El instalador de GitHub busca versiones nuevas y se actualiza solo.</p></details>
+          <details><summary>¿Qué es Nova Client?</summary><p>Es el cliente de Nova PX: un mod de Fabric con su propio menú dentro del juego (Shift derecho), HUD que puedes mover y modos Clásico, PvP y Rendimiento. El launcher lo instala al crear un perfil con el loader Nova. Su código está en <a href="https://github.com/javierroman94/Nova-Client" rel="noopener">GitHub</a>.</p></details>
+          <details><summary>¿Cómo consigo una capa exclusiva?</summary><p>Las da el equipo de Nova PX, por ejemplo a los ganadores de un evento. Cuando te la dan, aparece en Skins → Capas de Nova, en «Exclusivas».</p></details>
           <details><summary>¿Funciona en Mac?</summary><p>Sí, desde la versión 1.2.0, en Mac con Apple (M1 a M4) y con Intel. La primera vez ábrelo con clic derecho → Abrir.</p></details>
           <details><summary>¿Está afiliado a Mojang o Microsoft?</summary><p>No. Nova PX es un proyecto independiente de la comunidad. Minecraft es una marca de Mojang Studios.</p></details>
         </div>
