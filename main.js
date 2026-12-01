@@ -1579,7 +1579,7 @@ async function presenceCall(op, body = {}, ms = 6000) {
 // El Worker comprueba con el manifest del repositorio que el evento existe y su cupo; aquí solo se pasa el id.
 const SIGNUP_ERRORS = {
   full: 'El cupo del evento ya está lleno.', closed: 'La inscripción de este evento está cerrada.', no_event: 'Este evento ya no está disponible.',
-  slow: 'Espera un momento antes de volver a intentarlo.', auth: 'Ese nick ya lo usa otra instalación. Entra con tu cuenta premium para verificarlo.',
+  slow: 'Espera un momento antes de volver a intentarlo.', auth: 'Ese nick ya lo usa otra instalación. Si es tuya, vincúlala desde Amigos; si eres premium, inicia sesión con Microsoft.',
   verified_owner: 'Ese nick está verificado por otra cuenta premium.', network: 'No se pudo conectar. Revisa tu internet.', no_session: 'Inicia sesión para inscribirte.',
   secure_storage_unavailable: 'Activa el llavero seguro del sistema para inscribirte.', disabled: 'La inscripción no está disponible en este launcher.'
 };
@@ -1594,14 +1594,14 @@ function signupView(d) {
 ipcMain.handle('event:signupState', async () => {
   const ev = await currentEventId();
   if (!ev.id || !ev.signup) return { available: false };
-  const r = await presenceCall('signups', { event: ev.id });
+  const r = await amigos.call('signups', { event: ev.id });
   if (!r.ok) return { available: true, error: SIGNUP_ERRORS[r.error] || 'No se pudo consultar la inscripción.' };
   return { available: true, ...signupView(r.data) };
 });
 ipcMain.handle('event:signup', async (_e, join) => {
   const ev = await currentEventId();
   if (!ev.id || !ev.signup) throw new Error('Este evento no tiene inscripción.');
-  const r = await presenceCall('signup', { event: ev.id, join: join !== false });
+  const r = await amigos.call('signup', { event: ev.id, join: join !== false });
   if (!r.ok) throw new Error(SIGNUP_ERRORS[r.error] || 'No se pudo completar la inscripción.');
   return { available: true, ...signupView(r.data) };
 });
@@ -1609,7 +1609,7 @@ ipcMain.handle('event:signup', async (_e, join) => {
 async function recordEventPlayed() {
   try {
     const ev = await currentEventId();
-    if (ev.id) await presenceCall('played', { event: ev.id });
+    if (ev.id) await amigos.call('played', { event: ev.id });
   } catch {}
 }
 ipcMain.handle('admin:signups', async () => {
@@ -1625,7 +1625,9 @@ const FRIEND_ERRORS = {
   secure_storage_unavailable: 'Activa el llavero seguro del sistema para usar amigos; el token no se guarda sin cifrado.',
   no_session: 'Inicia sesión para usar amigos.',
   network: 'No se pudo conectar. Revisa tu internet e inténtalo de nuevo.',
-  auth: 'Ese nick ya lo usa otra instalación del launcher.',
+  auth: 'Ese nick ya lo usa otra instalación del launcher. Si es tuya, en ese PC abre Amigos → «Vincular otro PC» y escribe aquí el código.',
+  bad_code: 'Ese código no es válido o ya venció.',
+  not_owner: 'Solo quien lo creó (o el PC donde empezaste a usar tu nick) puede hacer eso.',
   bad_nick: 'El nick debe tener de 3 a 16 caracteres (letras, números o guion bajo) y no ser el tuyo.',
   already: 'Ya son amigos.',
   full: 'Llegaste al máximo de amigos.',
@@ -1642,7 +1644,7 @@ const FRIEND_ERRORS = {
   no_party: 'Esa party ya no existe.',
   party_full: 'La party está llena (máximo 8 personas).',
   no_group: 'Ese grupo ya no existe.', group_full: 'El grupo está lleno (máximo 16 personas).', too_many_groups: 'Llegaste al máximo de grupos (20).',
-  need_friends: 'Elige al menos un amigo para el grupo.', not_owner: 'Solo quien creó el grupo puede hacer eso.', locked: 'Esa capa todavía no la tienes.'
+  need_friends: 'Elige al menos un amigo para el grupo.', locked: 'Esa capa todavía no la tienes.'
 };
 const friendError = (code) => FRIEND_ERRORS[code] || 'No se pudo completar la acción.';
 const friendFail = (r) => { throw new Error(friendError(r.error)); };
@@ -1682,7 +1684,7 @@ ipcMain.handle('friends:list', async () => {
   const r = await amigos.call('sync', { playing: launching, act: presenceActivity() });
   // Aunque el servidor falle, la tarjeta «tú» muestra tu nick y tu skin, no la de otro jugador.
   const me = { nick: session.name, premium: session.mode === 'premium' };
-  if (!r.ok) return { ...base, reachable: false, error: FRIEND_ERRORS[r.error] || '', me };
+  if (!r.ok) return { ...base, reachable: false, error: FRIEND_ERRORS[r.error] || '', errorCode: String(r.error || '').slice(0, 30), me };
   const d = r.data;
   amigos.afterSync(d);
   return {

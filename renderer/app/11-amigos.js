@@ -170,7 +170,13 @@ function paintMe(r) {
   msg.addEventListener('blur', () => { if (msg.value !== (me.smsg || '')) save(); });
   const row = el('div', 'fr-me-status');
   row.append(el('span', `live-dot st-${sel.value}`), sel);
+  const link = el('button', 'fr-small fr-link-btn', me.linked ? `🔗 Vincular otro PC · ${me.linked} vinculado${me.linked === 1 ? '' : 's'}` : '🔗 Vincular otro PC');
+  link.type = 'button';
+  link.title = 'Usa tu mismo nick en otro PC o laptop';
+  link.addEventListener('click', () => openLinkDialog(Number(me.linked) || 0));
   box.append(top, row, msg);
+  // Solo si este PC ya usa el nick (si otro lo tiene, aquí se escribe el código, no se pide).
+  if (r.reachable !== false) box.append(link);
   if (window.NovaBadges) box.append(window.NovaBadges.badgeShelf(me.badges, 'Tus insignias'));
 }
 
@@ -384,6 +390,7 @@ function paintFriendsPage() {
   ['fr-me', 'fr-add', 'fr-inbox', 'fr-party'].forEach((id) => { $(id).hidden = !on; });
   if (!on) { note.textContent = 'Inicia sesión para usar amigos.'; $('fr-list').replaceChildren(); return; }
   note.textContent = !r.reachable ? r.error || 'No se pudo conectar ahora. Reintentando…' : !r.sharing ? 'Tienes desactivado «compartir uso» en Ajustes: tus amigos te verán desconectado.' : '';
+  $('fr-link').hidden = !(r.reachable === false && r.errorCode === 'auth');
   paintMe(r);
   paintInbox(r);
   paintParty(r);
@@ -492,6 +499,41 @@ $('chat-group-menu').addEventListener('click', () => {
   m.body.append(row);
   m.open();
 });
+// Vincular otro PC al mismo nick (código de 8 letras, 10 minutos, un solo uso).
+$('fr-link').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('fr-link').querySelector('button');
+  btn.disabled = true;
+  try {
+    await window.api.friendsLinkClaim($('fr-link-code').value);
+    $('fr-link-code').value = '';
+    toast('¡Listo! Este PC ya usa tu nick.', 'success');
+    setTimeout(friendsRefresh, 800);
+  } catch (err) { toast(cleanError(err), 'error'); }
+  btn.disabled = false;
+});
+async function openLinkDialog(linked) {
+  const m = openModal('fr-link-dlg', 'Vincular otro PC');
+  m.body.append(el('h3', '', 'Vincular otro PC'), el('p', 'muted', 'Usa tu mismo nick en otro PC o laptop: abre el launcher allí, entra a Amigos y escribe este código. Vale 10 minutos y una sola vez.'));
+  const code = el('p', 'fr-link-code', 'Creando código…');
+  m.body.append(code);
+  const row = el('div', 'btn-row');
+  if (linked) {
+    const un = el('button', 'danger', `Quitar los ${linked} PC vinculados`);
+    un.type = 'button';
+    un.addEventListener('click', async () => {
+      if (!(await askConfirm('¿Quitar los demás PC? Tendrán que vincularse de nuevo con un código.', 'Quitar', 'Cancelar'))) return;
+      try { const r = await window.api.friendsUnlinkAll(); toast(`Listo: ${r.removed} PC quitado${r.removed === 1 ? '' : 's'}.`, 'success'); m.dlg.close(); friendsRefresh(); } catch (err) { toast(cleanError(err), 'error'); }
+    });
+    row.append(un);
+  }
+  m.body.append(row);
+  m.open();
+  try {
+    const r = await window.api.friendsLinkCode();
+    code.textContent = `${r.code.slice(0, 4)}-${r.code.slice(4)}`;
+  } catch (err) { code.textContent = cleanError(err); }
+}
 
 $('fr-search').addEventListener('input', () => fr.data && paintList(fr.data));
 $('fr-add').addEventListener('submit', async (e) => {
