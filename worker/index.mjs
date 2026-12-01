@@ -256,7 +256,7 @@ export class Presence {
     if (now - this.capasAt < 60000) return this.capas;
     this.capasAt = now;
     try {
-      const r = await this.capasFetch(`${CAPAS_URL}?t=${Math.floor(now / 60000)}`, { cf: { cacheTtl: 30 } });
+      const r = await this.capasFetch(`${CAPAS_URL}?t=${Math.floor(now / 60000)}`, { cf: { cacheTtl: 30 }, signal: AbortSignal.timeout(3000) });
       if (r.ok) this.capas = capasDesde(await r.json());
     } catch {}
     return this.capas;
@@ -649,7 +649,10 @@ export class Presence {
     const op = url.pathname.slice(1);
     const now = Date.now();
     if (op === '__online') return json({ online: await this.onlineList(now) });
-    if (op !== 'ws') await this.loadCapas(now); // capeOf necesita la lista de capas propias
+    // capeOf usa la lista de capas propias. Solo se espera a GitHub donde hace falta (/capes y ponerse una capa);
+    // en el resto se refresca en segundo plano para no frenar el chat, el login ni la presencia.
+    if (op === '__capes') await this.loadCapas(now);
+    else if (op !== 'ws') this.loadCapas(now).catch(() => {});
     if (op === '__capes') {
       const capes = {};
       for (const n of String(url.searchParams.get('nicks') || '').split(',').filter((x) => NICKRE.test(x)).slice(0, 40)) {

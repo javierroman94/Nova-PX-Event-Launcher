@@ -69,12 +69,21 @@ assert.strictEqual(C.textura('cu:no-existe', [], doc), null);
   // El administrador le quita el acceso: al minuto siguiente ya no se muestra.
   data = { capas: [{ ...clean.capas[0], nicks: ['Pandrax'] }] };
   d.capasAt = 0;
+  await call('sync', B); // la lista se refresca en segundo plano, sin frenar la operación
+  await new Promise((r) => setImmediate(r));
   assert.strictEqual((await call('sync', J)).me.cape, '', 'sin acceso, la capa deja de verse');
+
+  // GitHub lento: las operaciones que no son de capas no lo esperan.
+  d.capasFetch = () => new Promise(() => {});
+  d.capasAt = 0;
+  const t0 = Date.now();
+  assert.strictEqual((await call('sync', B)).s, 200);
+  assert.ok(Date.now() - t0 < 1000, 'sync no espera a GitHub');
 
   // Si GitHub falla, se queda la última lista.
   d.capasFetch = async () => { throw new Error('sin red'); };
   d.capasAt = 0;
-  await call('sync', J);
-  assert.ok(d.capas.has('cu:staff'));
+  await d.loadCapas();
+  assert.ok(d.capas.has('cu:staff'), 'se queda la última lista');
   console.log('capas-propias.test OK');
 })().catch((e) => { console.error(e); process.exit(1); });
