@@ -11,6 +11,7 @@ const assert = require('assert');
     async list() { return new Map(); }
   };
   const d = new Presence({ storage, getWebSockets: () => [] }, {});
+  d.capasFetch = async () => ({ ok: true, json: async () => ({ capas: [] }) });
   let manifest = { event: { id: 'gran-evento-2026', name: 'Gran <Evento>', status: 'soon', startsAt: '2030-01-01T00:00:00Z', signup: { cap: 2 } } };
   let pedidos = 0;
   d.fetchImpl = async (url) => { pedidos++; assert.match(String(url), /raw\.githubusercontent\.com\/javierroman94\/Nova-PX-Event-Launcher\/main\/data\/manifest\.json/); return { ok: true, json: async () => manifest }; };

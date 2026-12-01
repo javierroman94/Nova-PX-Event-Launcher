@@ -67,7 +67,7 @@ El jugador lo instala **una sola vez**. Después, las noticias, los eventos, el 
 - **Amigos y chat**, chats de **grupo**, party e invitaciones
 - Tu mismo nick en **otro PC** con un código
 - **Insignias** por cada evento que juegas
-- **Armario de capas** de Nova, con colecciones de temporada
+- **Armario de capas** de Nova, con colecciones de temporada y capas exclusivas que el administrador dibuja y reparte a quien quiera
 - **Estadísticas** con tu racha de días seguidos jugando
 - **Liberar espacio** con lo que ya no se usa
 - **Servidores recomendados** con ping

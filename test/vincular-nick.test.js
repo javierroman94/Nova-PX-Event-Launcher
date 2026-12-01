@@ -11,6 +11,7 @@ const assert = require('assert');
     async list() { return new Map(); }
   };
   const d = new Presence({ storage, getWebSockets: () => [] }, {});
+  d.capasFetch = async () => ({ ok: true, json: async () => ({ capas: [] }) });
   const call = async (op, body) => { const r = await d.fetch(new Request('https://presence/' + op, { method: 'POST', body: JSON.stringify(body) })); return { s: r.status, ...(await r.json()) }; };
   const PC = { nick: 'Javi', token: 'p'.repeat(20) }, LAP = { nick: 'Javi', token: 'l'.repeat(20) }, OTRO = { nick: 'Javi', token: 'o'.repeat(20) };
   assert.strictEqual((await call('sync', PC)).s, 200);

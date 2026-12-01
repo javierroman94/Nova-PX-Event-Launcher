@@ -2,7 +2,8 @@
  * con el mismo formato que las capas de Minecraft, así no hace falta bajar imágenes:
  *  - colección Nova (gratis, siempre),
  *  - colección de temporada (gratis solo en su fecha, con seasons.js),
- *  - capas de evento («ev:<id>»), con el color de su insignia.
+ *  - capas de evento («ev:<id>»), con el color de su insignia,
+ *  - capas propias del administrador («cu:<id>», data/capas.json): un dibujo de 10x16 y quién puede usarla.
  * Sirve en la ventana (window.NovaCapes) y en las pruebas (module.exports). */
 (function (root) {
   const NOVA = [
@@ -39,6 +40,33 @@
     badge: ['001100', '011110', '110011', '110011', '011110', '001100']
   };
 
+  // Capas propias (data/capas.json). pix: 160 colores «rrggbb» seguidos (10 de ancho, 16 de alto).
+  const PIX_LEN = 10 * 16 * 6;
+  const NICK = /^[A-Za-z0-9_]{3,16}$/;
+  let PROPIAS = [];
+  function propias(data) {
+    const list = Array.isArray(data && data.capas) ? data.capas : [];
+    PROPIAS = list.filter((c) => c && /^[a-z0-9][a-z0-9-]{1,39}$/.test(String(c.id || '')) && /^[0-9a-f]+$/.test(String(c.pix || '')) && String(c.pix).length === PIX_LEN)
+      .slice(0, 60)
+      .map((c) => ({ id: 'cu:' + c.id, kind: 'propia', name: String(c.nombre || c.id).slice(0, 40), pix: String(c.pix),
+        acceso: ['todos', 'lista'].includes(c.acceso) ? c.acceso : 'bloqueada',
+        nicks: (Array.isArray(c.nicks) ? c.nicks : []).map(String).filter((n) => NICK.test(n)).map((n) => n.toLowerCase()) }));
+    return PROPIAS.length;
+  }
+  function permitida(c, nick) {
+    if (!c || c.kind !== 'propia') return false;
+    if (c.acceso === 'todos') return true;
+    return c.acceso === 'lista' && c.nicks.includes(String(nick || '').toLowerCase());
+  }
+  const pixAt = (pix, x, y) => '#' + pix.substr((y * 10 + x) * 6, 6);
+  // Color medio del dibujo, para el fondo y la cara interior.
+  function media(pix, k) {
+    let r = 0, g = 0, b = 0;
+    for (let i = 0; i < 160; i++) { r += parseInt(pix.substr(i * 6, 2), 16); g += parseInt(pix.substr(i * 6 + 2, 2), 16); b += parseInt(pix.substr(i * 6 + 4, 2), 16); }
+    const f = (v) => Math.round((v / 160) * k).toString(16).padStart(2, '0');
+    return '#' + f(r) + f(g) + f(b);
+  }
+
   function hueOf(id) { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; }
   function hsl(h, s, l) { return `hsl(${h} ${s}% ${l}%)`; }
 
@@ -53,14 +81,16 @@
       const h = hueOf(evId);
       return { id: s, kind: 'evento', name: b ? b.name : evId, c: [hsl(h, 55, 16), hsl(h, 70, 45), hsl(h, 85, 78)], mark: 'badge' };
     }
+    if (s.startsWith('cu:')) return PROPIAS.find((x) => x.id === s) || null;
     return null;
   }
 
   // Lo que puedes elegir ahora: Nova siempre, la temporada si está activa (o si ya la tienes puesta) y tus eventos.
-  function disponibles({ season, badges, actual } = {}) {
+  function disponibles({ season, badges, actual, nick } = {}) {
     const out = NOVA.map((x) => ({ ...x, kind: 'nova' }));
     for (const t of TEMPORADA) if (t.season === season || t.id === actual) out.push({ ...t, kind: 'temporada' });
     for (const b of badges || []) if (b && /^[a-z0-9][a-z0-9-]{2,79}$/.test(String(b.id || ''))) out.push(info(`ev:${b.id}`, badges));
+    for (const c of PROPIAS) if (permitida(c, nick)) out.push({ ...c });
     return out;
   }
 
@@ -73,6 +103,14 @@
     cv.width = 64;
     cv.height = 32;
     const ctx = cv.getContext('2d');
+    if (cape.pix) {
+      ctx.fillStyle = media(cape.pix, 0.6);
+      ctx.fillRect(0, 0, 22, 17);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 10; x++) { ctx.fillStyle = pixAt(cape.pix, x, y); ctx.fillRect(1 + x, 1 + y, 1, 1); }
+      ctx.fillStyle = media(cape.pix, 0.85);
+      ctx.fillRect(12, 1, 10, 16);
+      return cv;
+    }
     const [base, mid, light] = cape.c;
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, 22, 17); // toda la caja de la capa
@@ -96,7 +134,7 @@
     return cv;
   }
 
-  const api = { NOVA, TEMPORADA, info, disponibles, textura, hueOf };
+  const api = { NOVA, TEMPORADA, info, disponibles, textura, hueOf, propias, permitida, PIX_LEN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.NovaCapes = api;
 })(typeof window !== 'undefined' ? window : globalThis);

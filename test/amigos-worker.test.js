@@ -16,6 +16,7 @@ const assert = require('assert');
   const state = { storage, getWebSockets: (tag) => sockets[tag] || [] };
   const plug = (nick) => { inbox[nick] = []; sockets[nick.toLowerCase()] = [{ deserializeAttachment: () => ({ ok: true, nick }), send: (d) => inbox[nick].push(JSON.parse(d)) }]; };
   const d = new Presence(state, {});
+  d.capasFetch = async () => ({ ok: true, json: async () => ({ capas: [] }) });
   const call = async (op, body) => { const r = await d.fetch(new Request('https://presence/' + op, { method: 'POST', body: JSON.stringify(body) })); return { s: r.status, ...(await r.json()) }; };
   const A = { nick: 'Alice', token: 'a'.repeat(20) }, B = { nick: 'Bobby', token: 'b'.repeat(20) }, C = { nick: 'Carla', token: 'c'.repeat(20) };
   plug('Alice'); plug('Bobby'); plug('Carla');

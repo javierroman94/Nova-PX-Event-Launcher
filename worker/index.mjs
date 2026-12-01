@@ -217,6 +217,26 @@ const MAX_GROUP_MSGS = 300;
 const FREE_CAPES = new Set(['nova-clasica', 'nova-aurora', 'nova-lava', 'nova-oceano', 'nova-noche', 'nova-bosque',
   'temp-navidad', 'temp-anio', 'temp-carnaval', 'temp-sanvalentin', 'temp-madres', 'temp-ecuador', 'temp-halloween']);
 
+// Capas propias del administrador («cu:<id>», data/capas.json): «todos», «lista» (solo esos nicks) o «bloqueada».
+const CAPAS_URL = 'https://raw.githubusercontent.com/javierroman94/Nova-PX-Event-Launcher/main/data/capas.json';
+const CAPA_ID = /^cu:[a-z0-9][a-z0-9-]{1,39}$/;
+export function capasDesde(data) {
+  const out = new Map();
+  for (const c of (data && Array.isArray(data.capas) ? data.capas : []).slice(0, 60)) {
+    const id = String((c && c.id) || '');
+    if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) continue;
+    const acceso = ['todos', 'lista'].includes(c.acceso) ? c.acceso : 'bloqueada';
+    const nicks = new Set((Array.isArray(c.nicks) ? c.nicks : []).slice(0, 300).map((n) => String(n).toLowerCase()).filter((n) => NICKRE.test(n)));
+    out.set('cu:' + id, { acceso, nicks });
+  }
+  return out;
+}
+export function capaPermitida(capas, id, nick) {
+  const c = capas && capas.get(id);
+  if (!c) return false;
+  return c.acceso === 'todos' || (c.acceso === 'lista' && c.nicks.has(String(nick || '').toLowerCase()));
+}
+
 export class Presence {
   constructor(state, env) {
     this.state = state;
@@ -227,6 +247,19 @@ export class Presence {
     this.typing = new Map();
     this.fetchImpl = (...a) => fetch(...a);
     this.evCache = null;
+    this.capas = new Map();
+    this.capasAt = 0;
+    this.capasFetch = (...a) => fetch(...a); // aparte de fetchImpl: las pruebas lo cambian por uno falso
+  }
+  // Lista de capas propias, como mucho una lectura por minuto. Si GitHub falla, se queda la última que hubo.
+  async loadCapas(now = Date.now()) {
+    if (now - this.capasAt < 60000) return this.capas;
+    this.capasAt = now;
+    try {
+      const r = await this.capasFetch(`${CAPAS_URL}?t=${Math.floor(now / 60000)}`, { cf: { cacheTtl: 30 } });
+      if (r.ok) this.capas = capasDesde(await r.json());
+    } catch {}
+    return this.capas;
   }
   async user(nick) {
     const k = low(nick);
@@ -322,11 +355,13 @@ export class Presence {
     const c = String(u.cp || '');
     if (FREE_CAPES.has(c)) return c;
     if (c.startsWith('ev:') && (Array.isArray(u.ev) ? u.ev : []).some((x) => 'ev:' + x.id === c)) return c;
+    if (CAPA_ID.test(c) && capaPermitida(this.capas, c, u.n)) return c;
     return '';
   }
   async cosmetic(me, b) {
     const c = String(b.cape || '');
-    if (c.length > 90 || (c && !FREE_CAPES.has(c) && !(c.startsWith('ev:') && (me.ev || []).some((x) => 'ev:' + x.id === c)))) return json({ error: 'locked' }, 403);
+    const propia = CAPA_ID.test(c) && capaPermitida(await this.loadCapas(), c, me.n);
+    if (c.length > 90 || (c && !propia && !FREE_CAPES.has(c) && !(c.startsWith('ev:') && (me.ev || []).some((x) => 'ev:' + x.id === c)))) return json({ error: 'locked' }, 403);
     if (this.limited('cs:' + low(me.n), 30, 10 * 60000)) return json({ error: 'slow' }, 429);
     if (c) me.cp = c; else delete me.cp;
     await this.save(me);
@@ -614,6 +649,7 @@ export class Presence {
     const op = url.pathname.slice(1);
     const now = Date.now();
     if (op === '__online') return json({ online: await this.onlineList(now) });
+    if (op !== 'ws') await this.loadCapas(now); // capeOf necesita la lista de capas propias
     if (op === '__capes') {
       const capes = {};
       for (const n of String(url.searchParams.get('nicks') || '').split(',').filter((x) => NICKRE.test(x)).slice(0, 40)) {

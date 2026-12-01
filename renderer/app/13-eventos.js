@@ -273,8 +273,9 @@ window.NovaBadges = { cleanBadges, badgeHue, badgeChip, badgeCount, badgeShelf }
     const season = window.NovaSeasons ? window.NovaSeasons.seasonFor(new Date()) : '';
     const box = g('nova-capes');
     box.replaceChildren();
-    const grupos = [['nova', 'Colección Nova'], ['temporada', 'De temporada'], ['evento', 'De tus eventos']];
-    const lista = C.disponibles({ season, badges, actual });
+    const grupos = [['propia', 'Exclusivas'], ['nova', 'Colección Nova'], ['temporada', 'De temporada'], ['evento', 'De tus eventos']];
+    const nick = typeof currentUser !== 'undefined' && currentUser ? currentUser.name : '';
+    const lista = C.disponibles({ season, badges, actual, nick });
     for (const [kind, titulo] of grupos) {
       const items = lista.filter((x) => x.kind === kind);
       if (!items.length) continue;
@@ -312,5 +313,8 @@ window.NovaBadges = { cleanBadges, badgeHue, badgeChip, badgeCount, badgeShelf }
   g('nova-cape-use').addEventListener('click', () => elegida && usar(elegida));
   g('nova-cape-off').addEventListener('click', () => usar(''));
   window.novaCapesShow = pintar;
-  setTimeout(pintar, 2500);
+  // Capas propias del administrador (data/capas.json): también las usan los perfiles de amigos.
+  const cargarPropias = () => window.api.getData('capas').then((d) => { C.propias(d); pintar(); }).catch(() => {});
+  setTimeout(cargarPropias, 2500);
+  if (window.api.onRemoteChanged) window.api.onRemoteChanged(() => setTimeout(cargarPropias, 800));
 })();
