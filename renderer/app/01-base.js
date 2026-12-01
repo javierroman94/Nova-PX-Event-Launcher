@@ -170,6 +170,7 @@ const PAGE_TITLES = {
   skins: ['Skins y capas', 'Cambia tu aspecto en Minecraft'],
   shots: ['Capturas', 'Todas tus capturas de pantalla, de todos tus perfiles'],
   friends: ['Amigos', 'Chatea, invita a jugar y arma tu party'],
+  stats: ['Estadísticas', 'Cuánto, cuándo y a qué juegas'],
   mods: ['Mods', 'Lo que lleva instalado el evento'],
   modpacks: ['Modpacks', 'Tus modpacks, los de Modrinth y los de la comunidad'],
   settings: ['Ajustes', 'Memoria, Java, apariencia y más'],
@@ -268,6 +269,7 @@ function goTo(tab) {
   $('top-sub').textContent = sub;
   moveIndicator();
   if (tab === 'skins' && window.NovaSkins) window.NovaSkins.show();
+  if (tab === 'skins' && window.novaCapesShow) setTimeout(window.novaCapesShow, 300);
   $('top-server').hidden = !(tab === 'event' || tab === 'mods');
   if (tab === 'mods' && !isAdmin) { goTo('event'); return; }
   if (tab === 'whatsnew' && !isAdmin) { goTo('home'); return; } // Novedades: solo administradores por ahora
@@ -280,5 +282,6 @@ function goTo(tab) {
   if (tab === 'versions' && window.versionsShow) window.versionsShow();
   if (tab === 'shots' && window.shotsShow) window.shotsShow();
   if (tab === 'friends' && window.friendsShow) window.friendsShow();
+  if (tab === 'stats' && window.statsShow) window.statsShow();
 }
 document.querySelectorAll('[data-tab]').forEach((btn) => btn.addEventListener('click', () => goTo(btn.dataset.tab)));

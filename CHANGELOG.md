@@ -2,6 +2,15 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.0
+- Estadísticas: nueva pestaña con tu racha de días seguidos jugando, la mejor racha, el tiempo total, tus partidas y gráficos por día, por hora y por día de la semana.
+- Liberar espacio (Ajustes → Archivos del juego): muestra lo que ya no se usa y lo borra si lo confirmas. Incluye mods de eventos pasados, registros viejos, perfiles borrados y la caché de imágenes.
+- Chats de grupo en Amigos: hasta 16 personas. Puedes sumar a tus amigos, cambiarle el nombre al grupo y salir cuando quieras.
+- Armario de capas de Nova (Skins): colección Nova, capas de temporada que solo se consiguen en su fecha y una capa por cada evento que juegas. Tus amigos la ven en tu perfil.
+- Usa tu mismo nick en otro PC o laptop con un código de 8 letras, desde Amigos → «Vincular otro PC».
+- Nova Client suma mods nuevos: comparte tu mundo con amigos por internet (e4mc), chat de voz (Simple Voice Chat), soporte para mando (Controlify) y HUD con FPS y coordenadas, BetterF3, AppleSkin y Jade.
+- Nueva versión para Mac (Apple y procesadores Intel). En Mac las actualizaciones se bajan desde la web.
+
 ## 1.0.198
 - Si el juego se cierra con error, el launcher ahora explica más causas: archivo dañado, fallo fuera de Java (driver gráfico u overlay), mod que no encaja con la versión y cierre demasiado lento.
 

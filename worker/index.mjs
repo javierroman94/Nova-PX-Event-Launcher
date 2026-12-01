@@ -141,7 +141,7 @@ const MAX_INVITES = 10;
 const MAX_PARTY = 8;
 const INVITE_MS = 30 * 60 * 1000;
 const STATUSES = new Set(['online', 'away', 'dnd', 'invisible']);
-const OPS = new Set(['sync', 'leave', 'request', 'accept', 'remove', 'send', 'poll', 'status', 'block', 'unblock', 'invite', 'dismiss', 'party', 'challenge', 'verify', 'signup', 'signups', 'played']);
+const OPS = new Set(['sync', 'leave', 'request', 'accept', 'remove', 'send', 'poll', 'status', 'block', 'unblock', 'invite', 'dismiss', 'party', 'challenge', 'verify', 'signup', 'signups', 'played', 'group', 'cosmetic', 'linkcode', 'linkclaim', 'unlinkall']);
 const cleanText = (v, max) => String(v || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const randomId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, '0')).join('');
 // Invitación a jugar: evento o perfil (con su código para importarlo) y, opcional, el servidor donde entrar.
@@ -187,6 +187,8 @@ function cleanAct(a) {
 const MANIFEST_URL = 'https://raw.githubusercontent.com/javierroman94/Nova-PX-Event-Launcher/main/data/manifest.json';
 const EVID = /^[a-z0-9][a-z0-9-]{2,79}$/;
 const MAX_SIGNUPS = 2000;
+const LINK_MS = 10 * 60000;
+const MAX_LINKED = 4; // instalaciones vinculadas además de la dueña
 const MAX_BADGES = 60;
 // Estado real del evento (misma regla que lib/evento-estado.js).
 function eventState(ev, now) {
@@ -205,6 +207,15 @@ function cleanEvent(m) {
     signup: su && su.enabled !== false ? { cap } : null
   };
 }
+
+// ---- chats de grupo y cosméticos (ideas de OneClient) ----
+const MAX_GROUPS = 20; // grupos por jugador
+const MAX_GROUP_MEMBERS = 16;
+const MAX_GROUP_MSGS = 300;
+// Capas gratis de Nova; las de evento («ev:<id>») solo con la insignia de ese evento.
+// Las de temporada («temp-…») el launcher solo las ofrece en su fecha; quien la eligió la conserva.
+const FREE_CAPES = new Set(['nova-clasica', 'nova-aurora', 'nova-lava', 'nova-oceano', 'nova-noche', 'nova-bosque',
+  'temp-navidad', 'temp-anio', 'temp-carnaval', 'temp-sanvalentin', 'temp-madres', 'temp-ecuador', 'temp-halloween']);
 
 export class Presence {
   constructor(state, env) {
@@ -237,7 +248,43 @@ export class Presence {
     const u = await this.user(nick);
     const h = await sha256(tok);
     if (!u.h) { u.h = h; u.n = nick; await this.save(u); return u; }
-    return u.h === h ? u : null;
+    // Otras instalaciones del mismo jugador, vinculadas con un código (PC de casa y laptop, por ejemplo).
+    return u.h === h || (Array.isArray(u.hs) && u.hs.includes(h)) ? u : null;
+  }
+  // ---- vincular otra instalación al mismo nick (como el código para entrar en otro dispositivo) ----
+  // La instalación dueña pide un código de 8 letras (10 min, un solo uso); en la otra se escribe y queda vinculada.
+  async linkCode(me, now) {
+    if (this.limited('lc:' + low(me.n), 5, 10 * 60000)) return json({ error: 'slow' }, 429);
+    if (me.lc) await this.st.delete('lk:' + me.lc);
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
+    const code = [...bytes].map((x) => abc[x % abc.length]).join('');
+    await this.st.put('lk:' + code, { n: low(me.n), at: now });
+    me.lc = code;
+    await this.save(me);
+    return json({ code, expiresIn: LINK_MS / 1000 });
+  }
+  async linkClaim(b, now) {
+    const nick = String(b.nick || '');
+    const tok = String(b.token || '');
+    const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!NICKRE.test(nick) || !TOKRE.test(tok)) return json({ error: 'bad_nick' }, 400);
+    if (this.limited('lcl:' + low(nick), 10, 10 * 60000)) return json({ error: 'slow' }, 429);
+    if (!/^[A-Z0-9]{8}$/.test(code)) return json({ error: 'bad_code' }, 400);
+    const c = await this.st.get('lk:' + code);
+    if (!c || c.n !== low(nick) || now - c.at > LINK_MS) return json({ error: 'bad_code' }, 400);
+    await this.st.delete('lk:' + code);
+    const u = await this.user(nick);
+    if (!u.h) return json({ error: 'bad_code' }, 400);
+    const h = await sha256(tok);
+    if (u.lc === code) delete u.lc;
+    if (u.h !== h) {
+      u.hs = (Array.isArray(u.hs) ? u.hs : []).filter((x) => x !== h);
+      u.hs.push(h);
+      while (u.hs.length > MAX_LINKED) u.hs.shift();
+    }
+    await this.save(u);
+    return json({ ok: true, linked: true });
   }
   sockets(nick) {
     try { return typeof this.state.getWebSockets === 'function' ? this.state.getWebSockets(low(nick)) : []; } catch { return []; }
@@ -267,8 +314,137 @@ export class Presence {
       nick: o.n, online: vis, playing: vis && !!o.playing, seen: o.st === 'invisible' ? 0 : o.seen || 0, unread,
       status: vis ? o.st || 'online' : 'offline', smsg: vis ? o.sm || '' : '',
       game: vis && o.playing && a ? a.g || '' : '', hours: a && Number.isInteger(a.h) ? a.h : null,
-      verified: !!o.v, read: (o.r || {})[low(me.n)] || 0, badges: this.badges(o)
+      verified: !!o.v, read: (o.r || {})[low(me.n)] || 0, badges: this.badges(o), cape: this.capeOf(o)
     };
+  }
+  // Capa elegida, si todavía vale (una capa de evento se pierde si ya no tiene la insignia).
+  capeOf(u) {
+    const c = String(u.cp || '');
+    if (FREE_CAPES.has(c)) return c;
+    if (c.startsWith('ev:') && (Array.isArray(u.ev) ? u.ev : []).some((x) => 'ev:' + x.id === c)) return c;
+    return '';
+  }
+  async cosmetic(me, b) {
+    const c = String(b.cape || '');
+    if (c.length > 90 || (c && !FREE_CAPES.has(c) && !(c.startsWith('ev:') && (me.ev || []).some((x) => 'ev:' + x.id === c)))) return json({ error: 'locked' }, 403);
+    if (this.limited('cs:' + low(me.n), 30, 10 * 60000)) return json({ error: 'slow' }, 429);
+    if (c) me.cp = c; else delete me.cp;
+    await this.save(me);
+    this.pushFriends(me, { t: 'profile', nick: me.n });
+    return json({ ok: true, cape: this.capeOf(me) });
+  }
+
+  // ---- chats de grupo: hasta 16 personas, se crean con amigos y cualquiera puede sumar a sus amigos ----
+  async groupsView(me) {
+    const out = [];
+    const ids = Array.isArray(me.gr) ? me.gr : [];
+    const keep = [];
+    for (const id of ids) {
+      const g = await this.st.get('gr:' + id);
+      if (!g || !has(g.m, me.n)) continue;
+      keep.push(id);
+      const last = g.msgs.length ? g.msgs[g.msgs.length - 1] : null;
+      const read = (me.gread || {})[id] || 0;
+      out.push({ id, name: g.n, owner: g.o, members: g.m, unread: g.msgs.filter((x) => x.id > read && low(x.f) !== low(me.n)).length, last: last ? { from: last.f, text: last.t.slice(0, 80), ts: last.ts } : null });
+    }
+    if (keep.length !== ids.length) { me.gr = keep; await this.save(me); }
+    out.sort((x, y) => ((y.last && y.last.ts) || 0) - ((x.last && x.last.ts) || 0));
+    return out;
+  }
+  async group(me, b, now) {
+    const a = String(b.a || '');
+    if (!Array.isArray(me.gr)) me.gr = [];
+    const notify = (g, evt) => { for (const n of g.m) if (low(n) !== low(me.n)) this.push(n, evt); };
+    if (a === 'create') {
+      if (me.gr.length >= MAX_GROUPS) return json({ error: 'too_many_groups' }, 409);
+      if (this.limited('gc:' + low(me.n), 5, 60 * 60000)) return json({ error: 'slow' }, 429);
+      const name = cleanText(b.name, 40);
+      if (!name) return json({ error: 'empty' }, 400);
+      const list = (Array.isArray(b.members) ? b.members : []).map(String).filter((n) => NICKRE.test(n) && has(me.f, n));
+      const m = [me.n];
+      for (const n of list) { const o = await this.user(n); if (!has(m, o.n) && !has(o.b, me.n)) m.push(o.n); }
+      if (m.length < 2) return json({ error: 'need_friends' }, 400);
+      const g = { id: randomId(), n: name, o: me.n, m: m.slice(0, MAX_GROUP_MEMBERS), msgs: [], at: now };
+      await this.st.put('gr:' + g.id, g);
+      for (const n of g.m) {
+        const o = low(n) === low(me.n) ? me : await this.user(n);
+        if (!Array.isArray(o.gr)) o.gr = [];
+        if (o.gr.length >= MAX_GROUPS) { if (o !== me) g.m = without(g.m, n); continue; }
+        o.gr.push(g.id);
+        await this.save(o);
+      }
+      await this.st.put('gr:' + g.id, g);
+      notify(g, { t: 'group', id: g.id, from: me.n });
+      return json({ ok: true, id: g.id });
+    }
+    const id = String(b.id || '');
+    if (!/^[0-9a-f]{16}$/.test(id)) return json({ error: 'no_group' }, 404);
+    const g = await this.st.get('gr:' + id);
+    if (!g || !has(g.m, me.n)) return json({ error: 'no_group' }, 404);
+    if (a === 'send') {
+      const text = String(b.text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 500);
+      if (!text) return json({ error: 'empty' }, 400);
+      if (this.limited('ms:' + low(me.n), 20, 60000)) return json({ error: 'slow' }, 429);
+      const mid = (g.msgs.length ? g.msgs[g.msgs.length - 1].id : 0) + 1;
+      g.msgs.push({ id: mid, f: me.n, t: text, ts: now });
+      while (g.msgs.length > MAX_GROUP_MSGS) g.msgs.shift();
+      await this.st.put('gr:' + id, g);
+      notify(g, { t: 'gmsg', id, from: me.n });
+      return json({ ok: true, id: mid });
+    }
+    if (a === 'poll') {
+      const since = Number(b.since) || 0;
+      const last = g.msgs.length ? g.msgs[g.msgs.length - 1].id : 0;
+      if ((me.gread || {})[id] !== last) { me.gread = { ...(me.gread || {}), [id]: last }; await this.save(me); }
+      const online = [];
+      for (const n of g.m) { const o = await this.user(n); if (this.visible(o, now)) online.push(o.n); }
+      return json({ id, name: g.n, owner: g.o, members: g.m, online, messages: g.msgs.filter((x) => x.id > since) });
+    }
+    if (a === 'add') {
+      const n = String(b.to || '');
+      if (!NICKRE.test(n) || !has(me.f, n)) return json({ error: 'not_friends' }, 403);
+      if (has(g.m, n)) return json({ ok: true });
+      if (g.m.length >= MAX_GROUP_MEMBERS) return json({ error: 'group_full' }, 409);
+      const o = await this.user(n);
+      if (has(o.b, me.n)) return json({ error: 'not_friends' }, 403);
+      if (!Array.isArray(o.gr)) o.gr = [];
+      if (o.gr.length >= MAX_GROUPS) return json({ error: 'too_many_groups' }, 409);
+      g.m.push(o.n); o.gr.push(id);
+      await this.st.put('gr:' + id, g); await this.save(o);
+      notify(g, { t: 'group', id, from: me.n });
+      return json({ ok: true });
+    }
+    if (a === 'rename') {
+      if (low(g.o) !== low(me.n)) return json({ error: 'not_owner' }, 403);
+      const name = cleanText(b.name, 40);
+      if (!name) return json({ error: 'empty' }, 400);
+      g.n = name;
+      await this.st.put('gr:' + id, g);
+      notify(g, { t: 'group', id, from: me.n });
+      return json({ ok: true });
+    }
+    if (a === 'kick') {
+      const n = String(b.to || '');
+      if (low(g.o) !== low(me.n) || low(n) === low(me.n)) return json({ error: 'not_owner' }, 403);
+      if (!has(g.m, n)) return json({ ok: true });
+      g.m = without(g.m, n);
+      const o = await this.user(n);
+      o.gr = (o.gr || []).filter((x) => x !== id);
+      await this.save(o); await this.st.put('gr:' + id, g);
+      this.push(o.n, { t: 'group', id, from: me.n });
+      return json({ ok: true });
+    }
+    if (a === 'leave') {
+      g.m = without(g.m, me.n);
+      me.gr = me.gr.filter((x) => x !== id);
+      await this.save(me);
+      if (!g.m.length) { await this.st.delete('gr:' + id); return json({ ok: true }); }
+      if (low(g.o) === low(me.n)) g.o = g.m[0]; // el grupo pasa al siguiente
+      await this.st.put('gr:' + id, g);
+      notify(g, { t: 'group', id, from: me.n });
+      return json({ ok: true });
+    }
+    return json({ error: 'not_found' }, 404);
   }
   liveInvites(u, now) { return u.inv.filter((x) => now - x.at < INVITE_MS); }
   async partyView(me, now) {
@@ -374,7 +550,10 @@ export class Presence {
     if (!prof || low(prof.name) !== low(nick)) return json({ error: 'not_verified' }, 403);
     const u = await this.user(nick);
     u.n = prof.name; // mayúsculas reales del nick
-    u.h = ch.th; // esta instalación pasa a ser la dueña del nick (si alguien lo había tomado antes, lo pierde)
+    // Esta instalación pasa a ser la dueña del nick: si alguien lo había tomado antes, lo pierde,
+    // y también las instalaciones que esa persona hubiera vinculado.
+    if (u.h !== ch.th) u.hs = [];
+    u.h = ch.th;
     u.v = true;
     await this.save(u);
     return json({ ok: true, verified: true });
@@ -435,6 +614,15 @@ export class Presence {
     const op = url.pathname.slice(1);
     const now = Date.now();
     if (op === '__online') return json({ online: await this.onlineList(now) });
+    if (op === '__capes') {
+      const capes = {};
+      for (const n of String(url.searchParams.get('nicks') || '').split(',').filter((x) => NICKRE.test(x)).slice(0, 40)) {
+        const u = await this.user(n);
+        const c = u.h ? this.capeOf(u) : '';
+        if (c) capes[u.n] = c;
+      }
+      return json({ capes });
+    }
     if (op === '__signups') return this.signupList(String(url.searchParams.get('event') || ''));
     if (op === 'ws') return this.openSocket(request, url);
     let b = {};
@@ -443,6 +631,7 @@ export class Presence {
     if (!OPS.has(op)) return json({ error: 'not_found' }, 404);
     if (op === 'challenge') return this.challenge(b);
     if (op === 'verify') return this.verify(b);
+    if (op === 'linkclaim') return this.linkClaim(b, now);
     const me = await this.auth(b);
     if (!me) return json({ error: NICKRE.test(String(b.nick || '')) && (await this.user(String(b.nick))).v ? 'verified_owner' : 'auth' }, 401);
 
@@ -468,7 +657,8 @@ export class Presence {
       friends.sort((x, y) => (y.online - x.online) || x.nick.localeCompare(y.nick));
       return json({
         friends, incoming: me.i, outgoing: me.o, blocked: me.b, now,
-        me: { verified: !!me.v, status: me.st || 'online', smsg: me.sm || '', badges: this.badges(me) },
+        me: { verified: !!me.v, status: me.st || 'online', smsg: me.sm || '', badges: this.badges(me), cape: this.capeOf(me), linked: Array.isArray(me.hs) ? me.hs.length : 0 },
+        groups: await this.groupsView(me),
         invites: this.liveInvites(me, now), party: await this.partyView(me, now), partyInvites: me.pi.filter((x) => now - x.at < INVITE_MS)
       });
     }
@@ -484,8 +674,20 @@ export class Presence {
     }
 
     if (op === 'party') return this.party(me, b, now);
+    if (op === 'group') return this.group(me, b, now);
+    if (op === 'cosmetic') return this.cosmetic(me, b);
     if (op === 'signup' || op === 'signups') return this.signups(me, { ...b, op }, now);
     if (op === 'played') return this.played(me, b, now);
+    if (op === 'linkcode') return this.linkCode(me, now);
+    if (op === 'unlinkall') {
+      // Solo la instalación dueña puede quitar las demás (por ejemplo, si perdiste la laptop).
+      if (me.h !== (await sha256(String(b.token || '')))) return json({ error: 'not_owner' }, 403);
+      const n = Array.isArray(me.hs) ? me.hs.length : 0;
+      me.hs = [];
+      if (me.lc) { await this.st.delete('lk:' + me.lc); delete me.lc; }
+      await this.save(me);
+      return json({ ok: true, removed: n });
+    }
     if (op === 'dismiss') {
       const id = String(b.id || '');
       me.inv = me.inv.filter((x) => x.id !== id);
@@ -725,6 +927,14 @@ export default {
       if (!(await allow(request, env, 'stats', 60, 60000))) return tooMany();
       const { total, day, week } = await stats(env);
       return json({ total, day, week });
+    }
+    // Capas públicas por nick (para que Nova Client las dibuje dentro del juego). Solo el id de la capa.
+    if (request.method === 'GET' && url.pathname === '/capes') {
+      if (!(await allow(request, env, 'capes', 60, 60000))) return tooMany();
+      if (!env.PRESENCE) return json({ capes: {} });
+      const nicks = String(url.searchParams.get('nicks') || '').split(',').filter((n) => NICKRE.test(n)).slice(0, 40);
+      const stub = env.PRESENCE.get(env.PRESENCE.idFromName('global'));
+      return stub.fetch(new Request(`https://presence/__capes?nicks=${encodeURIComponent(nicks.join(','))}`, { method: 'GET' }));
     }
     if (request.method === 'GET' && url.pathname === '/online') {
       const st = await adminStatus(request, env);

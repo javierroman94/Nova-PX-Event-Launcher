@@ -67,6 +67,16 @@
       var l = document.querySelector('[data-file="linux"]');
       if (l) l.textContent = 'Archivo portable (' + mb(appImage) + ').';
     }
+    // Mac (.dmg por procesador): solo aparece si la publicación lo trae.
+    ['arm64', 'x64'].forEach(function (arch) {
+      var dmg = find(new RegExp('^Nova-PX-Event-Launcher-\\d+\\.\\d+\\.\\d+-mac-' + arch + '\\.dmg$'));
+      var card = document.querySelector('[data-download="mac-' + arch + '"]');
+      if (!card || !dmg) return;
+      card.href = dmg.browser_download_url;
+      card.hidden = false;
+      var f = document.querySelector('[data-file="mac-' + arch + '"]');
+      if (f) f.textContent = 'Instalador .dmg (' + mb(dmg) + ').';
+    });
     var rel = document.querySelector('[data-release]');
     if (rel && RELEASE_URL.test(String(data.html_url))) rel.href = data.html_url;
   }).catch(function () {

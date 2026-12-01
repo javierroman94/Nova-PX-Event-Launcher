@@ -17,6 +17,8 @@ const crypto = require('crypto');
 let mclcCache = null;
 const precarga = require('./lib/precarga');
 const reparar = require('./lib/reparar-perfil');
+const estadisticas = require('./lib/estadisticas');
+const almacenamiento = require('./lib/almacenamiento');
 const redPrivada = require('./lib/red-privada');
 // Límite de velocidad (Ajustes → Descargas). Se guarda aquí para no leer el archivo de ajustes en cada trozo.
 let downloadLimit = 0;
@@ -71,6 +73,7 @@ const config = JSON.parse(
 );
 const GAME_DIR = path.join(app.getPath('appData'), config.gameFolderName);
 const RUNTIME_DIR = path.join(GAME_DIR, 'runtime');
+const STATS_FILE = path.join(app.getPath('userData'), 'estadisticas.json');
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
 const KEYS_FILE = path.join(app.getPath('userData'), 'unlock.json');
 const ACCOUNT_FILE = path.join(app.getPath('userData'), 'account.json');
@@ -87,6 +90,7 @@ let launching = false;
 let currentTarget = null; // qué se está jugando: { kind: 'event' | 'pack', title, icon }
 let gameStartedAt = 0;
 let gamePackId = ''; // perfil en juego, para sumarle su tiempo jugado
+let gameLabel = { name: '', kind: 'pack' }; // para las estadísticas
 let pendingClose = null; // resultado de la última partida, por si la ventana estaba cerrada
 let pendingSkin = null; // skin elegida en el selector, aún sin subir a Mojang
 let lastProfile = null;
@@ -631,10 +635,12 @@ function setupUpdater() {
     setUpdate({ state: 'dev' });
     return;
   }
-  updater().autoDownload = true;
-  updater().autoInstallOnAppQuit = true;
+  // En Mac la app no va firmada por Apple y macOS no deja que se instale sola: se avisa y se baja de la web.
+  const manual = process.platform === 'darwin';
+  updater().autoDownload = !manual;
+  updater().autoInstallOnAppQuit = !manual;
   updater().on('checking-for-update', () => setUpdate({ state: 'checking' }));
-  updater().on('update-available', (i) => setUpdate({ state: 'downloading', version: i.version, percent: 0 }));
+  updater().on('update-available', (i) => setUpdate(manual ? { state: 'manual', version: i.version } : { state: 'downloading', version: i.version, percent: 0 }));
   updater().on('download-progress', (p) =>
     setUpdate({ state: 'downloading', version: updateState.version, percent: Math.round(p.percent) })
   );
@@ -744,6 +750,7 @@ ipcMain.handle('update:check', async () => {
   return updateState;
 });
 ipcMain.handle('update:install', () => {
+  if (updateState.state === 'manual') { openExternalLink('https://novapx.pages.dev/#descargar', mainWindow).catch(() => {}); return; }
   if (updateState.state !== 'ready') throw new Error('Todavía no hay una actualización descargada.');
   if (launching) throw new Error('Cierra Minecraft antes de actualizar el launcher.');
   updater().quitAndInstall();
@@ -1572,7 +1579,7 @@ async function presenceCall(op, body = {}, ms = 6000) {
 // El Worker comprueba con el manifest del repositorio que el evento existe y su cupo; aquí solo se pasa el id.
 const SIGNUP_ERRORS = {
   full: 'El cupo del evento ya está lleno.', closed: 'La inscripción de este evento está cerrada.', no_event: 'Este evento ya no está disponible.',
-  slow: 'Espera un momento antes de volver a intentarlo.', auth: 'Ese nick ya lo usa otra instalación. Entra con tu cuenta premium para verificarlo.',
+  slow: 'Espera un momento antes de volver a intentarlo.', auth: 'Ese nick ya lo usa otra instalación. Si es tuya, vincúlala desde Amigos; si eres premium, inicia sesión con Microsoft.',
   verified_owner: 'Ese nick está verificado por otra cuenta premium.', network: 'No se pudo conectar. Revisa tu internet.', no_session: 'Inicia sesión para inscribirte.',
   secure_storage_unavailable: 'Activa el llavero seguro del sistema para inscribirte.', disabled: 'La inscripción no está disponible en este launcher.'
 };
@@ -1587,14 +1594,14 @@ function signupView(d) {
 ipcMain.handle('event:signupState', async () => {
   const ev = await currentEventId();
   if (!ev.id || !ev.signup) return { available: false };
-  const r = await presenceCall('signups', { event: ev.id });
+  const r = await amigos.call('signups', { event: ev.id });
   if (!r.ok) return { available: true, error: SIGNUP_ERRORS[r.error] || 'No se pudo consultar la inscripción.' };
   return { available: true, ...signupView(r.data) };
 });
 ipcMain.handle('event:signup', async (_e, join) => {
   const ev = await currentEventId();
   if (!ev.id || !ev.signup) throw new Error('Este evento no tiene inscripción.');
-  const r = await presenceCall('signup', { event: ev.id, join: join !== false });
+  const r = await amigos.call('signup', { event: ev.id, join: join !== false });
   if (!r.ok) throw new Error(SIGNUP_ERRORS[r.error] || 'No se pudo completar la inscripción.');
   return { available: true, ...signupView(r.data) };
 });
@@ -1602,7 +1609,7 @@ ipcMain.handle('event:signup', async (_e, join) => {
 async function recordEventPlayed() {
   try {
     const ev = await currentEventId();
-    if (ev.id) await presenceCall('played', { event: ev.id });
+    if (ev.id) await amigos.call('played', { event: ev.id });
   } catch {}
 }
 ipcMain.handle('admin:signups', async () => {
@@ -1618,7 +1625,9 @@ const FRIEND_ERRORS = {
   secure_storage_unavailable: 'Activa el llavero seguro del sistema para usar amigos; el token no se guarda sin cifrado.',
   no_session: 'Inicia sesión para usar amigos.',
   network: 'No se pudo conectar. Revisa tu internet e inténtalo de nuevo.',
-  auth: 'Ese nick ya lo usa otra instalación del launcher.',
+  auth: 'Ese nick ya lo usa otra instalación del launcher. Si es tuya, en ese PC abre Amigos → «Vincular otro PC» y escribe aquí el código.',
+  bad_code: 'Ese código no es válido o ya venció.',
+  not_owner: 'Solo quien lo creó (o el PC donde empezaste a usar tu nick) puede hacer eso.',
   bad_nick: 'El nick debe tener de 3 a 16 caracteres (letras, números o guion bajo) y no ser el tuyo.',
   already: 'Ya son amigos.',
   full: 'Llegaste al máximo de amigos.',
@@ -1633,7 +1642,9 @@ const FRIEND_ERRORS = {
   not_leader: 'Solo el líder de la party puede hacer eso.',
   in_party: 'Ya estás en una party. Sal de ella primero.',
   no_party: 'Esa party ya no existe.',
-  party_full: 'La party está llena (máximo 8 personas).'
+  party_full: 'La party está llena (máximo 8 personas).',
+  no_group: 'Ese grupo ya no existe.', group_full: 'El grupo está lleno (máximo 16 personas).', too_many_groups: 'Llegaste al máximo de grupos (20).',
+  need_friends: 'Elige al menos un amigo para el grupo.', locked: 'Esa capa todavía no la tienes.'
 };
 const friendError = (code) => FRIEND_ERRORS[code] || 'No se pudo completar la acción.';
 const friendFail = (r) => { throw new Error(friendError(r.error)); };
@@ -1673,12 +1684,12 @@ ipcMain.handle('friends:list', async () => {
   const r = await amigos.call('sync', { playing: launching, act: presenceActivity() });
   // Aunque el servidor falle, la tarjeta «tú» muestra tu nick y tu skin, no la de otro jugador.
   const me = { nick: session.name, premium: session.mode === 'premium' };
-  if (!r.ok) return { ...base, reachable: false, error: FRIEND_ERRORS[r.error] || '', me };
+  if (!r.ok) return { ...base, reachable: false, error: FRIEND_ERRORS[r.error] || '', errorCode: String(r.error || '').slice(0, 30), me };
   const d = r.data;
   amigos.afterSync(d);
   return {
     ...base, friends: d.friends || [], incoming: d.incoming || [], outgoing: d.outgoing || [], now: d.now,
-    blocked: d.blocked || [], invites: d.invites || [], party: d.party || null, partyInvites: d.partyInvites || [],
+    blocked: d.blocked || [], invites: d.invites || [], party: d.party || null, partyInvites: d.partyInvites || [], groups: Array.isArray(d.groups) ? d.groups.slice(0, 20) : [],
     me: { ...(d.me || {}), ...me }, muted: readSettings().mutedFriends || []
   };
 });
@@ -1698,6 +1709,31 @@ ipcMain.handle('chat:send', async (_e, to, text) => {
 ipcMain.handle('chat:poll', async (_e, who, since) => {
   const r = await amigos.call('poll', { with: String(who || ''), since: Number(since) || 0 }, 5000);
   return r.ok ? { ...r.data, me: session.name } : friendFail(r);
+});
+
+// Chats de grupo (idea de OneClient). El Worker comprueba que seas miembro y que solo sumes a tus amigos.
+const GROUP_ACTIONS = ['create', 'send', 'poll', 'add', 'kick', 'rename', 'leave'];
+const NICK_RE = /^[A-Za-z0-9_]{3,16}$/;
+ipcMain.handle('friends:cape', async (_e, cape) => {
+  const c = String(cape || '').slice(0, 90);
+  if (c && !/^(nova-[a-z]+|temp-[a-z]+|ev:[a-z0-9][a-z0-9-]{2,79})$/.test(c)) throw new Error('Esa capa no existe.');
+  const r = await amigos.call('cosmetic', { cape: c });
+  if (!r.ok) friendFail(r);
+  return { cape: String(r.data.cape || '') };
+});
+ipcMain.handle('group:action', async (_e, a, p = {}) => {
+  if (!GROUP_ACTIONS.includes(a)) throw new Error('Acción no válida.');
+  const q = p && typeof p === 'object' ? p : {};
+  const body = { a };
+  if (a !== 'create') { if (!/^[0-9a-f]{16}$/.test(String(q.id || ''))) throw new Error('Ese grupo ya no existe.'); body.id = q.id; }
+  if (a === 'create' || a === 'rename') body.name = String(q.name || '').slice(0, 40);
+  if (a === 'create') body.members = (Array.isArray(q.members) ? q.members : []).map(String).filter((n) => NICK_RE.test(n)).slice(0, 15);
+  if (a === 'add' || a === 'kick') { if (!NICK_RE.test(String(q.to || ''))) throw new Error('Nick no válido.'); body.to = q.to; }
+  if (a === 'send') body.text = String(q.text || '').slice(0, 500);
+  if (a === 'poll') body.since = Number(q.since) || 0;
+  const r = await amigos.call('group', body, a === 'poll' ? 5000 : undefined);
+  if (!r.ok) friendFail(r);
+  return a === 'poll' ? { ...r.data, me: session.name } : r.data;
 });
 
 /* ---------- modo administrador (token de GitHub) ---------- */
@@ -2949,6 +2985,36 @@ ipcMain.handle('system:storage', async () => {
   return out.sort((a, b) => b.bytes - a.bytes).slice(0, 8);
 });
 
+// Liberar espacio: qué se puede borrar sin tocar nada en uso (perfiles instalados ni el evento actual).
+async function storageCtx() {
+  const keep = new Set(readModpacks().map((e) => instanceId({ event: { id: e.id } })));
+  try { keep.add(instanceId(await loadData('manifest'))); } catch { keep.add('evento'); }
+  return { gameDir: GAME_DIR, userData: app.getPath('userData'), keepInstances: keep };
+}
+ipcMain.handle('storage:analyze', async () => {
+  const groups = await almacenamiento.analizar(await storageCtx());
+  let web = 0;
+  try { web = await require('electron').session.defaultSession.getCacheSize(); } catch {}
+  return [...groups.map((g) => ({ key: g.key, label: g.label, detail: g.detail, safe: g.safe, bytes: g.bytes,
+    items: g.items.slice(0, 200).map((i) => ({ name: i.name, bytes: i.bytes, worlds: i.worlds || 0 })) })),
+  { key: 'cache-web', label: 'Caché de imágenes del launcher', detail: 'Portadas e imágenes; se vuelven a bajar al verlas.', safe: true, bytes: web, items: [] }];
+});
+ipcMain.handle('storage:clean', async (_e, key, names) => {
+  if (launching || installingPack || preloadJob) throw new Error('Espera a que termine la partida o la descarga en curso.');
+  const k = String(key || '');
+  if (k === 'cache-web') {
+    let before = 0;
+    try { before = await require('electron').session.defaultSession.getCacheSize(); await require('electron').session.defaultSession.clearCache(); } catch {}
+    return { borrados: 1, bytes: before };
+  }
+  if (!['cache-eventos', 'registros', 'huerfanas'].includes(k)) throw new Error('No sé qué limpiar.');
+  const list = Array.isArray(names) ? names.map((n) => String(n).slice(0, 200)).slice(0, 500) : null;
+  if (k === 'huerfanas' && !list) throw new Error('Elige qué carpetas borrar.');
+  const r = await almacenamiento.limpiar(k, list, await storageCtx());
+  pushLog('launcher', `[Nova] Liberar espacio (${k}): ${r.borrados} elementos, ${Math.round(r.bytes / 1048576)} MB.`);
+  return r;
+});
+
 // «Sincronizar perfiles»: quita los ajustes propios (RAM, ventana, Java) de todos los perfiles para que usen los globales.
 ipcMain.handle('modpacks:syncSettings', () => {
   const list = readModpacks();
@@ -3043,6 +3109,7 @@ ipcMain.handle('modpacks:serverStatus', async (_e, id) => {
 });
 
 // Servidores recomendados de Inicio (data/launcher.json, firmado). Solo se puede hacer ping a los de esa lista.
+ipcMain.handle('stats:get', (_e, rango) => estadisticas.resumen(estadisticas.leer(STATS_FILE), { totalHistorico: readSettings().playSeconds, rango: [7, 30, 90].includes(Number(rango)) ? Number(rango) : 30 }));
 ipcMain.handle('reco-servers:list', () => (remoteCfg.servers || []).map((x, i) => ({ i, name: x.name, address: x.address, description: x.description || '', mc: x.mc || '' })));
 ipcMain.handle('reco-servers:ping', async (_e, i) => {
   const x = (remoteCfg.servers || [])[Number.isInteger(i) ? i : -1];
@@ -3946,6 +4013,8 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
           const current = readSettings();
           writeSettings({ ...current, playSeconds: current.playSeconds + seconds });
         } catch {}
+        // Estadísticas (sesiones, racha y gráficos).
+        try { estadisticas.guardar(STATS_FILE, estadisticas.registrar(estadisticas.leer(STATS_FILE), { start: Date.now() - seconds * 1000, secs: seconds, name: gameLabel.name, kind: gameLabel.kind })); } catch {}
         // Y al perfil que se jugó (Inicio muestra «últimas dos semanas» y el total).
         if (gamePackId) {
           const id = gamePackId;
@@ -3991,6 +4060,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
     try { if (currentRunDir && child.pid) modsPx.markRunGame(currentRunDir, child.pid); } catch {}
     gameStartedAt = Date.now();
     gamePackId = pack ? pack.id : '';
+    gameLabel = pack ? { name: pack.title || pack.name || 'Modpack', kind: 'pack' } : { name: (manifest.event && manifest.event.name) || 'Evento', kind: 'event' };
     currentTarget = pack
       ? { kind: 'pack', title: pack.title, icon: pack.icon || '' }
       : { kind: 'event', title: (manifest.event && manifest.event.name) || 'Evento', icon: '' };

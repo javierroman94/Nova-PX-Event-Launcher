@@ -15,7 +15,7 @@ assert.strictEqual(admin.mergeManifest(cur, { signup: null }).event.signup, unde
 assert.deepStrictEqual(admin.mergeManifest(cur, { name: 'Y' }).event.signup, { cap: 10 }, 'sin tocarla se conserva');
 assert.deepStrictEqual(admin.sanitizeEventLibrary([{ id: 'a', name: 'A', signup: { cap: 5 } }])[0].signup, { cap: 5 });
 const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-assert.match(main, /presenceCall\('signup', \{ event: ev\.id, join: join !== false \}\)/);
+assert.match(main, /amigos\.call\('signup', \{ event: ev\.id, join: join !== false \}\)/);
 assert.match(main, /if \(!pack\) recordEventPlayed\(\);/);
 assert.strictEqual(require('../lib/permisos').CANALES['admin:signups'], 'eventos');
 console.log('inscripcion: ok');
