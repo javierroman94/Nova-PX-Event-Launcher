@@ -259,6 +259,8 @@ contextBridge.exposeInMainWorld('api', {
   novaUpdate: (id) => ipcRenderer.invoke('nova:update', id),
   novaSetMode: (id, mode) => ipcRenderer.invoke('nova:setMode', id, mode),
   chatTyping: (to) => ipcRenderer.invoke('chat:typing', to),
+  groupAction: (a, p) => ipcRenderer.invoke('group:action', String(a || ''), p && typeof p === 'object' ? p : {}),
+  setCape: (cape) => ipcRenderer.invoke('friends:cape', typeof cape === 'string' ? cape.slice(0, 90) : ''),
   onFriendsEvent: (cb) => ipcRenderer.on('friends:event', (_e, d) => cb(d)),
   onFriendsOpen: (cb) => ipcRenderer.on('friends:open', (_e, d) => cb(d)),
 

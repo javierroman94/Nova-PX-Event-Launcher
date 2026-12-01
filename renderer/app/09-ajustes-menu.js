@@ -453,6 +453,7 @@ $('friends-form').addEventListener('submit', async (e) => {
 
 // Ventana de chat: se actualiza al instante con los avisos en tiempo real y, por si acaso, cada pocos segundos.
 let chatWith = null;
+let chatGroup = null; // { id, name } cuando el chat es de un grupo
 let chatSince = 0;
 let chatTimer = null;
 let chatTypingTimer = null;
@@ -475,6 +476,7 @@ function chatBubble(m, me) {
   const mine = m.f.toLowerCase() === String(me).toLowerCase();
   const b = el('div', mine ? 'chat-msg mine' : 'chat-msg');
   b.dataset.id = String(m.id);
+  if (chatGroup && !mine) b.append(el('small', 'chat-from', m.f));
   b.append(chatText(m.t), el('small', 'chat-time muted', new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
   return b;
 }
@@ -487,6 +489,7 @@ function paintSeen(read) {
 }
 async function chatPoll() {
   if (!chatWith) return;
+  if (chatGroup) return groupPoll();
   try {
     const r = await window.api.chatPoll(chatWith, chatSince);
     if (!chatWith) return;
@@ -499,7 +502,47 @@ async function chatPoll() {
     $('chat-status').textContent = r.playing ? 'Jugando' : r.online ? STATUS_LABEL[r.status] || 'En línea' : 'Desconectado'; $('chat-status').dataset.on = r.online || r.playing ? '1' : '0';
   } catch (e) { $('chat-status').textContent = cleanError(e); }
 }
+// Chat de grupo: mismo cuadro de chat, con el nombre de quien escribe y los miembros conectados.
+async function groupPoll() {
+  const gr = chatGroup;
+  try {
+    const r = await window.api.groupAction('poll', { id: gr.id, since: chatSince });
+    if (chatGroup !== gr) return;
+    const log = $('chat-log');
+    const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+    if (r.messages && r.messages.length) log.querySelector('.chat-empty')?.remove();
+    (r.messages || []).forEach((m) => { log.append(chatBubble(m, r.me)); chatSince = Math.max(chatSince, m.id); });
+    if (r.messages && r.messages.length && atEnd) log.scrollTop = log.scrollHeight;
+    gr.members = r.members || []; gr.owner = r.owner || '';
+    $('chat-name').textContent = r.name || gr.name;
+    const on = (r.online || []).length;
+    $('chat-status').textContent = `${(r.members || []).length} personas · ${on} en línea`;
+    $('chat-status').dataset.on = on > 1 ? '1' : '0';
+  } catch (e) { $('chat-status').textContent = cleanError(e); }
+}
+function openGroupChat(gr) {
+  chatGroup = { id: gr.id, name: gr.name, members: gr.members || [], owner: gr.owner || '' };
+  chatWith = `g:${gr.id}`;
+  chatSince = 0;
+  $('chat-name').textContent = gr.name;
+  $('chat-status').textContent = `${(gr.members || []).length} personas`;
+  const face = el('span', 'chat-group-face', '👥');
+  $('chat-face').replaceChildren(face);
+  $('chat-log').replaceChildren(el('p', 'muted chat-empty', 'Aquí empieza el grupo. Los mensajes se guardan unos días en el servidor del launcher.'));
+  $('chat-input').value = '';
+  $('chat-typing').textContent = '';
+  $('chat-emojis').hidden = true;
+  $('chat-group-menu').hidden = false;
+  if (!$('chat-modal').open) $('chat-modal').showModal();
+  clearInterval(chatTimer);
+  groupPoll().then(() => { $('chat-log').scrollTop = $('chat-log').scrollHeight; });
+  chatTimer = setInterval(groupPoll, 8000);
+  setTimeout(() => $('chat-input').focus(), 50);
+}
+window.openGroupChat = openGroupChat;
 function openChat(f) {
+  chatGroup = null;
+  $('chat-group-menu').hidden = true;
   chatWith = f.nick;
   chatSince = 0;
   $('chat-name').textContent = f.nick;
@@ -518,7 +561,8 @@ function openChat(f) {
 }
 // Avisos en tiempo real que llegan desde app/11-amigos.js
 window.chatOnEvent = (evt) => {
-  if (!chatWith || !evt || String(evt.from).toLowerCase() !== chatWith.toLowerCase()) return false;
+  if (chatGroup && evt && (evt.t === 'gmsg' || evt.t === 'group') && evt.id === chatGroup.id) { groupPoll(); return true; }
+  if (!chatWith || chatGroup || !evt || String(evt.from).toLowerCase() !== chatWith.toLowerCase()) return false;
   if (evt.t === 'msg' || evt.t === 'read') { chatPoll(); return true; }
   if (evt.t === 'typing') {
     $('chat-typing').textContent = `${chatWith} está escribiendo…`;
@@ -528,7 +572,8 @@ window.chatOnEvent = (evt) => {
   }
   return false;
 };
-window.chatWithNick = () => chatWith;
+window.chatWithNick = () => (chatGroup ? null : chatWith);
+window.chatGroupId = () => (chatGroup ? chatGroup.id : '');
 CHAT_EMOJIS.forEach((em) => {
   const b = el('button', 'ghost', em);
   b.type = 'button';
@@ -542,12 +587,12 @@ CHAT_EMOJIS.forEach((em) => {
 });
 $('chat-emoji').addEventListener('click', () => { $('chat-emojis').hidden = !$('chat-emojis').hidden; });
 $('chat-input').addEventListener('input', () => {
-  if (!chatWith || Date.now() - chatTypingSent < 2500) return;
+  if (!chatWith || chatGroup || Date.now() - chatTypingSent < 2500) return;
   chatTypingSent = Date.now();
   window.api.chatTyping(chatWith).catch(() => {});
 });
 $('chat-close').addEventListener('click', () => $('chat-modal').close());
-$('chat-modal').addEventListener('close', () => { clearInterval(chatTimer); chatWith = null; renderFriends(); });
+$('chat-modal').addEventListener('close', () => { clearInterval(chatTimer); chatWith = null; chatGroup = null; renderFriends(); });
 $('chat-modal').addEventListener('click', (e) => { if (e.target === $('chat-modal')) $('chat-modal').close(); });
 $('chat-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -556,7 +601,8 @@ $('chat-form').addEventListener('submit', async (e) => {
   $('chat-input').value = '';
   $('chat-emojis').hidden = true;
   try {
-    await window.api.chatSend(chatWith, text);
+    if (chatGroup) await window.api.groupAction('send', { id: chatGroup.id, text });
+    else await window.api.chatSend(chatWith, text);
     await chatPoll();
     $('chat-log').scrollTop = $('chat-log').scrollHeight;
   } catch (err) { toast(cleanError(err), 'error'); $('chat-input').value = text; }

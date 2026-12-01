@@ -1362,6 +1362,7 @@
           <p id="fr-note" class="muted" role="status"></p>
           <div id="fr-inbox" class="fr-inbox"></div>
           <div id="fr-party" class="fr-box fr-party"></div>
+          <div id="fr-groups" class="fr-box fr-groups"></div>
         </aside>
         <div class="fr-main">
           <div class="fr-tools"><input id="fr-search" class="events-search" type="search" placeholder="Buscar entre tus amigos…" aria-label="Buscar amigo" autocomplete="off" /><span id="fr-count" class="muted"></span></div>
@@ -1763,7 +1764,7 @@
   <script src="skins.js"></script>
   <!-- Asistente de primer uso -->
     <dialog id="chat-modal" class="chat-dialog" aria-label="Chat con un amigo">
-    <div class="chat-head"><span id="chat-face" class="chat-face"></span><div class="chat-who"><b id="chat-name" class="pii"></b><small id="chat-status" class="muted"></small></div><button type="button" id="chat-close" class="ghost chat-x" aria-label="Cerrar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="chat-head"><span id="chat-face" class="chat-face"></span><div class="chat-who"><b id="chat-name" class="pii"></b><small id="chat-status" class="muted"></small></div><button type="button" id="chat-group-menu" class="ghost chat-x" aria-label="Opciones del grupo" title="Miembros y opciones del grupo" hidden>⋯</button><button type="button" id="chat-close" class="ghost chat-x" aria-label="Cerrar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div id="chat-log" class="chat-log" role="log" aria-live="polite"></div>
     <div id="chat-typing" class="chat-typing muted" aria-live="polite"></div>
     <div id="chat-emojis" class="chat-emojis" hidden></div>

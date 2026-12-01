@@ -4277,3 +4277,17 @@ main > .page.active { width: 100%; }
 .fs-head { display: flex; justify-content: space-between; gap: 10px; }
 .fs-size { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 700; }
 .fs-items { display: grid; gap: 4px; max-height: 180px; overflow: auto; font-size: 13px; }
+
+/* Chats de grupo */
+.fr-groups { display: grid; gap: 6px; }
+.fr-groups[hidden] { display: none; }
+.fr-groups-head { display: flex; align-items: center; justify-content: space-between; }
+.fr-groups-head h3 { margin: 0; font-size: 14px; }
+.fr-group-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, .04); border: 1px solid transparent; text-align: left; color: inherit; }
+.fr-group-row:hover { border-color: rgba(255, 255, 255, .14); }
+.fr-group-txt { display: grid; min-width: 0; flex: 1; }
+.fr-group-txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-group-face { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 22%, transparent); font-size: 18px; flex: none; }
+.chat-from { display: block; font-size: 11px; font-weight: 700; color: var(--accent); margin-bottom: 2px; }
+.fr-group-member { display: flex; align-items: center; gap: 8px; }
+.fr-group-member button { margin-left: auto; }

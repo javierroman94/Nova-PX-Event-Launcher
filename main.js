@@ -1637,7 +1637,9 @@ const FRIEND_ERRORS = {
   not_leader: 'Solo el líder de la party puede hacer eso.',
   in_party: 'Ya estás en una party. Sal de ella primero.',
   no_party: 'Esa party ya no existe.',
-  party_full: 'La party está llena (máximo 8 personas).'
+  party_full: 'La party está llena (máximo 8 personas).',
+  no_group: 'Ese grupo ya no existe.', group_full: 'El grupo está lleno (máximo 16 personas).', too_many_groups: 'Llegaste al máximo de grupos (20).',
+  need_friends: 'Elige al menos un amigo para el grupo.', not_owner: 'Solo quien creó el grupo puede hacer eso.', locked: 'Esa capa todavía no la tienes.'
 };
 const friendError = (code) => FRIEND_ERRORS[code] || 'No se pudo completar la acción.';
 const friendFail = (r) => { throw new Error(friendError(r.error)); };
@@ -1682,7 +1684,7 @@ ipcMain.handle('friends:list', async () => {
   amigos.afterSync(d);
   return {
     ...base, friends: d.friends || [], incoming: d.incoming || [], outgoing: d.outgoing || [], now: d.now,
-    blocked: d.blocked || [], invites: d.invites || [], party: d.party || null, partyInvites: d.partyInvites || [],
+    blocked: d.blocked || [], invites: d.invites || [], party: d.party || null, partyInvites: d.partyInvites || [], groups: Array.isArray(d.groups) ? d.groups.slice(0, 20) : [],
     me: { ...(d.me || {}), ...me }, muted: readSettings().mutedFriends || []
   };
 });
@@ -1702,6 +1704,24 @@ ipcMain.handle('chat:send', async (_e, to, text) => {
 ipcMain.handle('chat:poll', async (_e, who, since) => {
   const r = await amigos.call('poll', { with: String(who || ''), since: Number(since) || 0 }, 5000);
   return r.ok ? { ...r.data, me: session.name } : friendFail(r);
+});
+
+// Chats de grupo (idea de OneClient). El Worker comprueba que seas miembro y que solo sumes a tus amigos.
+const GROUP_ACTIONS = ['create', 'send', 'poll', 'add', 'kick', 'rename', 'leave'];
+const NICK_RE = /^[A-Za-z0-9_]{3,16}$/;
+ipcMain.handle('group:action', async (_e, a, p = {}) => {
+  if (!GROUP_ACTIONS.includes(a)) throw new Error('Acción no válida.');
+  const q = p && typeof p === 'object' ? p : {};
+  const body = { a };
+  if (a !== 'create') { if (!/^[0-9a-f]{16}$/.test(String(q.id || ''))) throw new Error('Ese grupo ya no existe.'); body.id = q.id; }
+  if (a === 'create' || a === 'rename') body.name = String(q.name || '').slice(0, 40);
+  if (a === 'create') body.members = (Array.isArray(q.members) ? q.members : []).map(String).filter((n) => NICK_RE.test(n)).slice(0, 15);
+  if (a === 'add' || a === 'kick') { if (!NICK_RE.test(String(q.to || ''))) throw new Error('Nick no válido.'); body.to = q.to; }
+  if (a === 'send') body.text = String(q.text || '').slice(0, 500);
+  if (a === 'poll') body.since = Number(q.since) || 0;
+  const r = await amigos.call('group', body, a === 'poll' ? 5000 : undefined);
+  if (!r.ok) friendFail(r);
+  return a === 'poll' ? { ...r.data, me: session.name } : r.data;
 });
 
 /* ---------- modo administrador (token de GitHub) ---------- */

@@ -386,10 +386,111 @@ function paintFriendsPage() {
   paintMe(r);
   paintInbox(r);
   paintParty(r);
+  paintGroups(r);
   paintList(r);
   paintBlocked(r);
 }
 window.friendsShow = () => { paintFriendsPage(); friendsRefresh(); };
+
+/* ---------- chats de grupo ---------- */
+function paintGroups(r) {
+  const box = $('fr-groups');
+  box.hidden = !r.loggedIn;
+  box.replaceChildren();
+  const head = el('div', 'fr-groups-head');
+  const nuevo = el('button', 'fr-small', '＋ Nuevo grupo');
+  nuevo.type = 'button';
+  nuevo.addEventListener('click', () => newGroupDialog(r));
+  head.append(el('h3', '', '💬 Grupos'), nuevo);
+  box.append(head);
+  const list = Array.isArray(r.groups) ? r.groups : [];
+  if (!list.length) { box.append(el('p', 'muted fr-small', 'Crea un grupo para hablar con varios amigos a la vez, por ejemplo tu equipo del evento.')); return; }
+  list.forEach((gr) => {
+    const row = el('button', 'fr-group-row');
+    row.type = 'button';
+    const txt = el('span', 'fr-group-txt');
+    txt.append(el('b', '', gr.name), el('small', 'muted', gr.last ? `${gr.last.from}: ${gr.last.text}` : `${gr.members.length} personas`));
+    row.append(el('span', 'chat-group-face', '👥'), txt);
+    if (gr.unread) row.append(el('span', 'nav-badge', String(gr.unread)));
+    row.addEventListener('click', () => window.openGroupChat(gr));
+    box.append(row);
+  });
+}
+function newGroupDialog(r) {
+  const friends = (r.friends || []).map((f) => f.nick);
+  if (!friends.length) { toast('Primero agrega amigos para crear un grupo.', 'info'); return; }
+  const m = openModal('fr-group-new', 'Nuevo grupo');
+  const name = el('input');
+  name.maxLength = 40;
+  name.placeholder = 'Nombre del grupo (por ejemplo, Equipo rojo)';
+  const picks = el('div', 'fs-items');
+  const checks = friends.map((n) => { const lab = el('label', 'check'); const cb = el('input'); cb.type = 'checkbox'; cb.value = n; lab.append(cb, document.createTextNode(` ${n}`)); picks.append(lab); return cb; });
+  const ok = el('button', 'primary', 'Crear grupo');
+  ok.type = 'button';
+  ok.addEventListener('click', async () => {
+    const members = checks.filter((c) => c.checked).map((c) => c.value);
+    if (!name.value.trim()) { name.focus(); return; }
+    if (!members.length) { toast('Elige al menos un amigo.', 'info'); return; }
+    ok.disabled = true;
+    try {
+      const res = await window.api.groupAction('create', { name: name.value.trim(), members });
+      m.dlg.close();
+      await friendsRefresh();
+      window.openGroupChat({ id: res.id, name: name.value.trim(), members: [currentUser && currentUser.name, ...members].filter(Boolean) });
+    } catch (e) { toast(cleanError(e), 'error'); ok.disabled = false; }
+  });
+  m.body.append(el('h3', '', 'Nuevo grupo'), name, el('p', 'muted fr-small', 'Elige con quién (hasta 15 amigos):'), picks, ok);
+  m.open();
+  setTimeout(() => name.focus(), 50);
+}
+// Menú del grupo abierto: ver miembros, sumar a un amigo, renombrar, echar o salir.
+$('chat-group-menu').addEventListener('click', () => {
+  const id = window.chatGroupId && window.chatGroupId();
+  const gr = id && (fr.data && fr.data.groups || []).find((x) => x.id === id);
+  if (!gr) return;
+  const me = (currentUser && currentUser.name) || '';
+  const owner = gr.owner && gr.owner.toLowerCase() === me.toLowerCase();
+  const m = openModal('fr-group-menu', gr.name);
+  m.body.append(el('h3', '', gr.name));
+  const ul = el('div', 'fs-items');
+  gr.members.forEach((n) => {
+    const row = el('div', 'fr-group-member');
+    row.append(head3d({ nick: n }, 24), el('span', '', n + (gr.owner === n ? ' · creó el grupo' : '')));
+    if (owner && n.toLowerCase() !== me.toLowerCase()) {
+      const k = el('button', 'ghost fr-small', 'Sacar');
+      k.type = 'button';
+      k.addEventListener('click', async () => { try { await window.api.groupAction('kick', { id, to: n }); row.remove(); friendsRefresh(); } catch (e) { toast(cleanError(e), 'error'); } });
+      row.append(k);
+    }
+    ul.append(row);
+  });
+  m.body.append(ul);
+  const add = el('select');
+  const others = (fr.data.friends || []).map((f) => f.nick).filter((n) => !gr.members.some((x) => x.toLowerCase() === n.toLowerCase()));
+  add.append(el('option', '', 'Sumar a un amigo…'), ...others.map((n) => { const o = el('option', '', n); o.value = n; return o; }));
+  add.addEventListener('change', async () => { if (!add.value || add.selectedIndex === 0) return; try { await window.api.groupAction('add', { id, to: add.value }); toast(`${add.value} se sumó al grupo.`, 'success'); m.dlg.close(); friendsRefresh(); } catch (e) { toast(cleanError(e), 'error'); } });
+  if (others.length) m.body.append(add);
+  const row = el('div', 'btn-row');
+  if (owner) {
+    const rn = el('button', '', 'Cambiar nombre');
+    rn.type = 'button';
+    rn.addEventListener('click', async () => {
+      const nn = (await askText({ title: 'Nuevo nombre del grupo', placeholder: gr.name, okLabel: 'Guardar' })) || '';
+      if (!nn.trim()) return;
+      try { await window.api.groupAction('rename', { id, name: nn.trim() }); m.dlg.close(); friendsRefresh(); } catch (e) { toast(cleanError(e), 'error'); }
+    });
+    row.append(rn);
+  }
+  const lv = el('button', 'danger', 'Salir del grupo');
+  lv.type = 'button';
+  lv.addEventListener('click', async () => {
+    if (!(await askConfirm(`¿Salir de «${gr.name}»?`, 'Salir', 'Cancelar'))) return;
+    try { await window.api.groupAction('leave', { id }); m.dlg.close(); $('chat-modal').close(); friendsRefresh(); } catch (e) { toast(cleanError(e), 'error'); }
+  });
+  row.append(lv);
+  m.body.append(row);
+  m.open();
+});
 
 $('fr-search').addEventListener('input', () => fr.data && paintList(fr.data));
 $('fr-add').addEventListener('submit', async (e) => {
@@ -416,6 +517,10 @@ window.api.onFriendsEvent((evt) => {
   const say = (title, text, label, run) => (window.pexyToast ? window.pexyToast({ nick: from, title, text, label, run }) : toast(`${title} ${text}`, 'info'));
   const toFriends = () => goTo('friends');
   if (evt.t === 'msg' && !quiet && !chatting) say(from, 'te escribió', 'Responder', () => { goTo('friends'); const f = (fr.data && fr.data.friends || []).find((x) => x.nick === from) || { nick: from }; openChat(f); });
+  if (evt.t === 'gmsg' && !quiet && !(window.chatGroupId && window.chatGroupId() === evt.id)) {
+    const gr = (fr.data && fr.data.groups || []).find((x) => x.id === evt.id);
+    say(from, `escribió en ${gr ? gr.name : 'un grupo'}`, 'Abrir', () => { goTo('friends'); if (gr) window.openGroupChat(gr); });
+  }
   if (evt.t === 'req') say(from, 'quiere ser tu amigo', 'Ver', toFriends);
   if (evt.t === 'accepted') say(from, 'aceptó tu solicitud', 'Chatear', toFriends);
   if (evt.t === 'invite' && !quiet) say(from, evt.party ? 'avisa que tu party va a jugar' : 'te invita a jugar', 'Ver', toFriends);
@@ -424,6 +529,7 @@ window.api.onFriendsEvent((evt) => {
 });
 window.api.onFriendsOpen((o) => {
   goTo('friends');
+  if (o && o.group) { const gr = (fr.data && fr.data.groups || []).find((x) => x.id === o.group); if (gr) window.openGroupChat(gr); }
   if (o && o.chat) {
     const f = (fr.data && fr.data.friends || []).find((x) => x.nick.toLowerCase() === String(o.chat).toLowerCase()) || { nick: o.chat };
     openChat(f);
