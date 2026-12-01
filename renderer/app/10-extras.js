@@ -389,6 +389,15 @@ function openFriendCard(f) {
   actions.append(chat, inv, rm);
   m.body.append(top, stats);
   if (window.NovaBadges) m.body.append(window.NovaBadges.badgeShelf(f.badges, `Insignias de ${f.nick}`));
+  // Su capa de Nova, si tiene una puesta.
+  const cape = window.NovaCapes && f.cape && window.NovaCapes.info(f.cape, f.badges);
+  if (cape) {
+    const tex = window.NovaCapes.textura(f.cape, f.badges);
+    const cv = document.createElement('canvas'); cv.width = 30; cv.height = 48;
+    const cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false; if (tex) cx.drawImage(tex, 1, 1, 10, 16, 0, 0, 30, 48);
+    const row = el('div', 'nv-cape-row'); row.append(cv, el('span', '', `Capa: ${cape.name}`));
+    m.body.append(row);
+  }
   if (f.hours === null || f.hours === undefined) m.body.append(el('p', 'muted fc-note', 'Tu amigo no comparte sus horas o todavía no actualizó el launcher.'));
   m.body.append(actions);
   m.open();

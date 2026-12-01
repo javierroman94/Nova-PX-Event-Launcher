@@ -1709,6 +1709,13 @@ ipcMain.handle('chat:poll', async (_e, who, since) => {
 // Chats de grupo (idea de OneClient). El Worker comprueba que seas miembro y que solo sumes a tus amigos.
 const GROUP_ACTIONS = ['create', 'send', 'poll', 'add', 'kick', 'rename', 'leave'];
 const NICK_RE = /^[A-Za-z0-9_]{3,16}$/;
+ipcMain.handle('friends:cape', async (_e, cape) => {
+  const c = String(cape || '').slice(0, 90);
+  if (c && !/^(nova-[a-z]+|temp-[a-z]+|ev:[a-z0-9][a-z0-9-]{2,79})$/.test(c)) throw new Error('Esa capa no existe.');
+  const r = await amigos.call('cosmetic', { cape: c });
+  if (!r.ok) friendFail(r);
+  return { cape: String(r.data.cape || '') };
+});
 ipcMain.handle('group:action', async (_e, a, p = {}) => {
   if (!GROUP_ACTIONS.includes(a)) throw new Error('Acción no válida.');
   const q = p && typeof p === 'object' ? p : {};

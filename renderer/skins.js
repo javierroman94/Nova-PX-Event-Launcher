@@ -473,6 +473,8 @@
       pickedImage = null;
       g('skin-apply').disabled = true;
     },
-    show: load
+    show: load,
+    // Vista previa de una capa de Nova en el muñeco 3D (null la quita).
+    previewCape(c) { if (stage) { try { stage.setCape(c); } catch {} } }
   };
 })();

@@ -269,6 +269,7 @@ function goTo(tab) {
   $('top-sub').textContent = sub;
   moveIndicator();
   if (tab === 'skins' && window.NovaSkins) window.NovaSkins.show();
+  if (tab === 'skins' && window.novaCapesShow) setTimeout(window.novaCapesShow, 300);
   $('top-server').hidden = !(tab === 'event' || tab === 'mods');
   if (tab === 'mods' && !isAdmin) { goTo('event'); return; }
   if (tab === 'whatsnew' && !isAdmin) { goTo('home'); return; } // Novedades: solo administradores por ahora

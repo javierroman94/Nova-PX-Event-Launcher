@@ -21,6 +21,7 @@ function friendsRefresh() {
   return fr.busy;
 }
 window.friendsRefresh = friendsRefresh;
+window.friendsData = () => fr.data;
 window.frInvite = (f) => inviteFriend(f);
 const refreshSoon = () => { clearTimeout(fr.timer); fr.timer = setTimeout(friendsRefresh, 350); };
 

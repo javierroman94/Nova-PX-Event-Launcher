@@ -211,7 +211,9 @@ const MAX_GROUPS = 20; // grupos por jugador
 const MAX_GROUP_MEMBERS = 16;
 const MAX_GROUP_MSGS = 300;
 // Capas gratis de Nova; las de evento («ev:<id>») solo con la insignia de ese evento.
-const FREE_CAPES = new Set(['nova-clasica', 'nova-aurora', 'nova-lava', 'nova-oceano', 'nova-noche', 'nova-bosque']);
+// Las de temporada («temp-…») el launcher solo las ofrece en su fecha; quien la eligió la conserva.
+const FREE_CAPES = new Set(['nova-clasica', 'nova-aurora', 'nova-lava', 'nova-oceano', 'nova-noche', 'nova-bosque',
+  'temp-navidad', 'temp-anio', 'temp-carnaval', 'temp-sanvalentin', 'temp-madres', 'temp-ecuador', 'temp-halloween']);
 
 export class Presence {
   constructor(state, env) {
@@ -286,7 +288,7 @@ export class Presence {
   }
   async cosmetic(me, b) {
     const c = String(b.cape || '');
-    if (c && !FREE_CAPES.has(c) && !(c.startsWith('ev:') && (me.ev || []).some((x) => 'ev:' + x.id === c))) return json({ error: 'locked' }, 403);
+    if (c.length > 90 || (c && !FREE_CAPES.has(c) && !(c.startsWith('ev:') && (me.ev || []).some((x) => 'ev:' + x.id === c)))) return json({ error: 'locked' }, 403);
     if (this.limited('cs:' + low(me.n), 30, 10 * 60000)) return json({ error: 'slow' }, 429);
     if (c) me.cp = c; else delete me.cp;
     await this.save(me);

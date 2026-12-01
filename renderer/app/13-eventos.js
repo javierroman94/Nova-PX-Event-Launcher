@@ -249,3 +249,68 @@ window.NovaBadges = { cleanBadges, badgeHue, badgeChip, badgeCount, badgeShelf }
   setInterval(() => { if (!document.hidden) pintar(); }, 3 * 60 * 1000);
   if (window.api.onRemoteChanged) window.api.onRemoteChanged(() => setTimeout(pintar, 500));
 })();
+
+/* ---------- armario: capas de Nova (idea de OneClient) ---------- */
+(function () {
+  const g = (id) => document.getElementById(id);
+  const C = window.NovaCapes;
+  if (!C || !g('nova-capes')) return;
+  let elegida = '';
+  const datos = () => (window.friendsData && window.friendsData()) || {};
+  function mini(id, badges) {
+    const tex = C.textura(id, badges);
+    const cv = document.createElement('canvas');
+    cv.width = 40; cv.height = 64;
+    const ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    if (tex) ctx.drawImage(tex, 1, 1, 10, 16, 0, 0, 40, 64);
+    return cv;
+  }
+  function pintar() {
+    const me = datos().me || {};
+    const badges = (window.NovaBadges ? window.NovaBadges.cleanBadges(me.badges) : []);
+    const actual = String(me.cape || '');
+    const season = window.NovaSeasons ? window.NovaSeasons.seasonFor(new Date()) : '';
+    const box = g('nova-capes');
+    box.replaceChildren();
+    const grupos = [['nova', 'Colección Nova'], ['temporada', 'De temporada'], ['evento', 'De tus eventos']];
+    const lista = C.disponibles({ season, badges, actual });
+    for (const [kind, titulo] of grupos) {
+      const items = lista.filter((x) => x.kind === kind);
+      if (!items.length) continue;
+      box.append(el('small', 'nova-capes-title muted', titulo));
+      const row = el('div', 'nova-capes-row');
+      items.forEach((c) => {
+        const b = el('button', `nova-cape${c.id === actual ? ' on' : ''}${c.id === elegida ? ' picked' : ''}`);
+        b.type = 'button';
+        b.title = c.name + (c.id === actual ? ' (la tienes puesta)' : '');
+        b.append(mini(c.id, badges), el('span', '', c.name));
+        b.addEventListener('click', () => {
+          elegida = c.id;
+          if (window.NovaSkins && window.NovaSkins.previewCape) window.NovaSkins.previewCape(C.textura(c.id, badges));
+          g('nova-cape-use').disabled = c.id === actual;
+          g('nova-cape-note').textContent = c.id === actual ? 'Ya la tienes puesta.' : `Vista previa: ${c.name}`;
+          pintar();
+        });
+        row.append(b);
+      });
+      box.append(row);
+    }
+    if (!season) box.append(el('small', 'muted fr-small', 'Ahora no hay temporada. La próxima colección llega en Halloween, Navidad o Carnaval.'));
+  }
+  async function usar(id) {
+    try {
+      const r = await window.api.setCape(id);
+      toast(r.cape ? 'Capa puesta: tus amigos ya la ven.' : 'Quitaste tu capa de Nova.', 'success');
+      if (window.friendsRefresh) await window.friendsRefresh();
+      elegida = '';
+      g('nova-cape-use').disabled = true;
+      g('nova-cape-note').textContent = '';
+      pintar();
+    } catch (e) { toast(cleanError(e), 'error'); }
+  }
+  g('nova-cape-use').addEventListener('click', () => elegida && usar(elegida));
+  g('nova-cape-off').addEventListener('click', () => usar(''));
+  window.novaCapesShow = pintar;
+  setTimeout(pintar, 2500);
+})();
