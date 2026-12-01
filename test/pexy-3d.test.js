@@ -1,16 +1,14 @@
 'use strict';
 // Pexy 3D: el motor dibuja los dos diseños en todas las animaciones y con cada accesorio, sin coordenadas rotas.
-// Además, la web usa copias exactas de los archivos compartidos del launcher.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
 const root = path.join(__dirname, '..');
-for (const f of ['mob3d.js', 'pet-life.js', 'pet-games.js']) {
-  const a = fs.readFileSync(path.join(root, 'renderer', f), 'utf8');
-  const b = fs.readFileSync(path.join(root, 'docs', 'assets', 'js', f), 'utf8');
-  assert.strictEqual(a, b, `docs/assets/js/${f} debe ser igual a renderer/${f} (cópialo tras cada cambio)`);
+// La web ya no muestra a Pexy: sus copias no deben volver a docs/.
+for (const f of ['mob3d.js', 'pet-life.js', 'pet-games.js', 'pexy-web.js']) {
+  assert.ok(!fs.existsSync(path.join(root, 'docs', 'assets', 'js', f)), `docs/assets/js/${f} no debe estar en la web`);
 }
 
 // Canvas falso que registra lo que se dibuja.

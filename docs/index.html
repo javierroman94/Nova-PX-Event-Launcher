@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nova PX — Launcher de Minecraft para los eventos de la comunidad</title>
-  <meta name="description" content="Nova PX es un launcher de Minecraft gratuito y de código abierto: entra a los eventos de la comunidad con un clic, gestiona modpacks y versiones, juega con tus amigos y conoce a Pexy.">
+  <meta name="description" content="Nova PX es un launcher de Minecraft gratuito y de código abierto: entra a los eventos de la comunidad con un clic, gestiona modpacks y versiones y juega con tus amigos.">
   <meta name="theme-color" content="#07060c">
   <meta name="color-scheme" content="dark">
   <meta name="robots" content="index,follow">
@@ -13,29 +13,27 @@
   <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
   <link rel="preload" href="assets/fonts/oxanium-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/images/mundo-voxel.webp" as="image" type="image/webp" media="(min-width: 761px)">
+  <link rel="preload" href="assets/images/nova-px-marca.webp" as="image" type="image/webp">
   <link rel="stylesheet" href="assets/css/site.css">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="es_ES">
   <meta property="og:site_name" content="Nova PX">
   <meta property="og:title" content="Nova PX — Launcher de Minecraft para los eventos de la comunidad">
-  <meta property="og:description" content="Entra a los eventos de Nova PX con un clic. Modpacks, versiones, amigos y Pexy, el panda de la comunidad. Gratis y de código abierto.">
+  <meta property="og:description" content="Entra a los eventos de Nova PX con un clic. Modpacks, versiones, amigos y capas de Nova. Gratis y de código abierto.">
   <meta property="og:url" content="https://novapx.pages.dev/">
   <meta property="og:image" content="https://novapx.pages.dev/assets/images/nova-px-social.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Logo de Nova PX y Pexy, el panda rosa de bloques, en un mundo voxel de noche">
+  <meta property="og:image:alt" content="Logo de Nova PX sobre un brillo morado">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:site" content="@NovaPX_">
   <meta name="twitter:title" content="Nova PX — Launcher de Minecraft para los eventos de la comunidad">
-  <meta name="twitter:description" content="Entra a los eventos de Nova PX con un clic. Modpacks, versiones, amigos y Pexy.">
+  <meta name="twitter:description" content="Entra a los eventos de Nova PX con un clic. Modpacks, versiones, amigos y capas de Nova.">
   <meta name="twitter:image" content="https://novapx.pages.dev/assets/images/nova-px-social.jpg">
-  <meta name="twitter:image:alt" content="Logo de Nova PX y Pexy, el panda rosa de bloques, en un mundo voxel de noche">
+  <meta name="twitter:image:alt" content="Logo de Nova PX sobre un brillo morado">
   <script src="assets/js/site.js" defer></script>
-  <script src="assets/js/mob3d.js" defer></script>
-  <script src="assets/js/pet-life.js" defer></script>
-  <script src="assets/js/pet-games.js" defer></script>
-  <script src="assets/js/pexy-web.js" defer></script>
+  <script src="assets/js/capas-nova.js" defer></script>
+  <script src="assets/js/capas-web.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -50,12 +48,11 @@
         <span class="menu-icon" aria-hidden="true"></span><span>Menú</span>
       </button>
       <nav class="nav-links" id="nav-principal" data-nav aria-label="Navegación principal">
+        <a href="#vistazo">Vistazo</a>
         <a href="#funciones">Funciones</a>
+        <a href="#nova-client">Nova Client</a>
         <a href="#eventos">Eventos</a>
-        <a href="#mods-px">Mods .px</a>
-        <a href="#amigos">Amigos</a>
-        <a href="#pexy">Pexy</a>
-        <a href="#galeria">Galería</a>
+        <a href="#capas">Capas</a>
         <a href="#preguntas">Preguntas</a>
         <a class="nav-cta" href="#descargar">Descargar</a>
       </nav>
@@ -67,25 +64,75 @@
       <div class="hero-bg" aria-hidden="true"></div>
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <img class="hero-mark" src="assets/images/nova-px-marca.webp" alt="Nova PX" width="900" height="317" fetchpriority="high">
           <h1 id="hero-title">Entra al evento. El launcher se encarga del resto.</h1>
           <p class="lead">Nova PX descarga la versión, el loader y los mods de cada evento de la comunidad, los comprueba y abre Minecraft por ti. Además organiza tus modpacks, tus skins y tus amigos.</p>
           <div class="hero-actions">
-            <a class="btn btn-primary" data-download="windows" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.0.196/Nova-PX-Event-Launcher-Setup-1.0.196.exe">
+            <a class="btn btn-primary" data-download="auto" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-Setup-1.2.0.exe">
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>
-              Descargar para Windows
+              <span data-auto-label>Descargar para Windows</span>
             </a>
-            <a class="btn btn-ghost" href="https://apps.microsoft.com/detail/9mvjl4gf5wj8" rel="noopener">Obtener en Microsoft Store</a>
+            <a class="btn btn-ghost" href="#vistazo">Ver cómo se ve</a>
           </div>
-          <p class="hero-meta">Versión <strong data-version>1.0.196</strong> · Windows, Mac y Linux · Gratis y de código abierto (MIT) · <a href="#funciones">Ver lo que trae</a></p>
+          <ul class="platforms" aria-label="Otras descargas">
+            <li><a class="pill" data-download="windows" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-Setup-1.2.0.exe">Windows</a></li>
+            <li><a class="pill" href="https://apps.microsoft.com/detail/9mvjl4gf5wj8" rel="noopener">Microsoft Store</a></li>
+            <li><a class="pill" data-download="mac-arm64" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-1.2.0-mac-arm64.dmg">Mac con Apple</a></li>
+            <li><a class="pill" data-download="mac-x64" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-1.2.0-mac-x64.dmg">Mac con Intel</a></li>
+            <li><a class="pill" data-download="linux" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-1.2.0.AppImage">Linux</a></li>
+          </ul>
+          <p class="hero-meta">Versión <strong data-version>1.2.0</strong> · Gratis y de código abierto (MIT) · <a href="https://discord.gg/VAfuFEQtjv" rel="noopener">Ayuda en Discord</a> · <a href="https://github.com/javierroman94/Nova-PX-Event-Launcher" rel="noopener">Código en GitHub</a></p>
         </div>
-        <figure class="hero-pexy">
-          <picture>
-            <source media="(max-width: 760px)" srcset="assets/images/pexy-480.webp">
-            <img src="assets/images/pexy.webp" alt="Pexy, el panda rosa de bloques de Nova PX, renderizado en voxel" width="518" height="939">
-          </picture>
-          <figcaption>Pexy, la mascota oficial de Nova PX</figcaption>
-        </figure>
+        <div class="hero-logo">
+          <img src="assets/images/nova-px-marca.webp" alt="Nova PX" width="900" height="317" fetchpriority="high">
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="vistazo" aria-labelledby="vistazo-title">
+      <div class="wrap">
+        <header class="section-head center">
+          <h2 id="vistazo-title">Así se ve por dentro</h2>
+          <p>Capturas con el tema Nova. Historial usa los datos reales de la comunidad; el resto, datos de ejemplo.</p>
+        </header>
+        <div class="tour" data-tour>
+          <div class="tour-tabs" role="tablist" aria-label="Pantallas del launcher">
+            <button class="tour-tab" type="button" role="tab" id="tab-inicio" aria-controls="panel-inicio" aria-selected="true">Inicio</button>
+            <button class="tour-tab" type="button" role="tab" id="tab-evento" aria-controls="panel-evento" aria-selected="false" tabindex="-1">Evento</button>
+            <button class="tour-tab" type="button" role="tab" id="tab-estadisticas" aria-controls="panel-estadisticas" aria-selected="false" tabindex="-1">Estadísticas</button>
+            <button class="tour-tab" type="button" role="tab" id="tab-capas" aria-controls="panel-capas" aria-selected="false" tabindex="-1">Skins y capas</button>
+            <button class="tour-tab" type="button" role="tab" id="tab-amigos" aria-controls="panel-amigos" aria-selected="false" tabindex="-1">Amigos</button>
+            <button class="tour-tab" type="button" role="tab" id="tab-modpacks" aria-controls="panel-modpacks" aria-selected="false" tabindex="-1">Modpacks</button>
+            <button class="tour-tab" type="button" role="tab" id="tab-historial" aria-controls="panel-historial" aria-selected="false" tabindex="-1">Historial</button>
+          </div>
+          <figure class="tour-panel" role="tabpanel" id="panel-inicio" aria-labelledby="tab-inicio">
+            <a href="assets/images/galeria/inicio.webp"><img src="assets/images/galeria/inicio.webp" srcset="assets/images/galeria/inicio-640.webp 640w, assets/images/galeria/inicio.webp 1280w" sizes="(max-width: 1220px) 100vw, 1180px" alt="Pantalla de Inicio del launcher con la última partida y el botón Jugar" width="1280" height="800" loading="eager" decoding="async"></a>
+            <figcaption><strong>Inicio.</strong> Tu última partida, las noticias y el próximo evento, con el botón Jugar a mano.</figcaption>
+          </figure>
+          <figure class="tour-panel" role="tabpanel" id="panel-evento" aria-labelledby="tab-evento">
+            <a href="assets/images/galeria/evento.webp"><img src="assets/images/galeria/evento.webp" srcset="assets/images/galeria/evento-640.webp 640w, assets/images/galeria/evento.webp 1280w" sizes="(max-width: 1220px) 100vw, 1180px" alt="Evento próximo con la cuenta regresiva, el botón Inscribirme y el botón Precargar ahora" width="1280" height="800" loading="lazy" decoding="async"></a>
+            <figcaption><strong>Evento.</strong> Cuenta regresiva, inscripción y precarga: cuando empieza, entras al instante.</figcaption>
+          </figure>
+          <figure class="tour-panel" role="tabpanel" id="panel-estadisticas" aria-labelledby="tab-estadisticas">
+            <a href="assets/images/galeria/estadisticas.webp"><img src="assets/images/galeria/estadisticas.webp" srcset="assets/images/galeria/estadisticas-640.webp 640w, assets/images/galeria/estadisticas.webp 1280w" sizes="(max-width: 1220px) 100vw, 1180px" alt="Estadísticas con la racha de días, el tiempo total y gráficos por día y por hora" width="1280" height="800" loading="lazy" decoding="async"></a>
+            <figcaption><strong>Estadísticas.</strong> Tu racha de días seguidos, cuánto juegas y a qué, día por día y hora por hora.</figcaption>
+          </figure>
+          <figure class="tour-panel" role="tabpanel" id="panel-capas" aria-labelledby="tab-capas">
+            <a href="assets/images/galeria/capas.webp"><img src="assets/images/galeria/capas.webp" srcset="assets/images/galeria/capas-640.webp 640w, assets/images/galeria/capas.webp 1280w" sizes="(max-width: 1220px) 100vw, 1180px" alt="Skins en 3D y el armario de capas de Nova con la colección Nova" width="1280" height="800" loading="lazy" decoding="async"></a>
+            <figcaption><strong>Skins y capas.</strong> Tu skin en 3D y el armario con las capas de Nova.</figcaption>
+          </figure>
+          <figure class="tour-panel" role="tabpanel" id="panel-amigos" aria-labelledby="tab-amigos">
+            <a href="assets/images/galeria/amigos.webp"><img src="assets/images/galeria/amigos.webp" srcset="assets/images/galeria/amigos-640.webp 640w, assets/images/galeria/amigos.webp 1280w" sizes="(max-width: 1220px) 100vw, 1180px" alt="Amigos agrupados por estado, con insignias de eventos" width="1280" height="800" loading="lazy" decoding="async"></a>
+            <figcaption><strong>Amigos.</strong> Quién está en línea, a qué juega, chats de grupo y party para entrar juntos.</figcaption>
+          </figure>
+          <figure class="tour-panel" role="tabpanel" id="panel-modpacks" aria-labelledby="tab-modpacks">
+            <a href="assets/images/galeria/modpacks.webp"><img src="assets/images/galeria/modpacks.webp" srcset="assets/images/galeria/modpacks-640.webp 640w, assets/images/galeria/modpacks.webp 1280w" sizes="(max-width: 1220px) 100vw, 1180px" alt="Biblioteca de modpacks con filtros por loader" width="1280" height="800" loading="lazy" decoding="async"></a>
+            <figcaption><strong>Modpacks.</strong> Tu biblioteca con filtros por loader, importación y reparación.</figcaption>
+          </figure>
+          <figure class="tour-panel" role="tabpanel" id="panel-historial" aria-labelledby="tab-historial">
+            <a href="assets/images/galeria/historial.webp"><img src="assets/images/galeria/historial.webp" srcset="assets/images/galeria/historial-640.webp 640w, assets/images/galeria/historial.webp 1280w" sizes="(max-width: 1220px) 100vw, 1180px" alt="Historial de eventos de Nova PX con las portadas de cada evento" width="1280" height="800" loading="lazy" decoding="async"></a>
+            <figcaption><strong>Historial.</strong> Todos los eventos de Nova PX con sus portadas.</figcaption>
+          </figure>
+        </div>
       </div>
     </section>
 
@@ -113,24 +160,114 @@
           </article>
           <article class="feature">
             <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l1 4h3v4h-3v10H7V11H4V7h3z"/></svg>
-            <h3>Skins en 3D</h3>
-            <p>Mira tu skin en 3D y cambia la skin y la capa desde el launcher. Inicia sesión con Microsoft o con un nick local, y cambia entre varias cuentas.</p>
+            <h3>Skins en 3D y capas</h3>
+            <p>Mira tu skin en 3D, cámbiala desde el launcher y elige una capa de Nova. Inicia sesión con Microsoft o con un nick local, y cambia entre varias cuentas.</p>
           </article>
           <article class="feature">
             <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>
             <h3>Eventos sin esperas</h3>
-            <p>Inscríbete desde el launcher y precarga el evento días antes, así entras al instante. Pexy te avisa 15 minutos antes y ves si el servidor está en línea, con jugadores y ping.</p>
+            <p>Inscríbete desde el launcher y precarga el evento días antes, así entras al instante. El launcher te avisa 15 minutos antes y ves si el servidor está en línea, con jugadores y ping.</p>
           </article>
           <article class="feature">
             <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 000 16z"/></svg>
             <h3>18 temas</h3>
             <p>Del tema Nova con neón a estilos clásicos como Windows XP y Windows 7. Cambia el aspecto del launcher cuando quieras.</p>
           </article>
+          <article class="feature">
+            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+            <h3>Tus estadísticas</h3>
+            <p>Racha de días seguidos, tiempo total, tu partida más larga y gráficos por día, por hora y por día de la semana. Todo se guarda solo en tu PC.</p>
+          </article>
+          <article class="feature">
+            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
+            <h3>Liberar espacio</h3>
+            <p>Encuentra mods de eventos pasados, registros viejos y perfiles que ya no usas. Las carpetas que pueden tener mundos las eliges una por una.</p>
+          </article>
+          <article class="feature">
+            <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg>
+            <h3>Windows, Mac y Linux</h3>
+            <p>Instalador para Windows y Microsoft Store, versión para Mac con Apple o Intel y AppImage para Linux.</p>
+          </article>
         </div>
       </div>
     </section>
 
-    <section class="section section-alt" id="eventos" aria-labelledby="eventos-title">
+    <section class="section section-alt" id="nova-client" aria-labelledby="nova-title">
+      <div class="wrap">
+        <header class="section-head center">
+          <h2 id="nova-title">Nova Client: 23 mods, un solo clic</h2>
+          <p>Al crear un perfil elige el loader <strong>Nova</strong>: el launcher instala Fabric, mods de rendimiento probados entre sí y Nova Client, con los gráficos ajustados a tu PC. Todo viene de Modrinth.</p>
+        </header>
+        <div class="mod-wall">
+          <ul class="mod-track" aria-label="Mods que instala el perfil Nova">
+              <li><img src="assets/images/mods/sodium.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Sodium</span></li>
+              <li><img src="assets/images/mods/lithium.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Lithium</span></li>
+              <li><img src="assets/images/mods/iris.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Iris Shaders</span></li>
+              <li><img src="assets/images/mods/ferrite-core.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>FerriteCore</span></li>
+              <li><img src="assets/images/mods/modernfix.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>ModernFix</span></li>
+              <li><img src="assets/images/mods/entityculling.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Entity Culling</span></li>
+              <li><img src="assets/images/mods/scalablelux.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>ScalableLux</span></li>
+              <li><img src="assets/images/mods/immersive-optimization.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Immersive Optimization</span></li>
+              <li><img src="assets/images/mods/saturn.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Saturn</span></li>
+              <li><img src="assets/images/mods/moreculling.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>More Culling</span></li>
+              <li><img src="assets/images/mods/ixeris.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Ixeris</span></li>
+              <li><img src="assets/images/mods/reeses-sodium-options.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Reese's Sodium Options</span></li>
+              <li><img src="assets/images/mods/modmenu.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Mod Menu</span></li>
+              <li><img src="assets/images/mods/cloth-config.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Cloth Config</span></li>
+              <li><img src="assets/images/mods/e4mc.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>e4mc</span></li>
+              <li><img src="assets/images/mods/simple-voice-chat.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Simple Voice Chat</span></li>
+              <li><img src="assets/images/mods/controlify.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Controlify</span></li>
+              <li><img src="assets/images/mods/ash-2-another-sophisticated-hud.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>ASH 2</span></li>
+              <li><img src="assets/images/mods/betterf3.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>BetterF3</span></li>
+              <li><img src="assets/images/mods/appleskin.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>AppleSkin</span></li>
+              <li><img src="assets/images/mods/jade.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Jade</span></li>
+              <li><img src="assets/images/mods/fabric-api.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Fabric API</span></li>
+              <li><span class="mod-letter" aria-hidden="true">B</span><span>BadOptimizations</span></li>
+          </ul>
+          <ul class="mod-track mod-track-copy" aria-hidden="true">
+              <li><img src="assets/images/mods/sodium.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Sodium</span></li>
+              <li><img src="assets/images/mods/lithium.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Lithium</span></li>
+              <li><img src="assets/images/mods/iris.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Iris Shaders</span></li>
+              <li><img src="assets/images/mods/ferrite-core.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>FerriteCore</span></li>
+              <li><img src="assets/images/mods/modernfix.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>ModernFix</span></li>
+              <li><img src="assets/images/mods/entityculling.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Entity Culling</span></li>
+              <li><img src="assets/images/mods/scalablelux.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>ScalableLux</span></li>
+              <li><img src="assets/images/mods/immersive-optimization.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Immersive Optimization</span></li>
+              <li><img src="assets/images/mods/saturn.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Saturn</span></li>
+              <li><img src="assets/images/mods/moreculling.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>More Culling</span></li>
+              <li><img src="assets/images/mods/ixeris.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Ixeris</span></li>
+              <li><img src="assets/images/mods/reeses-sodium-options.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Reese's Sodium Options</span></li>
+              <li><img src="assets/images/mods/modmenu.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Mod Menu</span></li>
+              <li><img src="assets/images/mods/cloth-config.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Cloth Config</span></li>
+              <li><img src="assets/images/mods/e4mc.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>e4mc</span></li>
+              <li><img src="assets/images/mods/simple-voice-chat.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Simple Voice Chat</span></li>
+              <li><img src="assets/images/mods/controlify.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Controlify</span></li>
+              <li><img src="assets/images/mods/ash-2-another-sophisticated-hud.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>ASH 2</span></li>
+              <li><img src="assets/images/mods/betterf3.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>BetterF3</span></li>
+              <li><img src="assets/images/mods/appleskin.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>AppleSkin</span></li>
+              <li><img src="assets/images/mods/jade.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Jade</span></li>
+              <li><img src="assets/images/mods/fabric-api.webp" alt="" width="48" height="48" loading="lazy" decoding="async"><span>Fabric API</span></li>
+              <li><span class="mod-letter" aria-hidden="true">B</span><span>BadOptimizations</span></li>
+          </ul>
+        </div>
+        <div class="trio">
+          <article>
+            <h3>Siempre al día</h3>
+            <p>Cada semana se revisa qué versión de cada mod sirve para cada versión de Minecraft. Si un mod todavía no existe para la tuya, se salta y el resto se instala igual.</p>
+          </article>
+          <article>
+            <h3>Juega con amigos</h3>
+            <p>Comparte tu mundo por internet sin servidor con e4mc, habla con Simple Voice Chat en los servidores que lo tengan y usa tu mando con Controlify.</p>
+          </article>
+          <article>
+            <h3>Ajustes en un solo lugar</h3>
+            <p>Mod Menu reúne todos tus mods y sus ajustes dentro del juego. El menú de Nova Client se abre con Shift derecho.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="eventos" aria-labelledby="eventos-title">
       <div class="wrap">
         <header class="section-head">
           <h2 id="eventos-title">Eventos de la comunidad</h2>
@@ -170,7 +307,7 @@
       </div>
     </section>
 
-    <section class="section" id="mods-px" aria-labelledby="mods-title">
+    <section class="section section-alt" id="mods-px" aria-labelledby="mods-title">
       <div class="wrap split">
         <div>
           <h2 id="mods-title">Mods de eventos protegidos con .px</h2>
@@ -193,7 +330,7 @@
       </div>
     </section>
 
-    <section class="section section-alt" id="amigos" aria-labelledby="amigos-title">
+    <section class="section" id="amigos" aria-labelledby="amigos-title">
       <div class="wrap split split-rev">
         <figure class="shot">
           <img src="assets/images/galeria/equipo-640.webp" srcset="assets/images/galeria/equipo-640.webp 640w, assets/images/galeria/equipo.webp 1280w" sizes="(max-width: 900px) 100vw, 560px" alt="Pantalla Equipo del launcher con las tarjetas de EzLuiiz, MegaDeker y javierroman94" width="1280" height="800" loading="lazy" decoding="async">
@@ -213,84 +350,56 @@
       </div>
     </section>
 
-    <section class="section" id="pexy" aria-labelledby="pexy-title">
-      <div class="wrap">
-        <header class="section-head">
-          <h2 id="pexy-title">Pexy vive en tu launcher</h2>
-          <p>Pexy es el panda de bloques de Nova PX. El diseño original es el panda rosa de <a href="https://x.com/DekerModMaker" rel="noopener">MegaDeker</a>; en el armario también puedes ponerle la sudadera morada con la estrella nova. Pasea por el launcher, te avisa de lo que pasa y crece contigo.</p>
-        </header>
-        <div class="pexy-split">
+    <section class="section section-alt" id="capas" aria-labelledby="capas-title">
+      <div class="wrap split">
+        <div>
+          <h2 id="capas-title">Capas de Nova</h2>
+          <p>Elige una capa en Skins y tus amigos la ven en tu perfil. Son gratis: unas están siempre y otras solo en su fecha.</p>
+          <div class="cape-groups">
+            <article><h3>Colección Nova</h3><p>Nova Clásica, Aurora, Lava, Océano, Noche y Bosque. Siempre disponibles.</p></article>
+            <article><h3>De temporada</h3><p>Navidad, Año Nuevo, Carnaval, San Valentín, Día de la Madre, 10 de Agosto y Halloween. Solo aparecen en su fecha.</p></article>
+            <article><h3>De tus eventos</h3><p>Una por cada evento que juegas, con el color de su insignia.</p></article>
+          </div>
+          <a class="btn btn-primary" href="#descargar">Descargar y elegir la tuya</a>
+          <p class="note cape-note">Por ahora las capas se ven en el launcher. Que se vean dentro del juego llegará con Nova Client.</p>
+        </div>
+        <figure class="cape-rack" data-cape-rack>
+          <img src="assets/images/galeria/capas-640.webp" alt="Armario de capas de Nova en el launcher" width="640" height="400" loading="lazy" decoding="async">
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="confianza" aria-labelledby="confianza-title">
+      <div class="wrap split">
+        <div>
+          <h2 id="confianza-title">¿Por qué confiar en un launcher?</h2>
+          <p>Un launcher baja archivos a tu PC y abre tu cuenta. Por eso todo el código de Nova PX está a la vista: puedes revisar qué hace, o pedirle a alguien que lo revise.</p>
           <ul class="checks">
-            <li>Dale de comer, juega con él, acarícialo y déjalo dormir: tiene hambre, energía, cariño y felicidad.</li>
-            <li>Tiene su propia personalidad: juguetón, glotón, dormilón o cariñoso.</li>
-            <li>Sube de nivel y desbloquea accesorios: moño, sombrero, gafas, corona y una bufanda por tu racha de días.</li>
-            <li>Cuatro minijuegos: Atrapar estrellas, Bambú saltarín, Memoria de Pexy y Corre, Pexy.</li>
-            <li>En el launcher también puedes agarrarlo y lanzarlo por la pantalla.</li>
+            <li>Código abierto con licencia MIT en GitHub.</li>
+            <li>Tu sesión de Microsoft se guarda cifrada en tu equipo y nunca se envía a Nova PX.</li>
+            <li>Cada mod se comprueba con su huella antes de instalarse; si no coincide, no se instala.</li>
+            <li>También se distribuye en Microsoft Store.</li>
           </ul>
-          <noscript><p class="note">Activa JavaScript para jugar con Pexy aquí.</p></noscript>
-        </div>
-
-        <div class="pexy-play" id="pexy-play" hidden>
-          <div class="pexy-stage">
-            <canvas data-pexy-canvas tabindex="0" role="img" aria-label="Pexy, el panda de Nova PX. Tócalo o pulsa Enter para acariciarlo."></canvas>
-            <p class="pexy-say" data-pexy-say aria-live="polite"></p>
-          </div>
-          <div class="pexy-panel">
-            <p class="pexy-level"><strong data-pexy-level>Nivel 1</strong> <span class="pexy-xptext" data-pexy-xptext></span></p>
-            <div class="pexy-bar pexy-xp" data-pexy-xp aria-hidden="true"><i></i></div>
-            <div class="pexy-stats">
-              <div class="pexy-stat"><span>Hambre</span><div class="pexy-bar" data-bar="hunger" aria-hidden="true"><i></i></div><b data-val="hunger"></b></div>
-              <div class="pexy-stat"><span>Energía</span><div class="pexy-bar" data-bar="energy" aria-hidden="true"><i></i></div><b data-val="energy"></b></div>
-              <div class="pexy-stat"><span>Cariño</span><div class="pexy-bar" data-bar="love" aria-hidden="true"><i></i></div><b data-val="love"></b></div>
-              <div class="pexy-stat"><span>Felicidad</span><div class="pexy-bar" data-bar="happy" aria-hidden="true"><i></i></div><b data-val="happy"></b></div>
-            </div>
-            <h3 class="pexy-h">Cuidados</h3>
-            <div class="pexy-actions">
-              <button class="pexy-btn" type="button" data-act="feed">🍖 Dar de comer</button>
-              <button class="pexy-btn" type="button" data-act="pet">🤗 Acariciar</button>
-              <button class="pexy-btn" type="button" data-act="play">🎾 Jugar</button>
-              <button class="pexy-btn" type="button" data-act="sleep">😴 Dormir</button>
-            </div>
-            <h3 class="pexy-h">Minijuegos</h3>
-            <div class="pexy-actions" data-pexy-games></div>
-            <h3 class="pexy-h">Armario</h3>
-            <div class="pexy-ward" role="group" aria-label="Accesorios">
-              <button class="pexy-acc" type="button" data-acc="" aria-label="Sin accesorio">🚫</button>
-              <button class="pexy-acc" type="button" data-acc="bow" aria-label="Moño">🎀</button>
-              <button class="pexy-acc" type="button" data-acc="hat" aria-label="Sombrero">🎩</button>
-              <button class="pexy-acc" type="button" data-acc="scarf" aria-label="Bufanda">🧣</button>
-              <button class="pexy-acc" type="button" data-acc="glasses" aria-label="Gafas">🕶️</button>
-              <button class="pexy-acc" type="button" data-acc="crown" aria-label="Corona">👑</button>
-            </div>
-            <div class="pexy-look" role="group" aria-label="Diseño de Pexy">
-              <button class="pexy-btn" type="button" data-design="rosa">Rosa (original)</button>
-              <button class="pexy-btn" type="button" data-design="sudadera">Sudadera</button>
-            </div>
-            <p class="pexy-note" data-pexy-note role="status"></p>
-            <p class="pexy-fine"><span data-pexy-xpday></span><br>Este Pexy se guarda solo en este navegador. Todavía no se sincroniza con el Pexy de tu launcher.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" data-download="auto" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-Setup-1.2.0.exe"><span data-auto-label>Descargar para Windows</span></a>
+            <a class="btn btn-ghost" href="https://github.com/javierroman94/Nova-PX-Event-Launcher" rel="noopener">Ver el código</a>
           </div>
         </div>
+        <figure class="code-card">
+          <figcaption><a href="https://github.com/javierroman94/Nova-PX-Event-Launcher/blob/main/lib/pack-install.js" rel="noopener">lib/pack-install.js</a></figcaption>
+          <pre><code>if (!sha1 &amp;&amp; !sha256) throw new Error(
+  `Falta el sha1 o sha256 del mod ${label}: no se instala
+   un mod sin huella para comprobarlo.`);
+…
+if (!px.checkHashes(buf, { sha1: want1, sha256: want256 })) {
+  throw new Error(`El mod ${label} no coincide con su huella.
+    Descarga cancelada.`);
+}</code></pre>
+        </figure>
       </div>
     </section>
 
-    <section class="section section-alt" id="galeria" aria-labelledby="galeria-title">
-      <div class="wrap">
-        <header class="section-head">
-          <h2 id="galeria-title">Así se ve por dentro</h2>
-          <p>Capturas con el tema Nova. Inicio, Evento, Amigos y Modpacks usan datos de ejemplo; Historial y Equipo muestran los datos reales de la comunidad.</p>
-        </header>
-        <ul class="gallery">
-          <li><a href="assets/images/galeria/inicio.webp"><figure><img src="assets/images/galeria/inicio-640.webp" alt="Pantalla de Inicio del launcher con la última partida y el botón Jugar" width="640" height="400" loading="lazy" decoding="async"><figcaption>Inicio</figcaption></figure></a></li>
-          <li><a href="assets/images/galeria/evento.webp"><figure><img src="assets/images/galeria/evento-640.webp" alt="Evento próximo con la cuenta regresiva, el botón Inscribirme y el botón Precargar ahora" width="640" height="400" loading="lazy" decoding="async"><figcaption>Evento</figcaption></figure></a></li>
-          <li><a href="assets/images/galeria/amigos.webp"><figure><img src="assets/images/galeria/amigos-640.webp" alt="Amigos agrupados por estado, con insignias de eventos" width="640" height="400" loading="lazy" decoding="async"><figcaption>Amigos</figcaption></figure></a></li>
-          <li><a href="assets/images/galeria/historial.webp"><figure><img src="assets/images/galeria/historial-640.webp" alt="Historial de eventos de Nova PX con las portadas de cada evento" width="640" height="400" loading="lazy" decoding="async"><figcaption>Historial</figcaption></figure></a></li>
-          <li><a href="assets/images/galeria/modpacks.webp"><figure><img src="assets/images/galeria/modpacks-640.webp" alt="Biblioteca de modpacks con filtros por loader" width="640" height="400" loading="lazy" decoding="async"><figcaption>Modpacks</figcaption></figure></a></li>
-          <li><a href="assets/images/galeria/equipo.webp"><figure><img src="assets/images/galeria/equipo-640.webp" alt="Pantalla Equipo con el homenaje a PandraxInLive y las tarjetas del equipo" width="640" height="400" loading="lazy" decoding="async"><figcaption>Equipo</figcaption></figure></a></li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="section" id="descargar" aria-labelledby="descargar-title">
+    <section class="section section-alt" id="descargar" aria-labelledby="descargar-title">
       <div class="wrap">
         <header class="section-head">
           <h2 id="descargar-title">Descarga Nova PX</h2>
@@ -302,24 +411,24 @@
             <strong>Microsoft Store</strong>
             <span>Para Windows. Se instala y se actualiza desde la Tienda, sin el aviso de SmartScreen.</span>
           </a>
-          <a class="download-card" data-download="windows" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.0.196/Nova-PX-Event-Launcher-Setup-1.0.196.exe">
+          <a class="download-card" data-download="windows" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-Setup-1.2.0.exe">
             <strong>Windows (.exe)</strong>
-            <span data-file="windows">Instalador directo (97 MB). Se actualiza solo.</span>
+            <span data-file="windows">Instalador directo (103 MB). Se actualiza solo.</span>
           </a>
-          <a class="download-card" data-download="mac-arm64" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/latest" hidden>
+          <a class="download-card" data-download="mac-arm64" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-1.2.0-mac-arm64.dmg">
             <strong>Mac con Apple (M1 a M4)</strong>
-            <span data-file="mac-arm64">Instalador .dmg desde GitHub.</span>
+            <span data-file="mac-arm64">Instalador .dmg (116 MB).</span>
           </a>
-          <a class="download-card" data-download="mac-x64" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/latest" hidden>
+          <a class="download-card" data-download="mac-x64" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-1.2.0-mac-x64.dmg">
             <strong>Mac con Intel</strong>
-            <span data-file="mac-x64">Instalador .dmg desde GitHub.</span>
+            <span data-file="mac-x64">Instalador .dmg (120 MB).</span>
           </a>
-          <a class="download-card" data-download="linux" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/latest" hidden>
+          <a class="download-card" data-download="linux" href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/download/v1.2.0/Nova-PX-Event-Launcher-1.2.0.AppImage">
             <strong>Linux (AppImage)</strong>
-            <span data-file="linux">Archivo portable desde GitHub.</span>
+            <span data-file="linux">Archivo portable (124 MB).</span>
           </a>
         </div>
-        <p class="download-status" role="status"><span data-release-status>Versión <strong data-version>1.0.196</strong> ·</span> <a data-release href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/latest" rel="noopener">Todas las publicaciones en GitHub</a></p>
+        <p class="download-status" role="status"><span data-release-status>Versión <strong data-version>1.2.0</strong> ·</span> <a data-release href="https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/latest" rel="noopener">Todas las publicaciones en GitHub</a></p>
         <details class="smartscreen">
           <summary>Windows dice «Windows protegió su PC» al abrir el .exe</summary>
           <p>El instalador de GitHub todavía no está firmado digitalmente, así que Windows SmartScreen puede mostrar ese aviso. Si lo descargaste desde el enlace de arriba, pulsa <strong>Más información</strong> y luego <strong>Ejecutar de todas formas</strong>. Si prefieres no ver el aviso, instala desde Microsoft Store.</p>
@@ -331,7 +440,7 @@
       </div>
     </section>
 
-    <section class="section section-alt" id="empezar" aria-labelledby="empezar-title">
+    <section class="section" id="empezar" aria-labelledby="empezar-title">
       <div class="wrap">
         <header class="section-head">
           <h2 id="empezar-title">Tres pasos y estás dentro</h2>
@@ -344,7 +453,7 @@
       </div>
     </section>
 
-    <section class="section" id="preguntas" aria-labelledby="preguntas-title">
+    <section class="section section-alt" id="preguntas" aria-labelledby="preguntas-title">
       <div class="wrap narrow">
         <header class="section-head">
           <h2 id="preguntas-title">Preguntas frecuentes</h2>
@@ -360,7 +469,7 @@
       </div>
     </section>
 
-    <section class="section section-alt" id="comunidad" aria-labelledby="comunidad-title">
+    <section class="section" id="comunidad" aria-labelledby="comunidad-title">
       <div class="wrap">
         <header class="section-head">
           <h2 id="comunidad-title">La comunidad detrás de Nova PX</h2>
@@ -387,11 +496,14 @@
 
   <footer class="site-footer">
     <div class="wrap footer-inner">
-      <a class="brand" href="#inicio" aria-label="Nova PX, volver al inicio"><img src="assets/images/logo-np.png" alt="" width="28" height="28"><span>Nova PX</span></a>
-      <nav class="footer-links" aria-label="Enlaces legales">
-        <a href="https://github.com/javierroman94/Nova-PX-Event-Launcher/blob/main/PRIVACY.md" rel="noopener">Privacidad</a>
-        <a href="https://github.com/javierroman94/Nova-PX-Event-Launcher/blob/main/CHANGELOG.md" rel="noopener">Historial de cambios</a>
-        <a href="https://github.com/javierroman94/Nova-PX-Event-Launcher/blob/main/LICENSE" rel="noopener">Licencia MIT</a>
+      <div class="footer-brand">
+        <a class="brand" href="#inicio" aria-label="Nova PX, volver al inicio"><img src="assets/images/logo-np.png" alt="" width="28" height="28"><span>Nova PX</span></a>
+        <p>El launcher de los eventos de la comunidad Nova PX.</p>
+      </div>
+      <nav class="footer-cols" aria-label="Enlaces del pie">
+        <div><h2>Launcher</h2><a href="#descargar">Descargar</a><a href="https://github.com/javierroman94/Nova-PX-Event-Launcher/blob/main/CHANGELOG.md" rel="noopener">Historial de cambios</a><a href="https://github.com/javierroman94/Nova-PX-Event-Launcher" rel="noopener">Código en GitHub</a></div>
+        <div><h2>Legal</h2><a href="https://github.com/javierroman94/Nova-PX-Event-Launcher/blob/main/PRIVACY.md" rel="noopener">Privacidad</a><a href="https://github.com/javierroman94/Nova-PX-Event-Launcher/blob/main/docs/SEGURIDAD.md" rel="noopener">Seguridad</a><a href="https://github.com/javierroman94/Nova-PX-Event-Launcher/blob/main/LICENSE" rel="noopener">Licencia MIT</a></div>
+        <div><h2>Comunidad</h2><a href="https://discord.gg/VAfuFEQtjv" rel="noopener">Discord</a><a href="https://x.com/NovaPX_" rel="noopener">X · @NovaPX_</a></div>
       </nav>
       <p class="legal">Nova PX Event Launcher no está afiliado a Mojang Studios ni a Microsoft. Minecraft es una marca de Mojang Studios.</p>
     </div>
