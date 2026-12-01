@@ -4234,7 +4234,7 @@ main > .page.active { width: 100%; }
 .srv-state[data-ping="bad"] { color: #ffb4a8; }
 .srv-pick-list { display: grid; gap: 6px; margin-top: 10px; }
 
-/* ---------- Estadísticas (1.0.197) ---------- */
+/* ---------- Estadísticas (1.2.0) ---------- */
 .st-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
 .st-streak { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-radius: 16px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1); }
 .st-streak b { display: block; font-size: 32px; line-height: 1; font-variant-numeric: tabular-nums; }

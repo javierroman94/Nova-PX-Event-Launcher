@@ -13,7 +13,7 @@ Instálalo una vez y juega: eventos, modpacks, skins y amigos en un solo lugar.
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-5fd38d?style=for-the-badge&labelColor=0e1220)](LICENSE)
 ![Electron](https://img.shields.io/badge/Electron-33-4cc9f0?style=for-the-badge&labelColor=0e1220&logo=electron&logoColor=white)
 
-### [🪟 Obtener en Microsoft Store](https://apps.microsoft.com/detail/9mvjl4gf5wj8) · [⬇️ Descargar para Windows y Linux](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/latest)
+### [🪟 Obtener en Microsoft Store](https://apps.microsoft.com/detail/9mvjl4gf5wj8) · [⬇️ Descargar para Windows, Mac y Linux](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/latest)
 
 [📖 Guía completa](docs/GUIA.md) · [💬 Discord](https://discord.gg/VAfuFEQtjv) · [𝕏 @NovaPX_](https://x.com/NovaPX_) · [🧾 Historial de cambios](CHANGELOG.md)
 
@@ -64,8 +64,12 @@ El jugador lo instala **una sola vez**. Después, las noticias, los eventos, el 
 
 ### 🌐 Comunidad
 - **Skins en 3D**, cambio de skin y capa
-- **Amigos y chat**, party e invitaciones
+- **Amigos y chat**, chats de **grupo**, party e invitaciones
+- Tu mismo nick en **otro PC** con un código
 - **Insignias** por cada evento que juegas
+- **Armario de capas** de Nova, con colecciones de temporada
+- **Estadísticas** con tu racha de días seguidos jugando
+- **Liberar espacio** con lo que ya no se usa
 - **Servidores recomendados** con ping
 - Equipo, historial de eventos con **clasificación** y noticias
 - **Discord Rich Presence**
@@ -119,7 +123,7 @@ El jugador lo instala **una sola vez**. Después, las noticias, los eventos, el 
 
 **Otras opciones:**
 
-1. Entra a **[Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/latest)** y descarga el instalador (`.exe` en Windows, `.AppImage` en Linux).
+1. Entra a **[Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/latest)** y descarga el instalador (`.exe` en Windows, `.dmg` en Mac, `.AppImage` en Linux).
 2. Ábrelo e instala. El `.exe` de GitHub aún no está firmado y Windows puede avisar de «editor desconocido»: pulsa **Más información → Ejecutar de todas formas**.
 
 Después, inicia sesión y pulsa **Jugar**.
