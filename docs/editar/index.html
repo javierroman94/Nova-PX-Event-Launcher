@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <base href="/">
+  <title>Editor de la web · Nova PX</title>
+  <link rel="icon" href="/assets/images/favicon-64.png">
+  <link rel="stylesheet" href="/assets/css/editor.css?v=1">
+  <script src="/assets/js/editor.js?v=1" defer></script>
+</head>
+<body>
+  <header class="ed-bar">
+    <a class="ed-brand" href="/" title="Ver la web publicada"><img src="/assets/images/logo-np.png" alt="" width="28" height="28"><span>Editor de la web</span></a>
+    <div class="ed-modes" role="tablist" aria-label="Modo del editor">
+      <button type="button" role="tab" data-modo="visual" aria-selected="true">Contenido</button>
+      <button type="button" role="tab" data-modo="diseno" aria-selected="false">Diseño</button>
+      <button type="button" role="tab" data-modo="codigo" aria-selected="false">Código</button>
+      <button type="button" role="tab" data-modo="historial" aria-selected="false">Historial</button>
+    </div>
+    <div class="ed-actions">
+      <span class="ed-state" id="ed-estado" role="status">Cargando…</span>
+      <button type="button" class="ed-btn" id="ed-vista">Vista previa</button>
+      <button type="button" class="ed-btn ed-primary" id="ed-publicar" disabled>Publicar</button>
+    </div>
+  </header>
+
+  <main class="ed-main">
+    <div class="ed-stage">
+      <div class="ed-frame-wrap">
+        <iframe id="ed-marco" title="Página que estás editando"></iframe>
+      </div>
+    </div>
+
+    <aside class="ed-panel" aria-label="Opciones">
+      <section class="ed-pane" data-pane="visual">
+        <h2>Contenido</h2>
+        <p class="ed-help">Haz clic en un texto de la página para cambiarlo. Haz clic en una imagen para elegir otra. Al tocar algo, aquí aparecen sus opciones.</p>
+        <div id="ed-sel" class="ed-sel" hidden>
+          <p class="ed-sel-name" id="ed-sel-nombre"></p>
+          <label class="ed-field" id="ed-link-row" hidden>Enlace (a dónde lleva)
+            <input id="ed-link" type="url" placeholder="https://…">
+          </label>
+          <div id="ed-img-row" hidden>
+            <button type="button" class="ed-btn" id="ed-img-cambiar">Cambiar imagen…</button>
+            <label class="ed-field">Descripción de la imagen
+              <input id="ed-img-alt" type="text" maxlength="200">
+            </label>
+          </div>
+          <p class="ed-sub">Bloque: <span id="ed-bloque-nombre"></span></p>
+          <div class="ed-grid">
+            <button type="button" class="ed-btn" data-accion="arriba">↑ Subir</button>
+            <button type="button" class="ed-btn" data-accion="abajo">↓ Bajar</button>
+            <button type="button" class="ed-btn" data-accion="duplicar">Duplicar</button>
+            <button type="button" class="ed-btn" data-accion="ocultar">Ocultar / mostrar</button>
+            <button type="button" class="ed-btn" data-accion="padre">Seleccionar lo de afuera</button>
+            <button type="button" class="ed-btn ed-danger" data-accion="borrar">Borrar</button>
+          </div>
+        </div>
+        <input id="ed-archivo" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+      </section>
+
+      <section class="ed-pane" data-pane="diseno" hidden>
+        <h2>Diseño</h2>
+        <p class="ed-help">Colores, letras y redondeo de toda la página. Los cambios se ven al momento.</p>
+        <div id="ed-vars" class="ed-vars"></div>
+      </section>
+
+      <section class="ed-pane" data-pane="codigo" hidden>
+        <h2>Código</h2>
+        <p class="ed-help">Para cambiar cualquier cosa. Revisa con la vista previa antes de publicar: un error aquí puede romper la página.</p>
+        <label class="ed-field">Página (HTML)
+          <textarea id="ed-html" spellcheck="false" rows="14"></textarea>
+        </label>
+        <label class="ed-field">Estilos (CSS)
+          <textarea id="ed-css" spellcheck="false" rows="14"></textarea>
+        </label>
+        <button type="button" class="ed-btn ed-primary" id="ed-aplicar">Aplicar el código</button>
+      </section>
+
+      <section class="ed-pane" data-pane="historial" hidden>
+        <h2>Historial</h2>
+        <p class="ed-help">Las últimas versiones publicadas de la web. Puedes volver a cualquiera.</p>
+        <ol id="ed-historial" class="ed-hist"></ol>
+      </section>
+    </aside>
+  </main>
+
+  <dialog id="ed-dialogo" class="ed-dialog">
+    <form method="dialog">
+      <h2 id="ed-dialogo-titulo">Publicar cambios</h2>
+      <p id="ed-dialogo-texto"></p>
+      <label class="ed-field" id="ed-dialogo-campo">Qué cambiaste (para el historial)
+        <input id="ed-mensaje" type="text" maxlength="100" placeholder="Nuevo texto en la portada">
+      </label>
+      <div class="ed-dialog-actions">
+        <button value="no" class="ed-btn">Cancelar</button>
+        <button value="si" class="ed-btn ed-primary" id="ed-dialogo-ok">Publicar</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
