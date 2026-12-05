@@ -2753,8 +2753,9 @@ function typeOf(t) {
   content.typeInfo(t);
   return t;
 }
-function assertEditable() {
-  if (launching) throw new Error('Cierra Minecraft antes de cambiar el contenido del modpack. Si se quedó colgado, usa «Cerrar Minecraft» en la pantalla de juego.');
+// Añadir archivos nuevos es seguro con el juego abierto (no toca los que ya están cargados); quitar, desactivar o actualizar no.
+function assertEditable({ adding = false } = {}) {
+  if (launching && !adding) throw new Error('Cierra Minecraft antes de cambiar el contenido del modpack. Si se quedó colgado, usa «Cerrar Minecraft» en la pantalla de juego.');
 }
 
 ipcMain.handle('instance:content', async (_e, id) => {
@@ -2790,7 +2791,7 @@ ipcMain.handle('instance:remove', (_e, p = {}) => {
   content.removeContent(root, typeOf(p.type), cleanStr(p.file, 200));
 });
 ipcMain.handle('instance:addLocal', async (_e, p = {}) => {
-  assertEditable();
+  assertEditable({ adding: true });
   const { root } = packRoot(p.id);
   const type = typeOf(p.type);
   const info = content.typeInfo(type);
@@ -2799,7 +2800,7 @@ ipcMain.handle('instance:addLocal', async (_e, p = {}) => {
     properties: ['openFile', 'multiSelections'],
     filters: [{ name: info.label, extensions: [info.ext.slice(1)] }]
   });
-  if (res.canceled) return { added: [], errors: [] };
+  if (res.canceled) return { added: [], errors: [], running: launching };
   const added = [];
   const errors = [];
   for (const f of res.filePaths) {
@@ -2809,7 +2810,7 @@ ipcMain.handle('instance:addLocal', async (_e, p = {}) => {
       errors.push(err.message);
     }
   }
-  return { added, errors };
+  return { added, errors, running: launching };
 });
 
 function searchTarget(p) {
@@ -2832,14 +2833,15 @@ ipcMain.handle('content:search', async (_e, p = {}) => {
   return content.searchContent(apiRequest, { type, mc, loader, query: cleanStr(p.query, 80), offset: Math.max(0, Math.floor(Number(p.offset) || 0)), sort: cleanStr(p.sort, 12) });
 });
 ipcMain.handle('instance:install', async (_e, p = {}) => {
-  assertEditable();
+  assertEditable({ adding: true });
   const t = searchTarget(p);
   const progress = (text) => send('modpack:progress', { text });
   try {
-    return await content.installFromModrinth({
+    const r = await content.installFromModrinth({
       request: apiRequest, download: (u) => downloadBuffer(u), root: t.root, type: t.type,
       projectId: cleanStr(p.projectId, 40), mc: t.entry.mcVersion, loader: t.loader, onStatus: progress
     });
+    return { ...r, running: launching };
   } finally {
     progress('Listo'); // sin esto el aviso de abajo a la derecha se quedaba colgado
   }

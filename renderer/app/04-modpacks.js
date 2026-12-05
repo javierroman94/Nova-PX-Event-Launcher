@@ -572,10 +572,18 @@ document.querySelectorAll('[data-mp-filter]').forEach((b) =>
   })
 );
 
+// Si el juego está abierto, avisa de cuándo se activa lo recién añadido (no hace falta cerrarlo para añadir).
+function runningHint(type) {
+  toast(type === 'mod'
+    ? 'Minecraft está abierto: el mod se activará la próxima vez que lo inicies.'
+    : 'Minecraft está abierto: ya lo tienes. En el juego ábrelo desde Opciones → Paquetes de recursos o Shaders.');
+}
+
 $('mp-add-local').addEventListener('click', async () => {
   try {
     const r = await window.api.instanceAddLocal({ id: mp.pack.id, type: $('mp-add-type').value });
     if (r.added.length) toast(`${r.added.length} archivo(s) añadido(s)`);
+    if (r.added.length && r.running) runningHint($('mp-add-type').value);
     r.errors.forEach((m) => toast(m, 'error'));
     if (r.added.length) renderContent();
   } catch (e) {
@@ -1376,6 +1384,7 @@ async function searchContent() {
           btn.textContent = res.installed.length ? 'Instalado' : 'Ya lo tenías';
           if (res.installed.length > 1) toast(`${res.installed.length} archivos instalados (con sus dependencias)`);
           else if (res.installed.length) toast(`${it.title} instalado`);
+          if (res.installed.length && res.running) runningHint(mp.addType);
         } catch (e) {
           btn.textContent = 'Instalar';
           btn.disabled = false;

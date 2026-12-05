@@ -686,6 +686,7 @@ function openPicker(it) {
         const res = await window.api.instanceInstall({ id: p.id, type: mp.dType, projectId: it.id });
         btn.textContent = res.installed.length ? 'Instalado' : 'Ya lo tenías';
         if (res.installed.length) toast(`${it.title} instalado en ${p.title}`);
+        if (res.installed.length && res.running && window.runningHint) window.runningHint(mp.dType);
       } catch (e) {
         btn.textContent = 'Instalar';
         btn.disabled = false;
