@@ -28,7 +28,7 @@ assert.match(js, /pxy-difficulty/);
 assert.match(js, /state\.coins\+=Math\.max/);
 assert.match(js, /state\.unlocked\.push/);
 assert.match(js, /animate\(result&&result\.success\?'celebrate':'sad'\)/);
-assert.match(fs.readFileSync(path.join(root, 'renderer', 'pet-games.js'), 'utf8'), /function difficulty\(opts\)/);
+assert.match(fs.readFileSync(path.join(root, 'renderer', 'pet-games.js'), 'utf8'), /const difficulty = \(opts\) =>/);
 assert.match(worker, /'petrecord', 'petrecords'/);
 assert.match(worker, /cleanPetScores/);
 assert.match(ipc, /friends:petRecord/);
