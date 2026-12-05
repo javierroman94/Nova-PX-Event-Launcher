@@ -183,6 +183,21 @@
     S.d.showModal();rafId=requestAnimationFrame(frame);
   }
 
+
+  /* Conecta gemas: encuentra las parejas iguales en el tablero antes de que termine el tiempo. */
+  function connect(onDone) {
+    const S=shell('🔮 Conecta gemas','Encuentra las cuatro parejas. Toca dos fichas para descubrir si coinciden.','Parejas 0/4 · 45 s',false);
+    const icons=['🌙','⭐','🍀','💎','🌙','⭐','🍀','💎'];for(let i=icons.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[icons[i],icons[j]]=[icons[j],icons[i]];}
+    const grid=el('div');grid.style.cssText='display:grid;grid-template-columns:repeat(4,minmax(52px,72px));gap:9px;justify-content:center;margin:16px auto;max-width:330px';
+    const cards=icons.map((ic,i)=>{const b=el('button','','✦');b.type='button';b.style.cssText='height:66px;border-radius:13px;font-size:27px;background:#252b4a;color:#fff;border:1px solid #69739b;cursor:pointer';b.dataset.i=i;grid.append(b);return b;});S.area.append(grid);
+    let first=-1,lock=false,pairs=0,score=0,remaining=45000,rafId=0,last=0,flipTimer=0;const revealed=new Set();
+    const cleanup=()=>{cancelAnimationFrame(rafId);clearTimeout(flipTimer);};S.onClean(cleanup);
+    cards.forEach((b,i)=>b.addEventListener('click',()=>{if(lock||revealed.has(i)||S.isOver())return;b.textContent=icons[i];b.style.background='#6652a0';if(first<0){first=i;return;}if(icons[first]===icons[i]){revealed.add(first);revealed.add(i);pairs++;score+=10;first=-1;S.hud.textContent='Parejas '+pairs+'/4 · '+Math.ceil(remaining/1000)+' s';if(pairs===4)S.end(true,Math.min(40,score),onDone);}else{lock=true;const a=first;first=-1;flipTimer=setTimeout(()=>{if(S.isOver())return;[a,i].forEach(n=>{cards[n].textContent='✦';cards[n].style.background='#252b4a';});lock=false;},650);}}));
+    S.x0.addEventListener('click',()=>S.end(false));S.d.addEventListener('cancel',e=>{e.preventDefault();S.end(false);});
+    function frame(now){if(S.isOver())return;const dt=last?Math.min(60,now-last):0;last=now;remaining-=dt;S.hud.textContent='Parejas '+pairs+'/4 · '+Math.ceil(remaining/1000)+' s';if(remaining<=0){S.end(true,score,onDone);return;}rafId=requestAnimationFrame(frame);}
+    S.d.showModal();rafId=requestAnimationFrame(frame);
+  }
+
   window.NovaPetGames = {
     list: [
       { id: 'stars', label: '⭐ Atrapar estrellas', unit: 'puntos', run: stars },
@@ -191,7 +206,8 @@
       { id: 'runner', label: '🏃 Corre, Pexy', unit: 'puntos', run: runner },
       { id: 'orbit', label: '✨ Rutas estelares', unit: 'puntos', run: orbit },
       { id: 'skyrace', label: '🛸 Carrera celeste', unit: 'puntos', run: skyRace },
-      { id: 'dunk', label: '🏀 Tiro de órbita', unit: 'puntos', run: dunk }
+      { id: 'dunk', label: '🏀 Tiro de órbita', unit: 'puntos', run: dunk },
+      { id: 'connect', label: '🔮 Conecta gemas', unit: 'puntos', run: connect }
     ]
   };
 }());
