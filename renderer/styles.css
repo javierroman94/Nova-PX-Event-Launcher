@@ -4702,6 +4702,8 @@ main {
   background: linear-gradient(180deg, rgba(0,0,0,.12), transparent 42%, rgba(0,0,0,.38));
 }
 .hc-logo {
+  position: relative;
+  z-index: 2;
   width: clamp(96px, 15vw, 156px);
   padding: 13px;
   border-radius: 30px;
