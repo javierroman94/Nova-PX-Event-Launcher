@@ -152,7 +152,7 @@
   function orbit(onDone, opts) {
     const S=shell('✨ Rutas estelares','Arrastra por las estrellas en orden para completar la constelación.','Estrellas 0/5',true);
     const x=S.cv.getContext('2d'), pts=[{x:48,y:54},{x:150,y:36},{x:286,y:72},{x:260,y:190},{x:94,y:205}];
-    const factor=difficulty(opts);let next=0,score=0,drawing=false,rafId=0,last=0,start=0;const trail=[];
+    const factor=difficulty(opts);let next=0,score=0,drawing=false,rafId=0,start=0;const trail=[];
     const pos=e=>{const r=S.cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};};
     const down=e=>{drawing=true;if(S.cv.setPointerCapture)S.cv.setPointerCapture(e.pointerId);move(e);};
     const move=e=>{if(!drawing||S.isOver())return;const p=pos(e);trail.push(p);if(trail.length>45)trail.shift();const target=pts[next];if(target&&Math.hypot(p.x-target.x,p.y-target.y)<27/factor){next++;score+=8;S.hud.textContent='Estrellas '+next+'/5';if(next===pts.length)S.end(true,40,onDone);}};
