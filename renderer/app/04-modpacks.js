@@ -1642,7 +1642,7 @@ function profileCard(m, preview) {
   const face = el('img', 'pf-avatar'); face.alt = '';
   const nick = String(m.nick || '').trim();
   if (avatarSrc) face.src = avatarSrc;
-  else { face.classList.add('is-bust'); face.src = /^[A-Za-z0-9_]{1,16}$/.test(nick) ? skinBust(nick) : 'images/logo.png'; }
+  else { face.classList.add('is-bust'); face.src = skinBust(nick); }
   ring.append(face);
   const body = el('div', 'pf-body');
   body.append(el('h3', 'pf-name', m.name || nick || 'Nueva persona'));
@@ -1743,7 +1743,10 @@ function head3d(p, size) {
   const nick = String(p.nick || '').trim();
   // Sin nick se usa MHF_Steve (la cuenta de Mojang con la skin por defecto). «Steve» es un jugador
   // real con su propia skin, y por eso aparecía una cabeza ajena.
-  textureFor({ ...p, nick: nick || 'MHF_Steve' })
+  // Nick mal escrito o sin skin pública (no premium): se dibuja la cabeza de Steve en vez del logo.
+  const steve = () => window.api.skinTexture(STEVE).catch(() => null);
+  textureFor({ ...p, nick: nickSkin(nick) })
+    .then((r) => (r && r.dataUrl ? r : steve()))
     .then((r) => (r && r.dataUrl ? loadImageUrl(r.dataUrl).then(paint) : loadImageUrl('images/logo.png').then(paint)))
     .catch(() => loadImageUrl('images/logo.png').then(paint).catch(() => {}));
   return wrap;
