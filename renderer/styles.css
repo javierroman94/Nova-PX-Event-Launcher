@@ -4363,3 +4363,186 @@ main > .page.active { width: 100%; }
 @media(prefers-reduced-motion:reduce) { .theme-card,.theme-filter { transition:none !important; } .theme-card:hover { transform:none; } }
 
 :root.reduce-motion *, :root.reduce-motion *::before, :root.reduce-motion *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+
+
+/* ===== Decoraciones de temporada: acabado inmersivo Nova PX =====
+   Capas ambientales, guirnaldas con más presencia y acentos propios de cada fecha.
+   Se mantienen detrás del contenido y no interceptan clics.
+*/
+:root[data-season="navidad"] { --season-a: #d62839; --season-b: #2fa05a; --season-c: #f2d58a; }
+:root[data-season="halloween"] { --season-a: #ff8a1f; --season-b: #8b5cf6; --season-c: #b9ff70; }
+:root[data-season="anio"] { --season-a: #ffd23f; --season-b: #8b72ff; --season-c: #fff4c2; }
+:root[data-season="sanvalentin"] { --season-a: #ff4d79; --season-b: #ffb3c8; --season-c: #f7d5e4; }
+:root[data-season="carnaval"] { --season-a: #ff3b4e; --season-b: #4cc9f0; --season-c: #ffd23f; }
+:root[data-season="madres"] { --season-a: #ff9ec4; --season-b: #72c995; --season-c: #ffe28a; }
+:root[data-season="ecuador"] { --season-a: #ffd100; --season-b: #0033a0; --season-c: #ef3340; }
+
+:root[data-season]:not([data-season=""]) .season-lights {
+  height: 94px;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(5, 8, 18, .46), rgba(5, 8, 18, .12) 62%, transparent);
+  -webkit-mask-image: linear-gradient(#000 0%, #000 72%, transparent 100%);
+  mask-image: linear-gradient(#000 0%, #000 72%, transparent 100%);
+}
+:root[data-season]:not([data-season=""]) .season-lights::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 76px;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--season-a) 28%, transparent), transparent 68%),
+    linear-gradient(180deg, rgba(255,255,255,.055), transparent 72%);
+  border-bottom: 1px solid color-mix(in srgb, var(--season-c) 25%, transparent);
+  opacity: .9;
+}
+:root[data-season]:not([data-season=""]) .season-lights i {
+  background-size: 220px 78px;
+  background-position: 0 -2px;
+  background-repeat: repeat-x;
+}
+:root[data-season]:not([data-season=""]) .season-lights i:nth-child(1) {
+  opacity: .98;
+  filter: drop-shadow(0 5px 8px rgba(0,0,0,.42)) drop-shadow(0 0 7px color-mix(in srgb, var(--season-a) 32%, transparent));
+}
+:root[data-season]:not([data-season=""]) .season-lights i:nth-child(2),
+:root[data-season]:not([data-season=""]) .season-lights i:nth-child(3) {
+  opacity: .76;
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--season-c) 42%, transparent));
+}
+:root[data-season]:not([data-season=""]) .season-lights i:nth-child(2) { animation-duration: 2.8s; }
+:root[data-season]:not([data-season=""]) .season-lights i:nth-child(3) { animation-duration: 3.7s; animation-delay: -.9s; }
+
+:root[data-season]:not([data-season=""]) .season-ground::before {
+  background:
+    radial-gradient(ellipse 62% 34% at 0% 0%, color-mix(in srgb, var(--season-a) 19%, transparent), transparent 76%),
+    radial-gradient(ellipse 58% 38% at 100% 0%, color-mix(in srgb, var(--season-b) 17%, transparent), transparent 76%),
+    radial-gradient(ellipse 78% 34% at 50% 100%, color-mix(in srgb, var(--season-c) 10%, transparent), transparent 78%),
+    linear-gradient(180deg, rgba(8, 10, 22, .12), transparent 34%, rgba(8, 10, 22, .08));
+}
+:root[data-season]:not([data-season=""]):not([data-season="navidad"]):not([data-season="halloween"]) .season-ground::after {
+  content: "";
+  bottom: 0;
+  height: 112px;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--season-a) 12%, transparent), transparent 92%);
+  border-bottom: 1px solid color-mix(in srgb, var(--season-c) 20%, transparent);
+  opacity: .85;
+}
+
+/* Motivo ornamental en la esquina: acompaña el tema sin tapar botones. */
+:root[data-season]:not([data-season=""]):not([data-season="halloween"]) .season-corner {
+  display: block;
+  top: 72px;
+  right: 0;
+  width: 172px;
+  height: 172px;
+  z-index: 1;
+  opacity: .78;
+  background:
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--season-a) 24%, transparent), transparent 68%);
+}
+:root[data-season]:not([data-season=""]):not([data-season="halloween"]) .season-corner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-top: 1px solid color-mix(in srgb, var(--season-c) 52%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--season-c) 42%, transparent);
+  border-radius: 0 0 0 100%;
+  mask-image: linear-gradient(135deg, #000 0%, transparent 78%);
+}
+:root[data-season]:not([data-season=""]):not([data-season="halloween"]) .season-corner::after {
+  content: "✦";
+  position: absolute;
+  top: 15px;
+  right: 22px;
+  color: var(--season-c);
+  font-size: 25px;
+  text-shadow: 0 0 18px var(--season-a), 0 0 34px var(--season-b);
+  animation: season-emblem 5s ease-in-out infinite;
+}
+:root[data-season]:not([data-season=""]):not([data-season="halloween"]) .season-corner i { display: none; }
+@keyframes season-emblem {
+  0%, 100% { transform: translateY(0) rotate(-8deg) scale(.92); opacity: .68; }
+  50% { transform: translateY(7px) rotate(8deg) scale(1.08); opacity: 1; }
+}
+
+/* Banner: deja de parecer una alerta y se convierte en una pieza de temporada. */
+.season-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  gap: 18px;
+  min-height: 88px;
+  margin-top: 18px;
+  padding: 17px 22px;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--season-a, var(--violet)) 42%, var(--line));
+  background:
+    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--season-a, var(--violet)) 22%, transparent), transparent 65%),
+    linear-gradient(112deg, color-mix(in srgb, var(--season-b, var(--violet)) 12%, var(--surface)), color-mix(in srgb, var(--surface) 94%, transparent));
+  box-shadow: 0 18px 42px -30px color-mix(in srgb, var(--season-a, var(--violet)) 65%, transparent), inset 0 1px rgba(255,255,255,.07);
+  backdrop-filter: blur(12px);
+}
+.season-banner::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 28%, rgba(255,255,255,.075) 48%, transparent 68%);
+  transform: translateX(-100%);
+  animation: season-banner-sheen 8s ease-in-out infinite;
+}
+.season-banner::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: -34px;
+  top: -66px;
+  width: 190px;
+  height: 190px;
+  border: 1px solid color-mix(in srgb, var(--season-c, var(--violet)) 22%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 18px color-mix(in srgb, var(--season-a, var(--violet)) 5%, transparent), 0 0 0 38px color-mix(in srgb, var(--season-b, var(--violet)) 4%, transparent);
+}
+@keyframes season-banner-sheen {
+  0%, 65%, 100% { transform: translateX(-100%); }
+  82% { transform: translateX(100%); }
+}
+.season-banner .sb-ico {
+  flex: 0 0 58px;
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border-radius: 17px;
+  font-size: 34px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--season-a, var(--violet)) 25%, var(--surface)), color-mix(in srgb, var(--season-b, var(--violet)) 14%, var(--surface)));
+  border: 1px solid color-mix(in srgb, var(--season-c, var(--violet)) 28%, transparent);
+  box-shadow: 0 8px 22px -12px var(--season-a, var(--violet));
+}
+.season-banner > div { position: relative; z-index: 1; min-width: 0; }
+.season-banner b { display: block; font-size: 16px; letter-spacing: .01em; }
+.season-banner p { margin: 4px 0 0; max-width: 660px; line-height: 1.5; opacity: .82; }
+
+:root[data-season="navidad"] .season-lights i:nth-child(1) { filter: drop-shadow(0 5px 9px rgba(0,0,0,.48)) drop-shadow(0 0 10px rgba(63,180,112,.25)); }
+:root[data-season="halloween"] .season-corner { filter: drop-shadow(0 0 18px rgba(153,88,255,.24)); }
+:root[data-season="anio"] .season-ground::before { background-color: rgba(12,10,34,.12); }
+:root[data-season="sanvalentin"] .season-banner { border-radius: 24px 16px 24px 16px; }
+:root[data-season="carnaval"] .season-banner { border-radius: 14px 24px 14px 24px; }
+:root[data-season="madres"] .season-banner .sb-ico { border-radius: 50%; }
+:root[data-season="ecuador"] .season-banner { border-left: 3px solid #ffd100; }
+
+.no-fx .season-lights i,
+.no-fx .season-corner::after,
+.no-fx .season-banner::before { animation: none !important; }
+@media (max-width: 700px) {
+  :root[data-season]:not([data-season=""]) .season-lights { height: 72px; }
+  :root[data-season]:not([data-season=""]) .season-lights i { background-size: 180px 66px; }
+  :root[data-season]:not([data-season=""]) .season-corner { top: 66px; width: 104px; height: 104px; opacity: .55; }
+  .season-banner { min-height: 74px; gap: 12px; padding: 13px 14px; border-radius: 15px; }
+  .season-banner .sb-ico { flex-basis: 46px; width: 46px; height: 46px; font-size: 27px; border-radius: 13px; }
+  .season-banner b { font-size: 14px; }
+  .season-banner p { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .season-lights i, .season-corner::after, .season-banner::before { animation: none !important; }
+}
