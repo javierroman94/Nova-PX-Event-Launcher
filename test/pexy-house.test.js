@@ -42,4 +42,6 @@ assert.match(css, /prefers-reduced-motion/);
 assert.match(js, /closest\('\.pxy-roombar button\[data-room\]'\)/, 'los clics de objetos no deben cambiar de habitación');
 const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
 for (const [, attrs, body] of scripts) assert.ok(/\bsrc\s*=/.test(attrs) || !body.trim(), 'no introducir scripts en línea');
+// La página de Pexy va antes de la barra rápida (#novabar), que debe quedar abajo como en las demás páginas.
+assert.match(js, /main\.insertBefore\(page,novabar\)/, 'la casa va antes de la barra rápida');
 console.log('pexy-house.test OK');
