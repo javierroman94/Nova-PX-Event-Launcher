@@ -253,13 +253,25 @@
     if (room === 'games') return 'sentado';
     return 'sonriendo';
   }
+  // Panda 3D en vivo (three.js). Si no hay WebGL se usa el dibujo SVG de ART.panda.
+  let p3d = null;
+  try { if (window.NovaPexy3D) p3d = window.NovaPexy3D.create($('pxy-pet'), { reduced }); } catch { p3d = null; }
+  if (p3d) $('pxy-pet').classList.add('pxy-3d');
+
   function drawPanda() {
     const p = pose();
+    $('pxy-pet').dataset.pose = p;
+    if (p3d) {
+      p3d.set({ pose: p, design: state.design, wear: state.wear, energy: state.energy });
+      const i = p3d.info(); // lo que de verdad lleva puesto el muñeco
+      $('pxy-pet').dataset.design = i.design;
+      $('pxy-pet').dataset.wear = [i.wear.head, i.wear.eyes, i.wear.neck].join(',');
+      return;
+    }
     const img = $('pxy-panda-img');
     const src = ART.panda[p] || ART.panda.sonriendo;
     if (img.getAttribute('src') !== src) img.src = src;
     img.dataset.design = state.design;
-    $('pxy-pet').dataset.pose = p;
     const hideAcc = p === 'espaldas' || p === 'durmiendo' || p === 'banandose';
     for (const slot of ['head', 'eyes', 'neck']) {
       const el = $('pxy-acc-' + slot), id = state.wear[slot], a = ACCESSORIES.find((x) => x.id === id);
@@ -271,7 +283,8 @@
     mood = p; moodEnd = Date.now() + (ms || 1800);
     drawPanda();
     const btn = $('pxy-pet');
-    if (!reduced()) { btn.classList.remove('pxy-bounce'); void btn.offsetWidth; btn.classList.add('pxy-bounce'); }
+    if (p3d) { if (p === 'feliz' || p === 'saludando') p3d.play('hop'); }
+    else if (!reduced()) { btn.classList.remove('pxy-bounce'); void btn.offsetWidth; btn.classList.add('pxy-bounce'); }
     clearTimeout(react.t);
     react.t = setTimeout(drawPanda, (ms || 1800) + 30);
   }
@@ -529,6 +542,10 @@
     window.addEventListener('pointerup', up);
   }
   function overPanda(ev) {
+    if (p3d) {
+      const m = p3d.mouthPoint();
+      return Math.hypot(ev.clientX - m.x, ev.clientY - m.y) < 90 || !!p3d.hit(ev.clientX, ev.clientY);
+    }
     const r = $('pxy-panda-img').getBoundingClientRect();
     return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
   }
@@ -541,7 +558,7 @@
     if (!el) return;
     el.hidden = false;
     if (name === 'market') renderMarket();
-    if (name === 'wardrobe') { renderWardrobe(); $('pxy-bg').style.backgroundImage = 'url("' + ART.habitacion.wardrobe + '")'; $('pxy-scene').classList.add('pxy-in-wardrobe'); }
+    if (name === 'wardrobe') { renderWardrobe(); $('pxy-bg').style.backgroundImage = 'url("' + ART.habitacion.wardrobe + '")'; $('pxy-scene').classList.add('pxy-in-wardrobe'); $('pxy-room-name').textContent = 'Armario'; }
     if (name === 'games') renderGames();
     if (name === 'path') renderPath();
     if (name === 'records') loadFriendRecords();
@@ -554,6 +571,7 @@
     if ($('pxy-scene').classList.contains('pxy-in-wardrobe')) {
       $('pxy-scene').classList.remove('pxy-in-wardrobe');
       $('pxy-bg').style.backgroundImage = 'url("' + ART.habitacion[ROOMS[room].bg] + '")';
+      $('pxy-room-name').textContent = ROOMS[room].name;
     }
   }
 
@@ -803,7 +821,14 @@
     if (slot) { wardSlot = slot.dataset.slot; renderWardrobe(); }
   });
   page.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePanels(); });
-  $('pxy-pet').addEventListener('click', petPanda);
+  // Con el panda 3D solo cuenta tocar al panda (no el espacio vacío alrededor); el teclado siempre vale.
+  let pokeZone = null;
+  $('pxy-pet').addEventListener('pointerdown', (e) => { pokeZone = p3d ? p3d.poke(e.clientX, e.clientY) : 'panda'; });
+  $('pxy-pet').addEventListener('click', (e) => {
+    if (p3d && e.detail > 0 && !pokeZone) return;
+    pokeZone = null;
+    petPanda();
+  });
   $('pxy-open-path').addEventListener('click', () => openPanel('path'));
   $('pxy-open-records').addEventListener('click', () => openPanel('records'));
   $('pxy-refresh-records').addEventListener('click', loadFriendRecords);

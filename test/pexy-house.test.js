@@ -21,6 +21,21 @@ const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
 for (const [, attrs, body] of scripts) assert.ok(/\bsrc\s*=/.test(attrs) || !body.trim(), 'no introducir scripts en línea');
 assert.match(js, /main\.insertBefore\(page, novabar\)/, 'la casa va antes de la barra rápida');
 
+// Panda 3D: three.js empaquetado como script local (la CSP solo admite 'self'), sin eval, y con dibujo SVG de reserva.
+const bundle = fs.readFileSync(path.join(root, 'renderer', 'vendor', 'pexy-3d.js'), 'utf8');
+assert.ok(html.indexOf('vendor/pexy-3d.js') > 0 && html.indexOf('vendor/pexy-3d.js') < html.indexOf('pexy-house.js'), 'el panda 3D se carga antes que la casa');
+assert.ok(bundle.startsWith('/* Nova PX: panda 3D de Pexy.'), 'paquete generado por tools/pexy-3d/construir.js');
+assert.ok(!/\beval\(|new Function\(/.test(bundle), 'sin eval en el paquete 3D');
+assert.match(bundle, /NovaPexy3D/);
+assert.ok(fs.existsSync(path.join(root, 'tools', 'pexy-3d', 'pexy-3d.src.js')), 'fuente del panda 3D');
+assert.match(js, /window\.NovaPexy3D\.create\(\$\('pxy-pet'\), \{ reduced \}\)/);
+assert.match(js, /if \(p3d\) \{[\s\S]*?return;\s*\}\s*const img = \$\('pxy-panda-img'\)/, 'sin WebGL se usa el panda SVG');
+const src3d = fs.readFileSync(path.join(root, 'tools', 'pexy-3d', 'pexy-3d.src.js'), 'utf8');
+for (const p of ['sonriendo', 'feliz', 'comiendo', 'durmiendo', 'banandose', 'triste', 'hambre', 'saludando', 'sentado', 'espaldas']) assert.ok(src3d.includes('  ' + p + ':'), 'pose 3D ' + p);
+for (const a of ['cap', 'hat', 'crown', 'bow', 'glasses', 'scarf']) assert.ok(src3d.includes('    ' + a + '() {'), 'accesorio 3D ' + a);
+for (const d of ['sudadera', 'rosa', 'menta', 'sol']) assert.ok(src3d.includes(d + ": '#"), 'sudadera 3D ' + d);
+assert.match(src3d, /reduced\(\)/, 'el 3D respeta el movimiento reducido');
+
 // Arte: un único objeto ART con todas las rutas y una extensión que se cambia en un solo sitio.
 assert.match(js, /const EXT = '\.svg';/);
 assert.match(js, /const ART = \{/);

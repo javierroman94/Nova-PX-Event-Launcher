@@ -39,6 +39,12 @@
 
 /* Panda grande en el centro. */
 .pxy-panda { position: absolute; left: 50%; bottom: 112px; width: min(42vh, 370px); aspect-ratio: 400 / 480; transform: translateX(-50%); padding: 0; border: 0; background: none; cursor: pointer; z-index: 2; }
+.pxy-panda.pxy-3d { width: min(48vh, 420px); bottom: 100px; }
+.pxy-stage:has(.pxy-3d) .pxy-speech { bottom: calc(100px + min(48vh, 420px) * 1.2 * .9); }
+.pxy-stage[data-room="kitchen"] .pxy-panda.pxy-3d { bottom: 190px; width: min(34vh, 300px); }
+.pxy-stage[data-room="kitchen"]:has(.pxy-3d) .pxy-speech { bottom: calc(190px + min(34vh, 300px) * 1.2 * .9); }
+.pxy-panda.pxy-3d .pxy-panda-img, .pxy-panda.pxy-3d .pxy-acc { display: none; }
+.pxy-3d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .pxy-panda:focus-visible { outline: 3px solid #fff; outline-offset: 6px; border-radius: 24px; }
 .pxy-panda-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 14px #0003); }
 .pxy-panda-img[data-design="rosa"] { filter: hue-rotate(58deg) saturate(1.1) drop-shadow(0 10px 14px #0003); }
@@ -100,7 +106,9 @@
 .pxy-night .pxy-dark { opacity: 1; }
 .pxy-night .pxy-panda { z-index: 3; filter: brightness(.75); }
 
-/* Paneles superpuestos. */
+/* Paneles superpuestos. El armario va a un lado para ver cómo le queda la ropa al panda. */
+.pxy-in-wardrobe .pxy-panda { left: 30%; }
+.pxy-in-wardrobe .pxy-speech { left: 30%; }
 .pxy-panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 10; width: min(620px, calc(100% - 40px)); max-height: calc(100% - 60px); overflow: auto; padding: 18px 20px 22px; border-radius: 24px; background: #fffffff7; color: #2b2140; box-shadow: 0 24px 60px #0007; }
 .pxy-panel[hidden] { display: none; }
 .pxy-panel-wide { width: min(860px, calc(100% - 40px)); }
@@ -179,6 +187,8 @@
   .pxy-ring b { line-height: 62px; font-size: 24px; }
   .pxy-side { top: 92px; }
   .pxy-round { width: 50px; height: 50px; }
+  .pxy-panda.pxy-3d { width: min(44vh, 330px); bottom: 92px; }
+  .pxy-stage:has(.pxy-3d) .pxy-speech { bottom: calc(92px + min(44vh, 330px) * 1.2 * .9); }
 }
 @media (max-width: 900px) {
   .pxy-actions { bottom: 112px; right: 12px; }
@@ -195,3 +205,5 @@
 :root.no-fx .pxy-bounce, :root.no-fx .pxy-bubbles i, :root.no-fx .pxy-panda[data-pose="durmiendo"] .pxy-panda-img,
 :root.reduce-motion .pxy-bounce, :root.reduce-motion .pxy-bubbles i { animation: none !important; }
 .pxy-buy small { color: #8a80a8; font-weight: 800; }
+
+.pxy-in-wardrobe #pxy-panel-wardrobe { left: auto; right: 84px; transform: translateY(-50%); width: min(470px, calc(52% - 84px)); }
