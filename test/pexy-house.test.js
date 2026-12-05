@@ -27,6 +27,7 @@ assert.match(js, /pxy-shop-list/);
 assert.match(js, /pxy-difficulty/);
 assert.match(js, /state\.coins\+=Math\.max/);
 assert.match(js, /state\.unlocked\.push/);
+assert.match(js, /s\.gameBest=s\.gameBest&&typeof s\.gameBest/);
 assert.match(js, /animate\(result&&result\.success\?'celebrate':'sad'\)/);
 assert.match(fs.readFileSync(path.join(root, 'renderer', 'pet-games.js'), 'utf8'), /const difficulty = \(opts\) =>/);
 assert.match(worker, /'petrecord', 'petrecords'/);
