@@ -4546,3 +4546,364 @@ main > .page.active { width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .season-lights i, .season-corner::after, .season-banner::before { animation: none !important; }
 }
+
+
+/* ===== Nova PX UI refresh: sistema visual premium ===== */
+:root {
+  --ui-radius: 18px;
+  --ui-shadow: 0 18px 50px -34px rgba(0, 0, 0, .72);
+  --ui-border: color-mix(in srgb, var(--line) 82%, transparent);
+}
+body {
+  background:
+    radial-gradient(ellipse 70% 45% at 72% -12%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 72%),
+    radial-gradient(ellipse 55% 50% at 0% 100%, rgba(83, 103, 255, .055), transparent 75%),
+    var(--bg);
+}
+.shell { isolation: isolate; }
+.sidebar {
+  width: 248px;
+  gap: 20px;
+  padding: 22px 15px 16px;
+  background:
+    radial-gradient(ellipse 110% 36% at 0% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 78%),
+    linear-gradient(180deg, color-mix(in srgb, var(--surface-solid) 98%, #111827) 0%, var(--surface-solid) 58%, color-mix(in srgb, var(--surface-solid) 96%, #080b13) 100%);
+  border-right: 1px solid var(--ui-border);
+  box-shadow: 14px 0 40px -34px rgba(0,0,0,.75);
+}
+.sidebar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -1px;
+  width: 1px;
+  height: 100%;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 55%, transparent), transparent 28%, transparent 76%, color-mix(in srgb, var(--violet) 35%, transparent));
+  pointer-events: none;
+}
+.brand {
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 54px;
+  padding: 3px 8px 16px;
+  border-bottom: 1px solid var(--ui-border);
+}
+.brand-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 9px 24px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.brand-text { font-size: 18px; letter-spacing: -.035em; }
+.brand-sub { margin-top: 4px; font-size: 10px; letter-spacing: .15em; text-transform: uppercase; }
+.tabs { gap: 5px; padding: 0 1px; }
+.nav-group {
+  padding: 12px 12px 5px;
+  color: color-mix(in srgb, var(--muted) 86%, transparent);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.tab-btn {
+  min-height: 43px;
+  gap: 13px;
+  padding: 10px 13px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.tab-btn .ico { width: 19px; height: 19px; opacity: .86; }
+.tab-btn:hover {
+  background: color-mix(in srgb, var(--raised) 82%, transparent);
+  border-color: var(--ui-border);
+  transform: translateX(2px);
+}
+.tab-btn.active {
+  background: linear-gradient(105deg, color-mix(in srgb, var(--accent) 19%, var(--raised)), color-mix(in srgb, var(--accent) 7%, var(--surface)));
+  border-color: color-mix(in srgb, var(--accent) 26%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent), 0 7px 20px -16px var(--accent);
+}
+.tab-btn.active .ico { opacity: 1; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--accent) 40%, transparent)); }
+.tab-ind { display: none; }
+.account-chip {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--raised) 82%, transparent);
+  border-color: var(--ui-border);
+}
+.side-version { opacity: .7; letter-spacing: .04em; }
+
+.content { min-height: 0; background: linear-gradient(145deg, rgba(255,255,255,.012), transparent 42%); }
+.topbar {
+  position: relative;
+  z-index: 5;
+  height: 82px;
+  padding: 0 34px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+.top-title h1 { font-size: 24px; font-weight: 780; letter-spacing: -.045em; }
+.top-sub { display: inline-block; margin-top: 4px; font-size: 12px; letter-spacing: .015em; }
+.nav-arrows button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 10px;
+  font-size: 21px;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+}
+.server-pill, .run-pill {
+  min-height: 36px;
+  padding: 7px 12px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  border-color: var(--ui-border);
+  font-size: 11px;
+  letter-spacing: .01em;
+}
+.top-update, .top-dl { border-radius: 11px; }
+main {
+  padding: 0 34px 42px;
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+}
+.page { max-width: 1320px; }
+.page.active { animation: nova-page-in .28s ease both; }
+@keyframes nova-page-in {
+  from { opacity: .72; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Portada principal: bienvenida editorial, sin ocupar toda la pantalla. */
+.home-cover {
+  height: clamp(230px, 34vh, 340px);
+  min-height: 230px;
+  margin-top: 0;
+  margin-bottom: 30px;
+  border: 0;
+  border-bottom: 1px solid rgba(255,255,255,.13);
+  box-shadow: 0 24px 70px -52px rgba(0,0,0,.9);
+  background-position: center 46%;
+}
+.home-cover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(15,20,40,.05), rgba(5,8,17,.3) 68%),
+    linear-gradient(90deg, rgba(5,8,17,.66), transparent 58%, rgba(5,8,17,.2)),
+    linear-gradient(0deg, rgba(5,8,17,.72), transparent 46%);
+}
+.home-cover::after {
+  background: linear-gradient(180deg, rgba(0,0,0,.12), transparent 42%, rgba(0,0,0,.38));
+}
+.hc-logo {
+  width: clamp(96px, 15vw, 156px);
+  padding: 13px;
+  border-radius: 30px;
+  box-shadow: 0 22px 64px -24px rgba(0,0,0,.8), 0 0 70px -22px color-mix(in srgb, var(--accent) 60%, transparent);
+  animation: nova-logo-hover 7s ease-in-out infinite;
+}
+@keyframes nova-logo-hover { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.hc-welcome {
+  top: 26px;
+  left: 36px;
+  max-width: min(65%, 620px);
+  font-size: clamp(20px, 2vw, 29px);
+  font-weight: 760;
+  letter-spacing: -.04em;
+}
+.hc-event {
+  right: 34px;
+  bottom: 28px;
+  min-height: 42px;
+  padding: 10px 17px;
+  border-radius: 12px;
+  background: rgba(9,13,24,.58);
+  box-shadow: 0 10px 28px rgba(0,0,0,.22);
+}
+.hc-event:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(0,0,0,.3); }
+
+/* Zona de juego: el modpack y la acción principal tienen jerarquía clara. */
+.launchpad { margin: 0 0 30px; }
+.lp-top { margin-bottom: 13px; }
+.lp-top h2 {
+  font-size: 18px;
+  font-weight: 760;
+  letter-spacing: -.025em;
+}
+.lp-online {
+  padding: 6px 11px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+  font-size: 11px;
+}
+.lp-hero {
+  min-height: 286px;
+  border-radius: 22px;
+  border-color: rgba(255,255,255,.14);
+  box-shadow: 0 26px 65px -46px rgba(0,0,0,.9), inset 0 1px rgba(255,255,255,.1);
+}
+.lp-hero::before {
+  inset: -45px;
+  filter: blur(32px) saturate(1.35) brightness(.64);
+  transform: scale(1.04);
+}
+.lp-hero::after {
+  background:
+    linear-gradient(90deg, rgba(4,7,15,.78) 0%, rgba(4,7,15,.42) 48%, rgba(4,7,15,.12) 100%),
+    linear-gradient(0deg, rgba(4,7,15,.35), transparent 55%);
+}
+.lp-img { object-fit: cover; opacity: .34; }
+.lp-main {
+  position: relative;
+  align-items: center;
+  gap: 28px;
+  padding: clamp(22px, 3vw, 38px);
+}
+.lp-pack-art {
+  width: 154px;
+  height: 154px;
+  border-radius: 24px;
+  border-color: rgba(255,255,255,.22);
+  background: linear-gradient(145deg, rgba(255,255,255,.13), rgba(255,255,255,.035));
+  box-shadow: 0 22px 54px -24px rgba(0,0,0,.85), inset 0 1px rgba(255,255,255,.16);
+}
+.lp-info { gap: 12px; }
+.lp-kicker { color: color-mix(in srgb, var(--accent) 82%, white); font-size: 10px; letter-spacing: .2em; }
+.lp-pack-title { max-width: 650px; font-size: clamp(27px, 3.1vw, 42px); letter-spacing: -.045em; }
+.lp-chips { justify-content: flex-start; gap: 7px; }
+.lp-chips > * {
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 999px;
+  background: rgba(8,12,23,.45);
+  backdrop-filter: blur(8px);
+}
+.lp-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-width: 245px;
+  margin-top: 6px;
+  padding: 14px 22px;
+  border: 1px solid color-mix(in srgb, var(--accent) 72%, white);
+  border-radius: 13px;
+  background: linear-gradient(115deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #d17a24));
+  box-shadow: 0 12px 30px -14px var(--accent), inset 0 1px rgba(255,255,255,.28);
+}
+.lp-play b { font-size: 16px; letter-spacing: .1em; }
+.lp-play small { font-size: 11px; font-weight: 550; }
+
+/* Tarjetas y paneles: profundidad uniforme, bordes discretos y mejor jerarquía. */
+.card, .player-card, .server-card, .friends-card, .news-item, .side-card, .member, .continue-card, .ad-card {
+  border-color: var(--ui-border);
+  border-radius: var(--ui-radius);
+  box-shadow: var(--ui-shadow);
+}
+.card, .player-card, .server-card, .friends-card, .news-item, .side-card {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--surface) 96%, white 2%), var(--surface));
+}
+.card { padding: 21px; }
+.card h3 { letter-spacing: -.025em; }
+.home-cols { grid-template-columns: minmax(0, 1fr) minmax(260px, 310px); gap: 22px; }
+.home-side { gap: 16px; }
+.home-side .player-card { padding: 20px; }
+.home-side .player-skin {
+  width: 132px;
+  height: 152px;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 50% 32%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 68%),
+    color-mix(in srgb, var(--raised) 92%, transparent);
+  border: 1px solid var(--ui-border);
+}
+.player-name { font-size: 17px; letter-spacing: -.025em; }
+.player-mode { font-size: 12px; }
+.playtime { color: var(--accent); font-weight: 700; font-size: 12px; }
+.friends-card { padding: 17px; }
+.friends-head strong { font-size: 14px; letter-spacing: -.01em; }
+.friends-form input { border-radius: 10px; }
+.continue { margin: 4px 0 28px; }
+.continue h2, .home-news h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  font-size: 18px;
+  font-weight: 760;
+  letter-spacing: -.03em;
+}
+.continue h2 small { margin-left: auto; font-size: 11px; font-weight: 500; }
+.continue-card {
+  min-height: 72px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--raised) 95%, white 2%), var(--raised));
+}
+button.continue-card:hover, button.continue-card:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  box-shadow: 0 14px 30px -22px var(--accent);
+}
+.home-news { margin-top: 30px; }
+.news-item { padding: 17px; }
+#season-banner { margin-bottom: 24px; }
+
+/* Estados de foco y movimiento: interfaz consistente sin perder accesibilidad. */
+.tab-btn:focus-visible, .lp-play:focus-visible, .hc-event:focus-visible, .continue-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+button, .tab-btn, .continue-card { -webkit-tap-highlight-color: transparent; }
+main::-webkit-scrollbar { width: 10px; }
+main::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 42%, transparent);
+  background-clip: padding-box;
+}
+:root.reduce-motion .hc-logo, :root.reduce-motion .page.active { animation: none !important; }
+@media (max-width: 1080px) {
+  .sidebar { width: 220px; }
+  main { padding-right: 24px; padding-left: 24px; }
+  .topbar { padding-right: 24px; padding-left: 24px; }
+  .home-cols { grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; }
+}
+@media (max-width: 820px) {
+  .home-cols { grid-template-columns: 1fr; }
+  .home-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  .home-side .player-card { grid-row: span 2; }
+  .home-side .friends-card { order: initial; }
+  .home-side .server-card { order: initial; }
+}
+@media (max-width: 700px) {
+  .sidebar { width: 72px; padding: 14px 8px; gap: 14px; }
+  .brand { justify-content: center; padding: 0 0 12px; }
+  .brand-logo { width: 40px; height: 40px; }
+  .brand-text, .nav-label, .nav-group, .chip-text, .side-version { display: none; }
+  .tab-btn { justify-content: center; min-height: 42px; padding: 10px; }
+  .topbar { height: 68px; padding: 0 14px; gap: 9px; }
+  .top-title h1 { font-size: 19px; }
+  .top-sub { display: none; }
+  .top-right { gap: 6px; }
+  .server-pill, .run-pill { padding: 6px 8px; font-size: 10px; }
+  main { padding: 0 16px 28px; }
+  .home-cover { height: 230px; min-height: 230px; margin-bottom: 22px; }
+  .hc-welcome { top: 18px; left: 18px; font-size: 19px; }
+  .hc-event { right: 16px; bottom: 16px; }
+  .lp-hero { min-height: 310px; }
+  .lp-main { flex-direction: column; align-items: flex-start; gap: 17px; padding: 22px; }
+  .lp-pack-art { width: 88px; height: 88px; border-radius: 17px; font-size: 38px; }
+  .lp-pack-title { font-size: 27px; }
+  .lp-play { width: 100%; min-width: 0; }
+  .home-side { grid-template-columns: 1fr; }
+  .home-side .player-card { grid-row: auto; }
+  .continue h2 small { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hc-logo, .page.active { animation: none !important; }
+  .tab-btn, .lp-play, .hc-event { transition: none !important; }
+}
