@@ -2,6 +2,13 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.5
+- Galería de temas renovada en Ajustes → Apariencia: buscador (sin importar tildes), filtros Nova, Minimalistas, Creativos y Retro, contador de temas y marca en el tema activo. Se maneja también con el teclado.
+- Decoraciones de temporada más vistosas (Navidad, Halloween, Año Nuevo, San Valentín, Carnaval, Día de la Madre y 10 de Agosto) sin tapar la barra ni el nombre del launcher.
+- Interfaz principal renovada: barra lateral, barra superior, portada, panel de JUGAR, perfil y tarjetas. En ventanas bajas la barra lateral se compacta para que se vean todas las secciones.
+- Si Windows tiene activado «reducir movimiento», el launcher quita partículas y transiciones, y lo sigue al momento si lo cambias.
+- Textos nuevos traducidos a todos los idiomas.
+
 ## 1.2.4
 - Nuevo botón «Cerrar Minecraft» en la pantalla de juego: si el juego se queda colgado (por ejemplo en la pantalla de carga), lo cierras desde el launcher y se libera el modpack.
 - Ahora puedes instalar mods, texturas y shaders (desde Modrinth o archivos tuyos) con Minecraft abierto, sin cerrarlo. El mod se activa la próxima vez que inicies el juego; las texturas y los shaders se eligen desde las opciones del juego.
