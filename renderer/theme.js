@@ -5,7 +5,10 @@
   const PRESETS = ['#35d6ff', '#f2b84b', '#9d6bff', '#4cc9f0', '#5fd38d', '#ff6b8b', '#ff8a3d'];
   const THEMES = new Set(['nova', 'dark', 'light', 'oled', 'catppuccin', 'tokyonight', 'dracula', 'rosepine', 'synthwave', 'cyberpunk', 'sakura', 'deepdark', 'nether', 'end', 'eclipse', 'vicesunset', 'xp', 'win7']);
   const SEASONS = new Set(['auto', 'off', 'navidad', 'halloween', 'anio', 'sanvalentin', 'carnaval', 'madres', 'ecuador']);
-  // Las animaciones se controlan con la casilla "Efectos animados" de Ajustes (no con la opción del sistema).
+  // Animaciones: la casilla «Efectos animados» de Ajustes las apaga todas (.no-fx). Además, si Windows pide
+  // reducir el movimiento, se quitan las partículas y las transiciones (.reduce-motion) y se sigue el cambio en vivo.
+  const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const reducedMotion = () => !!(motionQuery && motionQuery.matches);
 
   let state = { theme: 'nova', accent: '#35d6ff', bgDim: 55, bgBlur: 6, effects: true, season: 'auto' };
 
@@ -69,6 +72,7 @@
     root.style.setProperty('--bg-dim', String(state.bgDim / 100));
     root.style.setProperty('--bg-blur', `${state.bgBlur}px`);
     root.classList.toggle('no-fx', !state.effects);
+    root.classList.toggle('reduce-motion', reducedMotion());
     document.querySelectorAll('[data-theme-value]').forEach((b) => { const active = b.dataset.themeValue === state.theme; b.classList.toggle('active', active); b.setAttribute('aria-pressed', String(active)); });
     document.querySelectorAll('.swatch').forEach((b) => b.classList.toggle('active', b.dataset.color === state.accent));
     const picker = g('accent-picker');
@@ -485,7 +489,7 @@
       ctx.clearRect(0, 0, w, h);
     }
     function sync() {
-      const on = state.effects && !document.hidden;
+      const on = state.effects && !reducedMotion() && !document.hidden;
       if (!on) stop();
       else if (document.hasFocus()) start();
       else { cancelAnimationFrame(raf); raf = 0; } // sin foco (jugando u otra app): se congela el cuadro y no gasta
@@ -498,6 +502,8 @@
     document.addEventListener('visibilitychange', sync);
     return { sync, resize };
   })();
+  // Si se cambia la opción de Windows con el launcher abierto, se aplica al momento.
+  if (motionQuery && motionQuery.addEventListener) motionQuery.addEventListener('change', () => { root.classList.toggle('reduce-motion', reducedMotion()); fx.sync(); });
 
   /* ---------- inclinación de tarjetas y brillo del hero ---------- */
   let tiltRaf = 0;
