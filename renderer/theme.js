@@ -69,6 +69,7 @@
     root.style.setProperty('--bg-dim', String(state.bgDim / 100));
     root.style.setProperty('--bg-blur', `${state.bgBlur}px`);
     root.classList.toggle('no-fx', !state.effects);
+    root.classList.toggle('reduce-motion', !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
     document.querySelectorAll('[data-theme-value]').forEach((b) => { const active = b.dataset.themeValue === state.theme; b.classList.toggle('active', active); b.setAttribute('aria-pressed', String(active)); });
     document.querySelectorAll('.swatch').forEach((b) => b.classList.toggle('active', b.dataset.color === state.accent));
     const picker = g('accent-picker');
