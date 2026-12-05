@@ -76,6 +76,11 @@ module.exports = [
     languageOptions: { sourceType: 'script', globals: { ...globals.browser, module: 'readonly' } }
   },
   {
+    // Editor de la web: API (Pages Function) y su lógica.
+    files: ['web-editor/**/*.mjs', 'functions/**/*.js'],
+    languageOptions: { sourceType: 'module', globals: { ...globals.serviceworker, ...globals.browser } }
+  },
+  {
     files: ['worker/**/*.mjs'],
     languageOptions: { sourceType: 'module', globals: { ...globals.serviceworker, ...globals.browser, WebSocketPair: 'readonly' } }
   }
