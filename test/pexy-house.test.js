@@ -43,7 +43,7 @@ for (const f of fs.readdirSync(dir)) {
 const foods = [...js.matchAll(/\{ id: '([a-z-]+)', cat: '/g)].map((m) => m[1]);
 assert.strictEqual(foods.length, 18, '18 comidas');
 for (const id of foods) assert.ok(fs.existsSync(path.join(dir, 'comida-' + id + '.svg')), 'falta comida-' + id);
-const cats = [...js.matchAll(/\{ id: '([a-z]+)', label: '[^']+' \},?\n/g)].map((m) => m[1]);
+const cats = [...js.matchAll(/\{ id: '([a-z]+)', label: '[^']+' \},?\r?\n/g)].map((m) => m[1]);
 for (const c of ['verduras', 'bebidas', 'rapida', 'postres', 'desayuno', 'especiales']) {
   assert.ok(cats.includes(c), 'categoría ' + c);
   assert.ok(foods.some((id) => js.includes("{ id: '" + id + "', cat: '" + c + "'")), 'la categoría ' + c + ' tiene comida');
