@@ -6,6 +6,7 @@ const themes = require('../lib/themes');
 const remote = require('../lib/remote');
 const css = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'styles.css'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
+const theme = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'theme.js'), 'utf8');
 
 assert.strictEqual(themes.EXTRA.length, 14);
 assert.strictEqual(themes.ALL.length, 18);
