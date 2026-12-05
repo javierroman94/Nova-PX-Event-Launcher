@@ -59,6 +59,21 @@
 .pxy-card button,.pxy-card select{border:1px solid var(--line);border-radius:9px;padding:8px;background:var(--raised);color:var(--text);font:inherit;font-size:12px}
 .pxy-card select{max-width:120px}
 .pxy-nav-ico{font-size:17px;margin-right:8px}
+.pxy-records-card{grid-column:1/-1}
+.pxy-records-panel{margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.pxy-records-panel[hidden]{display:none}
+.pxy-records-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.pxy-records-head b,.pxy-records-head small{display:block}
+.pxy-records-head small,.pxy-record-note{color:var(--muted);font-size:11px}
+.pxy-records-refresh,.pxy-records-filter select{border:1px solid var(--line);border-radius:9px;padding:8px 11px;background:var(--raised);color:var(--text);font:inherit;font-size:12px}
+.pxy-records-filter{display:flex;align-items:center;gap:10px;margin-bottom:12px;color:var(--muted);font-size:12px}
+.pxy-records-list{display:grid;gap:7px}
+.pxy-record-row{display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--raised)}
+.pxy-record-row.is-me{border-color:#8b5cf6;background:color-mix(in srgb,#8b5cf6 10%,var(--surface))}
+.pxy-record-rank{color:#a78bfa}
+.pxy-record-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pxy-record-score{font-variant-numeric:tabular-nums}
+.pxy-record-note{margin-top:4px}
 @media(max-width:850px){.pxy-status{grid-template-columns:repeat(2,minmax(0,1fr))}.pxy-scene{min-height:420px}.pxy-scene canvas{width:48%}.pxy-object-actions{max-width:52%}.pxy-bottom{grid-template-columns:1fr}}
 @media(max-width:600px){.pxy-head h2{font-size:22px}.pxy-scene{min-height:520px}.pxy-scene canvas{width:65%;height:65%;bottom:20%}.pxy-window{width:105px;height:82px}.pxy-object-actions{left:10px;right:10px;bottom:12px;max-width:none;justify-content:center}.pxy-object{padding:8px 10px}.pxy-furniture{font-size:70px}.pxy-speech{top:20%;max-width:86%}.pxy-card{flex-wrap:wrap}.pxy-room-foot{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.pxy-stat em,.pxy-object{transition:none}}
