@@ -2,6 +2,11 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.4
+- Nuevo botón «Cerrar Minecraft» en la pantalla de juego: si el juego se queda colgado (por ejemplo en la pantalla de carga), lo cierras desde el launcher y se libera el modpack.
+- Ahora puedes instalar mods, texturas y shaders (desde Modrinth o archivos tuyos) con Minecraft abierto, sin cerrarlo. El mod se activa la próxima vez que inicies el juego; las texturas y los shaders se eligen desde las opciones del juego.
+- Quitar, desactivar y actualizar contenido sigue necesitando el juego cerrado.
+
 ## 1.2.3
 - Si Nova Client no se puede instalar en un perfil, el launcher ahora dice por qué (sin versión para esa Minecraft, huella o firma sin verificar, o falta de conexión) y lo anota en la consola.
 - Textos más honestos: se quitan las promesas de «muchos más FPS».

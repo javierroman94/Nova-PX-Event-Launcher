@@ -273,5 +273,6 @@ contextBridge.exposeInMainWorld('api', {
   onProgress: (cb) => ipcRenderer.on('game:progress', (_e, d) => cb(d)),
   onStatus: (cb) => ipcRenderer.on('game:status', (_e, d) => cb(d)),
   onLog: (cb) => ipcRenderer.on('game:log', (_e, d) => cb(d)),
+  killGame: () => ipcRenderer.invoke('game:kill'),
   onClose: (cb) => ipcRenderer.on('game:close', (_e, d) => cb(d))
 });

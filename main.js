@@ -89,6 +89,7 @@ let session = null; // { mode, name, uuid, auth }
 let launching = false;
 let currentTarget = null; // qué se está jugando: { kind: 'event' | 'pack', title, icon }
 let gameStartedAt = 0;
+let gameChild = null; // proceso de Minecraft en marcha, para poder forzar su cierre
 let gamePackId = ''; // perfil en juego, para sumarle su tiempo jugado
 let gameLabel = { name: '', kind: 'pack' }; // para las estadísticas
 let pendingClose = null; // resultado de la última partida, por si la ventana estaba cerrada
@@ -2752,8 +2753,9 @@ function typeOf(t) {
   content.typeInfo(t);
   return t;
 }
-function assertEditable() {
-  if (launching) throw new Error('Cierra Minecraft antes de cambiar el contenido del modpack.');
+// Añadir archivos nuevos es seguro con el juego abierto (no toca los que ya están cargados); quitar, desactivar o actualizar no.
+function assertEditable({ adding = false } = {}) {
+  if (launching && !adding) throw new Error('Cierra Minecraft antes de cambiar el contenido del modpack. Si se quedó colgado, usa «Cerrar Minecraft» en la pantalla de juego.');
 }
 
 ipcMain.handle('instance:content', async (_e, id) => {
@@ -2789,7 +2791,7 @@ ipcMain.handle('instance:remove', (_e, p = {}) => {
   content.removeContent(root, typeOf(p.type), cleanStr(p.file, 200));
 });
 ipcMain.handle('instance:addLocal', async (_e, p = {}) => {
-  assertEditable();
+  assertEditable({ adding: true });
   const { root } = packRoot(p.id);
   const type = typeOf(p.type);
   const info = content.typeInfo(type);
@@ -2798,7 +2800,7 @@ ipcMain.handle('instance:addLocal', async (_e, p = {}) => {
     properties: ['openFile', 'multiSelections'],
     filters: [{ name: info.label, extensions: [info.ext.slice(1)] }]
   });
-  if (res.canceled) return { added: [], errors: [] };
+  if (res.canceled) return { added: [], errors: [], running: launching };
   const added = [];
   const errors = [];
   for (const f of res.filePaths) {
@@ -2808,7 +2810,7 @@ ipcMain.handle('instance:addLocal', async (_e, p = {}) => {
       errors.push(err.message);
     }
   }
-  return { added, errors };
+  return { added, errors, running: launching };
 });
 
 function searchTarget(p) {
@@ -2831,14 +2833,15 @@ ipcMain.handle('content:search', async (_e, p = {}) => {
   return content.searchContent(apiRequest, { type, mc, loader, query: cleanStr(p.query, 80), offset: Math.max(0, Math.floor(Number(p.offset) || 0)), sort: cleanStr(p.sort, 12) });
 });
 ipcMain.handle('instance:install', async (_e, p = {}) => {
-  assertEditable();
+  assertEditable({ adding: true });
   const t = searchTarget(p);
   const progress = (text) => send('modpack:progress', { text });
   try {
-    return await content.installFromModrinth({
+    const r = await content.installFromModrinth({
       request: apiRequest, download: (u) => downloadBuffer(u), root: t.root, type: t.type,
       projectId: cleanStr(p.projectId, 40), mc: t.entry.mcVersion, loader: t.loader, onStatus: progress
     });
+    return { ...r, running: launching };
   } finally {
     progress('Listo'); // sin esto el aviso de abajo a la derecha se quedaba colgado
   }
@@ -3857,6 +3860,22 @@ async function prepareLoader({ manifest, loaderType, pack, eventDir, javaPath, s
   return { customId, forgeInstaller };
 }
 
+// Cierra a la fuerza el Minecraft que lanzó el launcher (por ejemplo, si se quedó colgado en la pantalla de Mojang).
+ipcMain.handle('game:kill', () => {
+  const child = gameChild;
+  if (!child || !child.pid) {
+    // Sin proceso conocido (el arranque falló o ya se cerró): se libera el bloqueo para poder editar el modpack.
+    launching = false;
+    return { killed: false };
+  }
+  try {
+    if (process.platform === 'win32') require('child_process').spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true });
+    else child.kill('SIGKILL');
+  } catch (err) { pushLog('launcher', `[Juego] No se pudo cerrar Minecraft: ${err.message}`); return { killed: false, error: err.message }; }
+  pushLog('launcher', '[Juego] Minecraft se cerró a la fuerza desde el launcher.');
+  return { killed: true };
+});
+
 ipcMain.handle('game:launch', async (_e, opts = {}) => {
   // Si este modpack recuerda una cuenta, se cambia a ella antes de jugar.
   if (opts.modpackId && !launching) {
@@ -4000,6 +4019,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
     launcher.on('data', (m) => pushLog('minecraft', String(m).trimEnd()));
     launcher.on('close', (code) => {
       launching = false;
+      gameChild = null;
       currentTarget = null;
       // Cuánto duró la partida: si se cerró casi al instante, el motivo suele estar en los archivos del propio juego.
       const startedMs = gameStartedAt;
@@ -4070,6 +4090,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
     // Se anota el proceso del juego en la carpeta temporal: así otra limpieza no le borra los mods en plena partida.
     try { if (currentRunDir && child.pid) modsPx.markRunGame(currentRunDir, child.pid); } catch {}
     gameStartedAt = Date.now();
+    gameChild = child;
     gamePackId = pack ? pack.id : '';
     gameLabel = pack ? { name: pack.title || pack.name || 'Modpack', kind: 'pack' } : { name: (manifest.event && manifest.event.name) || 'Evento', kind: 'event' };
     currentTarget = pack
