@@ -144,12 +144,54 @@
     S.d.showModal(); requestAnimationFrame(frame);
   }
 
+
+  /* Rutas estelares: une los puntos luminosos en orden para dibujar constelaciones propias. */
+  function orbit(onDone, opts) {
+    const S=shell('✨ Rutas estelares','Arrastra por las estrellas en orden para completar la constelación.','Estrellas 0/5',true);
+    const x=S.cv.getContext('2d'), pts=[{x:48,y:54},{x:150,y:36},{x:286,y:72},{x:260,y:190},{x:94,y:205}];
+    let next=0,score=0,drawing=false,rafId=0,last=0,start=0;const trail=[];
+    const pos=e=>{const r=S.cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};};
+    const down=e=>{drawing=true;if(S.cv.setPointerCapture)S.cv.setPointerCapture(e.pointerId);move(e);};
+    const move=e=>{if(!drawing||S.isOver())return;const p=pos(e);trail.push(p);if(trail.length>45)trail.shift();const target=pts[next];if(target&&Math.hypot(p.x-target.x,p.y-target.y)<27){next++;score+=8;S.hud.textContent='Estrellas '+next+'/5';if(next===pts.length)S.end(true,40,onDone);}};
+    const up=()=>{drawing=false;};S.cv.addEventListener('pointerdown',down);S.cv.addEventListener('pointermove',move);S.cv.addEventListener('pointerup',up);S.cv.addEventListener('pointercancel',up);
+    S.onClean(()=>{cancelAnimationFrame(rafId);S.cv.removeEventListener('pointerdown',down);S.cv.removeEventListener('pointermove',move);S.cv.removeEventListener('pointerup',up);S.cv.removeEventListener('pointercancel',up);});
+    S.x0.addEventListener('click',()=>S.end(false));S.d.addEventListener('cancel',e=>{e.preventDefault();S.end(false);});
+    function frame(now){if(S.isOver())return;if(!start)start=now;x.fillStyle='#10162e';x.fillRect(0,0,W,H);x.strokeStyle='#8deaff';x.lineWidth=3;x.beginPath();trail.forEach((p,i)=>i?x.lineTo(p.x,p.y):x.moveTo(p.x,p.y));x.stroke();pts.forEach((p,i)=>{x.beginPath();x.fillStyle=i<next?'#8ef5c5':'#f8e7a0';x.arc(p.x,p.y,i===next?13:9,0,Math.PI*2);x.fill();x.strokeStyle='#fff';x.stroke();});drawPexy(x,180,248,opts,'happy',now/200,28);if(now-start>30000){S.end(true,score,onDone);return;}rafId=requestAnimationFrame(frame);}
+    S.d.showModal();rafId=requestAnimationFrame(frame);
+  }
+
+  /* Carrera celeste: cambia de carril para esquivar meteoritos y recoger cristales. */
+  function skyRace(onDone, opts) {
+    const S=shell('🛸 Carrera celeste','Toca un carril o usa ← → para esquivar meteoritos y recoger cristales.','0 cristales · 30 s',true);
+    const x=S.cv.getContext('2d');let lane=1,score=0,last=0,spawn=0,rafId=0;const items=[],laneX=[72,180,288],t0=performance.now();
+    const choose=e=>{const r=S.cv.getBoundingClientRect();lane=Math.max(0,Math.min(2,Math.floor((e.clientX-r.left)/r.width*3)));};
+    const key=e=>{if(e.code==='ArrowLeft'||e.code==='KeyA'){lane=Math.max(0,lane-1);e.preventDefault();}if(e.code==='ArrowRight'||e.code==='KeyD'){lane=Math.min(2,lane+1);e.preventDefault();}};
+    S.cv.addEventListener('pointerdown',choose);document.addEventListener('keydown',key);S.onClean(()=>{cancelAnimationFrame(rafId);document.removeEventListener('keydown',key);S.cv.removeEventListener('pointerdown',choose);});
+    S.x0.addEventListener('click',()=>S.end(false));S.d.addEventListener('cancel',e=>{e.preventDefault();S.end(false);});
+    function frame(now){if(S.isOver())return;const dt=Math.min(45,now-(last||now));last=now;spawn-=dt;if(spawn<=0){spawn=650+Math.random()*450;items.push({lane:Math.floor(Math.random()*3),y:-20,bad:Math.random()<.48});}x.fillStyle='#10152b';x.fillRect(0,0,W,H);x.strokeStyle='#39456d';x.setLineDash([8,8]);[126,234].forEach(v=>{x.beginPath();x.moveTo(v,0);x.lineTo(v,H);x.stroke();});x.setLineDash([]);for(let i=items.length-1;i>=0;i--){const a=items[i];a.y+=dt*.19;x.font='27px serif';x.textAlign='center';x.fillText(a.bad?'☄️':'💎',laneX[a.lane],a.y);if(a.y>H-54&&a.y<H-20&&a.lane===lane){if(a.bad){S.hud.textContent='¡Meteorito! '+score+' cristales';S.end(true,score,onDone);return;}score+=2;items.splice(i,1);}else if(a.y>H+20)items.splice(i,1);}drawPexy(x,laneX[lane],H-3,opts,'run',now/100,38);const left=30000-(now-t0);S.hud.textContent='💎 '+score+' · '+Math.ceil(left/1000)+' s';if(left<=0){S.end(true,score,onDone);return;}rafId=requestAnimationFrame(frame);}
+    S.d.showModal();rafId=requestAnimationFrame(frame);
+  }
+
+  /* Tiro de órbita: suelta la pelota cuando el indicador cruza la zona de precisión. */
+  function dunk(onDone) {
+    const S=shell('🏀 Tiro de órbita','Pulsa o toca cuando el indicador esté dentro de la zona brillante. Tienes cinco tiros.','Tiro 1/5',true);
+    const x=S.cv.getContext('2d');let power=0,dir=1,shot=0,score=0,rafId=0,last=0,waiting=false,timer=0;
+    const shoot=()=>{if(waiting||S.isOver())return;waiting=true;const good=power>=43&&power<=62;score+=good?8:power>=34&&power<=72?4:0;shot++;S.hud.textContent=good?'¡Canasta perfecta! 🥳': '¡Buen intento!';timer=setTimeout(()=>{if(S.isOver())return;if(shot>=5){S.end(true,score,onDone);return;}waiting=false;S.hud.textContent='Tiro '+(shot+1)+'/5 · apunta a la zona brillante';},650);};
+    S.cv.addEventListener('pointerdown',shoot);const key=e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();shoot();}};document.addEventListener('keydown',key);S.onClean(()=>{cancelAnimationFrame(rafId);clearTimeout(timer);document.removeEventListener('keydown',key);S.cv.removeEventListener('pointerdown',shoot);});
+    S.x0.addEventListener('click',()=>S.end(false));S.d.addEventListener('cancel',e=>{e.preventDefault();S.end(false);});
+    function frame(now){if(S.isOver())return;const dt=Math.min(50,now-(last||now));last=now;if(!waiting)power+=dir*dt*.075;if(power>100){power=100;dir=-1;}if(power<0){power=0;dir=1;}x.fillStyle='#18203b';x.fillRect(0,0,W,H);x.font='65px serif';x.textAlign='center';x.fillText('🧺',180,105);x.fillStyle='#303b62';x.fillRect(42,174,276,22);x.fillStyle='#4adeb0';x.fillRect(42+276*.43,174,276*.19,22);x.fillStyle='#f5d36b';x.fillRect(42,174,276*power/100,22);x.fillStyle='#fff';x.font='15px sans-serif';x.fillText('POTENCIA',180,155);x.font='25px serif';x.fillText('🏀',42+276*power/100,215);if(!waiting)rafId=requestAnimationFrame(frame);}
+    S.d.showModal();rafId=requestAnimationFrame(frame);
+  }
+
   window.NovaPetGames = {
     list: [
       { id: 'stars', label: '⭐ Atrapar estrellas', unit: 'puntos', run: stars },
       { id: 'whack', label: '🎋 Bambú saltarín', unit: 'puntos', run: whack },
       { id: 'memory', label: '🧠 Memoria de Pexy', unit: 'puntos', run: memory },
-      { id: 'runner', label: '🏃 Corre, Pexy', unit: 'puntos', run: runner }
+      { id: 'runner', label: '🏃 Corre, Pexy', unit: 'puntos', run: runner },
+      { id: 'orbit', label: '✨ Rutas estelares', unit: 'puntos', run: orbit },
+      { id: 'skyrace', label: '🛸 Carrera celeste', unit: 'puntos', run: skyRace },
+      { id: 'dunk', label: '🏀 Tiro de órbita', unit: 'puntos', run: dunk }
     ]
   };
 }());
