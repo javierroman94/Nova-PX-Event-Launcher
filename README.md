@@ -11,7 +11,7 @@ Instálalo una vez y juega: eventos, modpacks, Nova Client, skins, capas y amigo
 [![Descargas](https://img.shields.io/github/downloads/javierroman94/Nova-PX-Event-Launcher/total?style=for-the-badge&color=9d6bff&labelColor=0e1220&label=descargas)](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases)
 [![Compilación](https://img.shields.io/github/actions/workflow/status/javierroman94/Nova-PX-Event-Launcher/release.yml?style=for-the-badge&labelColor=0e1220&label=build)](https://github.com/javierroman94/Nova-PX-Event-Launcher/actions)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-5fd38d?style=for-the-badge&labelColor=0e1220)](LICENSE)
-![Electron](https://img.shields.io/badge/Electron-33-4cc9f0?style=for-the-badge&labelColor=0e1220&logo=electron&logoColor=white)
+![Electron](https://img.shields.io/badge/Electron-45-4cc9f0?style=for-the-badge&labelColor=0e1220&logo=electron&logoColor=white)
 
 ### [🪟 Obtener en Microsoft Store](https://apps.microsoft.com/detail/9mvjl4gf5wj8) · [⬇️ Descargar para Windows, Mac y Linux](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases/latest)
 
@@ -30,6 +30,8 @@ Instálalo una vez y juega: eventos, modpacks, Nova Client, skins, capas y amigo
 
 | Versión | Qué trae |
 |---|---|
+| **1.2.6** | **La casa de Pexy**: cinco habitaciones, ocho minijuegos con dificultades, monedas, misión diaria, tienda de accesorios y **récords con tus amigos** · el launcher pasa a **Electron 45**. |
+| **1.2.5** | **Galería de 18 temas** con buscador y filtros · **decoraciones de temporada** (Navidad, Halloween, Año Nuevo, San Valentín, Carnaval, Día de la Madre, 10 de Agosto) · interfaz renovada. |
 | **1.2.4** | Botón «Cerrar Minecraft» si se cuelga y añadir mods, texturas y shaders con el juego abierto. |
 | **1.2.3** | Si Nova Client no se instala, el launcher explica la causa; descripciones sin promesas de FPS. |
 | **1.2.2** | **Capas exclusivas**: en Administración → Capas el equipo dibuja una capa (o sube una imagen) y elige quién la puede usar: todos, una lista de jugadores o nadie. |
@@ -85,6 +87,7 @@ El jugador lo instala **una sola vez**. Después, las noticias, los eventos, el 
 - **Servidores recomendados** con ping
 - Equipo, historial de eventos con **clasificación** y noticias
 - **Discord Rich Presence**
+- **La casa de Pexy**: cuida a tu mascota, juega 8 minijuegos y compite por récords con tus amigos
 
 </td>
 </tr>
@@ -111,6 +114,8 @@ Al crear un perfil elige el loader **Nova**: el launcher instala Fabric, Nova Cl
 La lista se revisa cada semana para cada versión de Minecraft: si un mod todavía no existe para la tuya, se salta y el resto se instala igual.
 
 ## 🖼️ Capturas
+
+<p align="center"><img src="docs/img/pexy.png" alt="La casa de Pexy" width="92%" /><br /><sub><b>La casa de Pexy</b> · habitaciones, necesidades, minijuegos y récords con tus amigos</sub></p>
 
 <table>
 <tr>
