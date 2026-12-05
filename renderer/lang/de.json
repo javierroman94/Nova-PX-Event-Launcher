@@ -311,7 +311,16 @@
     "← Biblioteca": "← Bibliothek",
     "▶ Crear y jugar": "▶ Erstellen und spielen",
     "▶ Instalar y jugar": "▶ Installieren und spielen",
-    "▶ Jugar": "▶ Spielen"
+    "▶ Jugar": "▶ Spielen",
+    "Tema y estilo visual": "Design und Stil",
+    "Personaliza Nova PX con una apariencia que vaya contigo. Los cambios se aplican al instante.": "Gib Nova PX ein Aussehen, das zu dir passt. Änderungen gelten sofort.",
+    "Buscar tema…": "Design suchen…",
+    "Buscar tema": "Design suchen",
+    "Filtrar temas": "Designs filtern",
+    "Minimalistas": "Minimalistisch",
+    "Creativos": "Kreativ",
+    "Retro": "Retro",
+    "No encontramos temas con ese nombre. Prueba otra búsqueda.": "Kein Design mit diesem Namen. Versuch eine andere Suche."
   },
   "patterns": [
     {
@@ -321,6 +330,14 @@
     {
       "match": "^Tu equipo tiene (\\d+) GB en total\\. Te recomendamos (\\d+) GB\\.$",
       "to": "Dein Computer hat insgesamt $1 GB. Wir empfehlen $2 GB."
+    },
+    {
+      "match": "^(\\d+) de (\\d+) temas$",
+      "to": "$1 von $2 Designs"
+    },
+    {
+      "match": "^(\\d+) temas$",
+      "to": "$1 Designs"
     }
   ]
 }

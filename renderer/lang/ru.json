@@ -311,7 +311,16 @@
     "← Biblioteca": "← Библиотека",
     "▶ Crear y jugar": "▶ Создать и играть",
     "▶ Instalar y jugar": "▶ Установить и играть",
-    "▶ Jugar": "▶ Играть"
+    "▶ Jugar": "▶ Играть",
+    "Tema y estilo visual": "Тема и стиль",
+    "Personaliza Nova PX con una apariencia que vaya contigo. Los cambios se aplican al instante.": "Настрой внешний вид Nova PX под себя. Изменения применяются сразу.",
+    "Buscar tema…": "Поиск темы…",
+    "Buscar tema": "Поиск темы",
+    "Filtrar temas": "Фильтр тем",
+    "Minimalistas": "Минимализм",
+    "Creativos": "Творческие",
+    "Retro": "Ретро",
+    "No encontramos temas con ese nombre. Prueba otra búsqueda.": "Тем с таким названием нет. Попробуй другой запрос."
   },
   "patterns": [
     {
@@ -321,6 +330,14 @@
     {
       "match": "^Tu equipo tiene (\\d+) GB en total\\. Te recomendamos (\\d+) GB\\.$",
       "to": "Всего в вашем компьютере $1 ГБ. Рекомендуем $2 ГБ."
+    },
+    {
+      "match": "^(\\d+) de (\\d+) temas$",
+      "to": "$1 из $2 тем"
+    },
+    {
+      "match": "^(\\d+) temas$",
+      "to": "Тем: $1"
     }
   ]
 }
