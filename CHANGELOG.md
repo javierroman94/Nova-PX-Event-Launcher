@@ -2,6 +2,14 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.6
+- Vuelve Pexy con su propia casa (pestaña «Pexy»): cinco habitaciones para darle de comer, dormir, bañarlo y jugar con él, con hambre, energía, cariño e higiene que bajan con el tiempo.
+- Ocho minijuegos con tres dificultades, experiencia, niveles, monedas, misión diaria (3 partidas con puntos = 30 monedas) y una tienda de accesorios y decoraciones para la casa.
+- Clasificación de récords con tus amigos: ves tus mejores marcas y las de tus amigos en cada minijuego, y se actualiza cuando alguno mejora. Si eliminas o bloqueas a alguien, dejáis de ver vuestros récords.
+- El launcher pasa a Electron 45, con las correcciones de seguridad de Chromium más recientes.
+- Arreglado: el tiempo jugado de Inicio y Estadísticas no se cargaba.
+- Arreglado: copiar una captura al portapapeles.
+
 ## 1.2.5
 - Galería de temas renovada en Ajustes → Apariencia: buscador (sin importar tildes), filtros Nova, Minimalistas, Creativos y Retro, contador de temas y marca en el tema activo. Se maneja también con el teclado.
 - Decoraciones de temporada más vistosas (Navidad, Halloween, Año Nuevo, San Valentín, Carnaval, Día de la Madre y 10 de Agosto) sin tapar la barra ni el nombre del launcher.
