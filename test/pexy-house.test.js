@@ -12,7 +12,7 @@ assert.match(html, /pet-games\.js/);
 assert.match(html, /pexy-house\.js/);
 for (const room of ['living', 'kitchen', 'bedroom', 'bathroom', 'games']) assert.ok(js.includes(room), 'falta la habitación ' + room);
 for (const action of ['feed', 'sleep', 'bath', 'play', 'pet']) assert.ok(js.includes(action), 'falta la acción ' + action);
-for (const game of ['stars', 'whack', 'memory', 'runner']) assert.ok(js.includes(game), 'falta el minijuego ' + game);
+for (const game of ['stars', 'whack', 'memory', 'runner', 'orbit', 'skyrace', 'dunk']) assert.ok(js.includes(game), 'falta el minijuego ' + game);
 assert.match(js, /NovaMob3D\.draw/);
 assert.match(js, /NovaPetGames/);
 assert.match(js, /localStorage\.setItem/);
