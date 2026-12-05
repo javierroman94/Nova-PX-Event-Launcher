@@ -2,7 +2,9 @@
 (function () {
   const root = document.documentElement;
   const g = (id) => document.getElementById(id);
-  const PRESETS = ['#f2b84b', '#9d6bff', '#4cc9f0', '#5fd38d', '#ff6b8b', '#ff8a3d'];
+  const PRESETS = ['#35d6ff', '#9d6bff', '#4cc9f0', '#5fd38d', '#ff6b8b', '#ff8a3d'];
+  const THEMES = new Set(['nova', 'dark', 'light', 'oled', 'catppuccin', 'tokyonight', 'dracula', 'rosepine', 'synthwave', 'cyberpunk', 'sakura', 'deepdark', 'nether', 'end', 'eclipse', 'vicesunset', 'xp', 'win7']);
+  const SEASONS = new Set(['auto', 'off', 'navidad', 'halloween', 'anio', 'sanvalentin', 'carnaval', 'madres', 'ecuador']);
   // Las animaciones se controlan con la casilla "Efectos animados" de Ajustes (no con la opción del sistema).
 
   let state = { theme: 'nova', accent: '#35d6ff', bgDim: 55, bgBlur: 6, effects: true, season: 'auto' };
@@ -45,8 +47,19 @@
     return lum > 0.58 ? '#1a1405' : '#ffffff';
   }
 
+  function normalize(patch) {
+    const next = { ...state, ...(patch && typeof patch === 'object' ? patch : {}) };
+    next.theme = THEMES.has(next.theme) ? next.theme : 'nova';
+    next.accent = /^#[0-9a-f]{6}$/i.test(String(next.accent || '')) ? String(next.accent).toLowerCase() : '#35d6ff';
+    next.bgDim = Number.isFinite(Number(next.bgDim)) ? Math.min(90, Math.max(0, Number(next.bgDim))) : 55;
+    next.bgBlur = Number.isFinite(Number(next.bgBlur)) ? Math.min(24, Math.max(0, Number(next.bgBlur))) : 6;
+    next.effects = next.effects !== false;
+    next.season = SEASONS.has(next.season) ? next.season : 'auto';
+    return next;
+  }
+
   function apply(s) {
-    state = { ...state, ...s };
+    state = normalize(s);
     root.dataset.theme = state.theme;
     root.dataset.season = seasonNow(state.season);
     paintSeasonBanner(root.dataset.season);
@@ -56,7 +69,7 @@
     root.style.setProperty('--bg-dim', String(state.bgDim / 100));
     root.style.setProperty('--bg-blur', `${state.bgBlur}px`);
     root.classList.toggle('no-fx', !state.effects);
-    document.querySelectorAll('[data-theme-value]').forEach((b) => b.classList.toggle('active', b.dataset.themeValue === state.theme));
+    document.querySelectorAll('[data-theme-value]').forEach((b) => { const active = b.dataset.themeValue === state.theme; b.classList.toggle('active', active); b.setAttribute('aria-pressed', String(active)); });
     document.querySelectorAll('.swatch').forEach((b) => b.classList.toggle('active', b.dataset.color === state.accent));
     const picker = g('accent-picker');
     if (picker) picker.value = state.accent;
@@ -124,7 +137,8 @@
   // corazones, confeti que gira, pétalos... Se dibuja a unos 30 cuadros por segundo y se pausa si la ventana no se ve.
   const fx = (function () {
     const canvas = g('fx');
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas && canvas.getContext('2d');
+    if (!canvas || !ctx) return { sync() {}, resize() {} };
     const TAU = Math.PI * 2;
     const rnd = (a, b) => a + Math.random() * (b - a);
     const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -471,7 +485,8 @@
       ctx.clearRect(0, 0, w, h);
     }
     function sync() {
-      const on = state.effects && !document.hidden;
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const on = state.effects && !reduced && !document.hidden;
       if (!on) stop();
       else if (document.hasFocus()) start();
       else { cancelAnimationFrame(raf); raf = 0; } // sin foco (jugando u otra app): se congela el cuadro y no gasta
@@ -511,7 +526,42 @@
   document.addEventListener('mouseleave', () => document.querySelectorAll('.tilting').forEach((c) => c.classList.remove('tilting')));
 
   /* ---------- controles de Ajustes ---------- */
+  function bindThemeFilters() {
+    const cards = Array.from(document.querySelectorAll('[data-theme-value]'));
+    const search = g('theme-search');
+    const empty = g('theme-empty');
+    const count = g('theme-count');
+    let filter = 'all';
+    const update = () => {
+      const query = search ? search.value.trim().toLocaleLowerCase() : '';
+      let visible = 0;
+      cards.forEach((card) => {
+        const matchCategory = filter === 'all' || card.dataset.themeCategory === filter;
+        const matchText = !query || card.textContent.toLocaleLowerCase().includes(query);
+        const show = matchCategory && matchText;
+        card.hidden = !show;
+        if (show) visible++;
+      });
+      if (empty) empty.hidden = visible !== 0;
+      if (count) count.textContent = query || filter !== 'all' ? `${visible} de ${cards.length} temas` : `${cards.length} temas`;
+    };
+    document.querySelectorAll('[data-theme-filter]').forEach((button) => {
+      button.addEventListener('click', () => {
+        filter = button.dataset.themeFilter || 'all';
+        document.querySelectorAll('[data-theme-filter]').forEach((item) => {
+          const active = item === button;
+          item.classList.toggle('active', active);
+          item.setAttribute('aria-pressed', String(active));
+        });
+        update();
+      });
+    });
+    if (search) search.addEventListener('input', update);
+    update();
+  }
+
   function bindControls() {
+    bindThemeFilters();
     document.querySelectorAll('[data-theme-value]').forEach((b) => b.addEventListener('click', () => change(b.dataset.accent ? { theme: b.dataset.themeValue, accent: b.dataset.accent } : { theme: b.dataset.themeValue })));
 
     const box = g('swatches');
@@ -532,8 +582,8 @@
     picker.addEventListener('input', () => change({ accent: picker.value.toLowerCase() }));
     box.append(picker);
 
-    g('effects').addEventListener('change', (e) => change({ effects: e.target.checked }));
-    g('season-select').addEventListener('change', (e) => change({ season: e.target.value }));
+    if (g('effects')) g('effects').addEventListener('change', (e) => change({ effects: e.target.checked }));
+    if (g('season-select')) g('season-select').addEventListener('change', (e) => change({ season: e.target.value }));
   }
 
   window.NovaTheme = {
