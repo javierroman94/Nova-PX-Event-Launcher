@@ -17,6 +17,7 @@ assert.match(js, /NovaMob3D\.draw/);
 assert.match(js, /NovaPetGames/);
 assert.match(js, /localStorage\.setItem/);
 assert.match(css, /prefers-reduced-motion/);
+assert.match(js, /closest\('\.pxy-roombar button\[data-room\]'\)/, 'los clics de objetos no deben cambiar de habitación');
 const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
 for (const [, attrs, body] of scripts) assert.ok(/\bsrc\s*=/.test(attrs) || !body.trim(), 'no introducir scripts en línea');
 console.log('pexy-house.test OK');
