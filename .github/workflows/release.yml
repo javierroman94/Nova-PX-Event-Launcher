@@ -32,7 +32,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 20
+          node-version: 22
       - id: t
         run: |
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
@@ -64,7 +64,7 @@ jobs:
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Verificar la etiqueta
         run: node tools/verificar-etiqueta.js "${{ needs.etiquetar.outputs.tag }}"
@@ -99,7 +99,7 @@ jobs:
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Instalar dependencias
         run: npm install
@@ -173,7 +173,7 @@ jobs:
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 20
+          node-version: 22
 
       # Solo hace falta adm-zip para revisar el paquete; no se instala todo el launcher.
       - name: Preparar la revisión del paquete
