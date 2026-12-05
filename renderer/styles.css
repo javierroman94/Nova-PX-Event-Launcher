@@ -4939,3 +4939,7 @@ main::-webkit-scrollbar-thumb {
 :root[data-theme="light"] .home-cover::before, :root[data-theme="sakura"] .home-cover::before {
   background: linear-gradient(0deg, rgba(5,8,17,.62), transparent 48%);
 }
+
+/* Antes eran estilos en línea que la CSP bloqueaba (style-src 'self'). */
+.fun-volume-row { gap: 10px; }
+#fun-volume { width: 180px; }
