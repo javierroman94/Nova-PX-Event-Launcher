@@ -19,6 +19,11 @@
   canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:60;pointer-events:none';
   document.body.appendChild(canvas);
   const ctx = canvas.getContext('2d');
+  if (!ctx) { // sin Canvas 2D (aceleración desactivada o contexto perdido): sin estela ni criaturas, pero sin romper el resto
+    canvas.remove();
+    window.NovaFun = { refresh() {}, options: opt, petCtl: null, getPet: () => null };
+    return;
+  }
   let w = 0, h = 0;
   function resize() {
     w = window.innerWidth; h = window.innerHeight;

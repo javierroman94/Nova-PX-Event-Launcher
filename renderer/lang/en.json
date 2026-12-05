@@ -582,7 +582,16 @@
     "👁 Vista previa en vivo: ya lo ves en tu launcher, pero todavía no está publicado.": "👁 Live preview: you can already see it in your launcher, but it is not published yet.",
     "👥 Participantes": "👥 Participants",
     "🕊 Homenaje": "🕊 Tribute",
-    "🤝 Colaboraron con Nova PX": "🤝 Collaborated with Nova PX"
+    "🤝 Colaboraron con Nova PX": "🤝 Collaborated with Nova PX",
+    "Tema y estilo visual": "Theme and visual style",
+    "Personaliza Nova PX con una apariencia que vaya contigo. Los cambios se aplican al instante.": "Give Nova PX a look that suits you. Changes apply instantly.",
+    "Buscar tema…": "Search themes…",
+    "Buscar tema": "Search themes",
+    "Filtrar temas": "Filter themes",
+    "Minimalistas": "Minimal",
+    "Creativos": "Creative",
+    "Retro": "Retro",
+    "No encontramos temas con ese nombre. Prueba otra búsqueda.": "No themes match that name. Try another search."
   },
   "patterns": [
     {
@@ -864,6 +873,14 @@
     {
       "match": "^Tu equipo tiene (\\d+) GB en total\\. Te recomendamos (\\d+) GB\\.$",
       "to": "Your computer has $1 GB in total. We recommend $2 GB."
+    },
+    {
+      "match": "^(\\d+) de (\\d+) temas$",
+      "to": "$1 of $2 themes"
+    },
+    {
+      "match": "^(\\d+) temas$",
+      "to": "$1 themes"
     }
   ]
 }

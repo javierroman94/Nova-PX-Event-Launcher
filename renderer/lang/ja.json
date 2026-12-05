@@ -311,7 +311,16 @@
     "← Biblioteca": "← ライブラリ",
     "▶ Crear y jugar": "▶ 作成してプレイ",
     "▶ Instalar y jugar": "▶ インストールしてプレイ",
-    "▶ Jugar": "▶ プレイ"
+    "▶ Jugar": "▶ プレイ",
+    "Tema y estilo visual": "テーマとスタイル",
+    "Personaliza Nova PX con una apariencia que vaya contigo. Los cambios se aplican al instante.": "Nova PX を好みの見た目にしよう。変更はすぐに反映されます。",
+    "Buscar tema…": "テーマを検索…",
+    "Buscar tema": "テーマを検索",
+    "Filtrar temas": "テーマを絞り込む",
+    "Minimalistas": "ミニマル",
+    "Creativos": "クリエイティブ",
+    "Retro": "レトロ",
+    "No encontramos temas con ese nombre. Prueba otra búsqueda.": "その名前のテーマはありません。別の言葉で検索してください。"
   },
   "patterns": [
     {
@@ -321,6 +330,14 @@
     {
       "match": "^Tu equipo tiene (\\d+) GB en total\\. Te recomendamos (\\d+) GB\\.$",
       "to": "お使いのコンピューターのメモリは合計$1GBです。$2GBを推奨します。"
+    },
+    {
+      "match": "^(\\d+) de (\\d+) temas$",
+      "to": "$2 件中 $1 件のテーマ"
+    },
+    {
+      "match": "^(\\d+) temas$",
+      "to": "$1 件のテーマ"
     }
   ]
 }

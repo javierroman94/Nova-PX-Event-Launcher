@@ -4360,8 +4360,8 @@ main > .page.active { width: 100%; }
 .theme-card.active .tc-name::after { content:"✓"; display:grid; place-items:center; width:20px; height:20px; border-radius:50%; background:var(--accent); color:var(--accent-ink); font-size:12px; }
 .theme-empty { margin:12px 0 0; padding:16px; border:1px dashed var(--line); border-radius:var(--r-md); color:var(--muted); text-align:center; }
 @media(max-width:620px) { .theme-gallery-head { flex-direction:column; gap:8px; } .theme-cards { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; } .tc-prev { height:82px; } }
-@media(prefers-reduced-motion:reduce) { .theme-card,.theme-filter { transition:none !important; } .theme-card:hover { transform:none; } }
-
+/* Sin «Efectos animados» o con movimiento reducido en Windows las tarjetas no se levantan. */
+:root.no-fx .theme-card:hover, :root.reduce-motion .theme-card:hover { transform:none; }
 :root.reduce-motion *, :root.reduce-motion *::before, :root.reduce-motion *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 
 
