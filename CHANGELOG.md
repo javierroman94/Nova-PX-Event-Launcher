@@ -2,6 +2,10 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.3
+- Si Nova Client no se puede instalar en un perfil, el launcher ahora dice por qué (sin versión para esa Minecraft, huella o firma sin verificar, o falta de conexión) y lo anota en la consola.
+- Textos más honestos: se quitan las promesas de «muchos más FPS».
+
 ## 1.2.2
 - Capas propias: en Administración → Capas el administrador dibuja una capa o sube una imagen y elige quién la puede usar (todos, una lista de jugadores o nadie).
 - Las capas exclusivas aparecen en Skins → Capas de Nova, en «Exclusivas», solo para quien tiene acceso.

@@ -30,6 +30,7 @@ Instálalo una vez y juega: eventos, modpacks, Nova Client, skins, capas y amigo
 
 | Versión | Qué trae |
 |---|---|
+| **1.2.3** | Si Nova Client no se instala, el launcher explica la causa; descripciones sin promesas de FPS. |
 | **1.2.2** | **Capas exclusivas**: en Administración → Capas el equipo dibuja una capa (o sube una imagen) y elige quién la puede usar: todos, una lista de jugadores o nadie. |
 | **1.2.1** | El launcher queda más limpio: sin mascota en pantalla. Los avisos de amigos y eventos siguen, con el logo de Nova PX. |
 | **1.2.0** | **Estadísticas** con tu racha de días seguidos · **chats de grupo** · **liberar espacio** · mismo nick en **otro PC** · mods nuevos en Nova Client · versión para **Mac**. |
