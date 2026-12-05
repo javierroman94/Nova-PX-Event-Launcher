@@ -26,4 +26,8 @@ for (const selector of required) {
 assert.ok(css.includes('nova-page-in'), 'transición discreta entre secciones');
 assert.ok(css.includes('scrollbar-gutter: stable'), 'scroll estable del contenido');
 assert.ok(css.includes(':root.reduce-motion .hc-logo'), 'desactiva animación de portada');
+// en ventanas bajas la barra lateral se compacta (si no, «Servidores» y la cuenta quedan fuera de la pantalla)
+const bajo = css.lastIndexOf('@media (max-height: 820px)');
+assert.ok(bajo > css.indexOf('/* ===== Nova PX UI refresh'), 'compactación de la barra lateral después del rediseño');
+assert.ok(css.slice(bajo).includes('.sidebar .tab-btn {'), 'la compactación usa la regla que manda (.sidebar .tab-btn)');
 console.log('interface-visuals.test OK');

@@ -4378,9 +4378,9 @@ main > .page.active { width: 100%; }
 :root[data-season="ecuador"] { --season-a: #ffd100; --season-b: #0033a0; --season-c: #ef3340; }
 
 :root[data-season]:not([data-season=""]) .season-lights {
-  height: 94px;
+  height: 74px;
   overflow: hidden;
-  background: linear-gradient(180deg, rgba(5, 8, 18, .46), rgba(5, 8, 18, .12) 62%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 55%, transparent), color-mix(in srgb, var(--bg) 14%, transparent) 62%, transparent);
   -webkit-mask-image: linear-gradient(#000 0%, #000 72%, transparent 100%);
   mask-image: linear-gradient(#000 0%, #000 72%, transparent 100%);
 }
@@ -4396,7 +4396,7 @@ main > .page.active { width: 100%; }
   opacity: .9;
 }
 :root[data-season]:not([data-season=""]) .season-lights i {
-  background-size: 220px 78px;
+  background-size: 170px 60px;
   background-position: 0 -2px;
   background-repeat: repeat-x;
 }
@@ -4535,8 +4535,8 @@ main > .page.active { width: 100%; }
 .no-fx .season-corner::after,
 .no-fx .season-banner::before { animation: none !important; }
 @media (max-width: 700px) {
-  :root[data-season]:not([data-season=""]) .season-lights { height: 72px; }
-  :root[data-season]:not([data-season=""]) .season-lights i { background-size: 180px 66px; }
+  :root[data-season]:not([data-season=""]) .season-lights { height: 64px; }
+  :root[data-season]:not([data-season=""]) .season-lights i { background-size: 150px 54px; }
   :root[data-season]:not([data-season=""]) .season-corner { top: 66px; width: 104px; height: 104px; opacity: .55; }
   .season-banner { min-height: 74px; gap: 12px; padding: 13px 14px; border-radius: 15px; }
   .season-banner .sb-ico { flex-basis: 46px; width: 46px; height: 46px; font-size: 27px; border-radius: 13px; }
@@ -4908,4 +4908,34 @@ main::-webkit-scrollbar-thumb {
 @media (prefers-reduced-motion: reduce) {
   .hc-logo, .page.active { animation: none !important; }
   .tab-btn, .lp-play, .hc-event { transition: none !important; }
+}
+
+/* Barra lateral en ventanas bajas: el rediseño hizo los botones más altos y, sin esto, «Servidores»,
+   la cuenta y la versión quedaban fuera de la pantalla (las reglas de max-height de arriba quedaban anuladas). Se usa .sidebar .tab-btn porque es la regla que manda. */
+@media (max-height: 940px) {
+  .sidebar { gap: 14px; padding-top: 16px; padding-bottom: 12px; }
+  .brand { min-height: 48px; padding-bottom: 12px; }
+  .tabs { gap: 3px; }
+  .sidebar .tab-btn { min-height: 38px; padding: 8px 13px; }
+  .sidebar .nav-group { margin: 12px 12px 4px; }
+  .sidebar .nav-group:first-child { margin-top: 4px; }
+}
+@media (max-height: 820px) {
+  .sidebar { gap: 10px; padding-top: 12px; padding-bottom: 10px; }
+  .brand { min-height: 44px; padding-bottom: 10px; }
+  .tabs { gap: 2px; }
+  .sidebar .tab-btn { min-height: 34px; padding: 6px 12px; }
+  .sidebar .nav-group { margin: 8px 12px 2px; padding: 4px 12px 2px; }
+}
+@media (max-height: 700px) {
+  .sidebar .nav-group { display: none; }
+  .sidebar .tab-btn { min-height: 32px; padding: 6px 12px; }
+}
+
+/* Temporadas: la guirnalda cabe en el hueco que deja la barra superior (38px) y no tapa el nombre «Nova PX»;
+   la franja usa el fondo del tema para no oscurecer los temas claros. */
+
+/* Portada en temas claros: solo se oscurece la parte baja para leer el saludo; la imagen no se vuelve gris. */
+:root[data-theme="light"] .home-cover::before, :root[data-theme="sakura"] .home-cover::before {
+  background: linear-gradient(0deg, rgba(5,8,17,.62), transparent 48%);
 }
