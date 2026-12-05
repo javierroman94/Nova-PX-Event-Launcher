@@ -141,7 +141,17 @@ const MAX_INVITES = 10;
 const MAX_PARTY = 8;
 const INVITE_MS = 30 * 60 * 1000;
 const STATUSES = new Set(['online', 'away', 'dnd', 'invisible']);
-const OPS = new Set(['sync', 'leave', 'request', 'accept', 'remove', 'send', 'poll', 'status', 'block', 'unblock', 'invite', 'dismiss', 'party', 'challenge', 'verify', 'signup', 'signups', 'played', 'group', 'cosmetic', 'linkcode', 'linkclaim', 'unlinkall']);
+const PET_GAMES = new Set(['stars', 'whack', 'memory', 'runner', 'orbit', 'skyrace', 'dunk', 'connect']);
+const OPS = new Set(['sync', 'leave', 'request', 'accept', 'remove', 'send', 'poll', 'status', 'block', 'unblock', 'invite', 'dismiss', 'party', 'challenge', 'verify', 'signup', 'signups', 'played', 'petrecord', 'petrecords', 'group', 'cosmetic', 'linkcode', 'linkclaim', 'unlinkall']);
+function cleanPetScores(value) {
+  const out = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
+  for (const game of PET_GAMES) {
+    const r = value[game];
+    if (r && Number.isSafeInteger(r.score) && r.score >= 0 && r.score <= 1000000 && Number.isFinite(r.at)) out[game] = { score: r.score, at: r.at };
+  }
+  return out;
+}
 const cleanText = (v, max) => String(v || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const randomId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, '0')).join('');
 // Invitación a jugar: evento o perfil (con su código para importarlo) y, opcional, el servidor donde entrar.
@@ -675,6 +685,31 @@ export class Presence {
     if (!me) return json({ error: NICKRE.test(String(b.nick || '')) && (await this.user(String(b.nick))).v ? 'verified_owner' : 'auth' }, 401);
 
     if (op === 'leave') { me.seen = 0; await this.save(me); if (me.st !== 'invisible') this.pushFriends(me, { t: 'presence', nick: me.n, on: false }); return json({ ok: true }); }
+
+    if (op === 'petrecord') {
+      const game = String(b.game || '');
+      const score = Number(b.score);
+      if (!PET_GAMES.has(game) || !Number.isSafeInteger(score) || score < 0 || score > 1000000) return json({ error: 'bad_record' }, 400);
+      if (this.limited('pr:' + low(me.n), 40, 10 * 60000)) return json({ error: 'slow' }, 429);
+      const records = cleanPetScores(me.px);
+      const previous = records[game] ? records[game].score : -1;
+      const improved = score > previous;
+      if (improved) {
+        records[game] = { score, at: now };
+        me.px = records;
+        await this.save(me);
+        this.pushFriends(me, { t: 'petrecord', nick: me.n });
+      }
+      return json({ ok: true, improved, best: Math.max(0, previous, score) });
+    }
+    if (op === 'petrecords') {
+      const players = [{ nick: me.n, me: true, records: cleanPetScores(me.px) }];
+      for (const nick of me.f) {
+        const friend = await this.user(nick);
+        players.push({ nick: friend.n, me: false, records: cleanPetScores(friend.px) });
+      }
+      return json({ players });
+    }
 
     if (op === 'sync') {
       const act = cleanAct(b.act);
