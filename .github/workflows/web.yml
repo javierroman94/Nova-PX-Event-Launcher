@@ -34,4 +34,24 @@ jobs:
             echo "::warning::Faltan los secretos CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID: la web no se publicó."
             exit 0
           fi
+          # Un secreto pegado con saltos de línea o espacios rompe la cabecera
+          # Authorization ("invalid header value"). Se queda solo con la línea
+          # que tiene el formato esperado y, si no hay una sola, se detiene
+          # explicando qué pasa, sin mostrar el valor.
+          revisar() {
+            local nombre="$1" patron="$2" valor buenas lineas cuantas
+            valor=$(printf '%s\n' "${!nombre}" | tr -d '\r')
+            lineas=$(printf '%s\n' "$valor" | grep -c . || true)
+            buenas=$(printf '%s\n' "$valor" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -E "$patron" || true)
+            cuantas=$(printf '%s' "$buenas" | grep -c . || true)
+            if [ "$cuantas" != "1" ]; then
+              echo "::error::El secreto $nombre tiene $lineas línea(s) con texto y $cuantas con el formato esperado. Vuelve a pegarlo: solo la clave, en una línea."
+              exit 1
+            fi
+            [ "$lineas" = "1" ] || echo "::warning::El secreto $nombre tiene $lineas líneas; se usa solo la que tiene el formato correcto. Conviene volver a guardarlo limpio."
+            printf -v "$nombre" '%s' "$buenas"
+            export "$nombre"
+          }
+          revisar CLOUDFLARE_API_TOKEN '^[A-Za-z0-9_-]{30,}$'
+          revisar CLOUDFLARE_ACCOUNT_ID '^[0-9a-f]{32}$'
           npx --yes wrangler@4.168.0 pages deploy docs --project-name novapx --branch main --commit-hash "$GITHUB_SHA" --commit-message "$(git log -1 --pretty=%s | cut -c1-100)"
