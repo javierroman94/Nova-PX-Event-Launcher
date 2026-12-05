@@ -43,6 +43,7 @@
           <div class="lp-run-actions">
             <button type="button" class="ghost" id="lpn-follow" aria-pressed="true">Seguir el final</button>
             <button type="button" class="ghost" id="lpn-console">Abrir consola</button>
+            <button type="button" class="ghost" id="lpn-kill" title="Cierra Minecraft a la fuerza si se quedó colgado">Cerrar Minecraft</button>
             <button type="button" id="lpn-hide">Ocultar</button>
           </div>
         </header>
@@ -63,6 +64,7 @@
     $$('lpn-hide').addEventListener('click', hide);
     root.addEventListener('mousedown', (e) => { if (state.phase === 'running' && e.target.classList.contains('lp-shade')) hide(); }); // clic fuera de la ventana = ocultar
     $$('lpn-hide-load').addEventListener('click', hide);
+    $$('lpn-kill').addEventListener('click', async () => { if (window.confirm('¿Cerrar Minecraft a la fuerza? Se perderá lo que no esté guardado.')) { try { await window.api.killGame(); } catch {} } });
     $$('lpn-console').addEventListener('click', () => { hide(); if (window.goTo) window.goTo('console'); });
     $$('lpn-follow').addEventListener('click', (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', String(on)); if (on) scrollEnd(); });
     $$('lpn-auto').checked = auto();
