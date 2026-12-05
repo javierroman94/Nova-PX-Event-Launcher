@@ -689,7 +689,7 @@ export class Presence {
     if (op === 'petrecord') {
       const game = String(b.game || '');
       const score = Number(b.score);
-      if (!PET_GAMES.has(game) || !Number.isSafeInteger(score) || score < 0 || score > 1000000) return json({ error: 'bad_record' }, 400);
+      if (!PET_GAMES.has(game) || !Number.isSafeInteger(score) || score < 0 || score > 40) return json({ error: 'bad_record' }, 400);
       if (this.limited('pr:' + low(me.n), 40, 10 * 60000)) return json({ error: 'slow' }, 429);
       const records = cleanPetScores(me.px);
       const previous = records[game] ? records[game].score : -1;
