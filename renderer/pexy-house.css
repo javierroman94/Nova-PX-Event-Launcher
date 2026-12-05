@@ -60,7 +60,7 @@
 .pxy-card select{max-width:120px}
 .pxy-nav-ico{font-size:17px;margin-right:8px}
 .pxy-records-card{grid-column:1/-1}
-.pxy-records-panel{margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.pxy-records-panel{grid-column:1/-1;margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .pxy-records-panel[hidden]{display:none}
 .pxy-records-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 .pxy-records-head b,.pxy-records-head small{display:block}
