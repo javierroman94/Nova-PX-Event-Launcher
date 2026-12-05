@@ -1070,9 +1070,10 @@ ipcMain.handle('modpacks:create', async (_e, p = {}) => {
         entry.novaSkipped = r.skipped;
       }
       progress('Instalando Nova Client…');
-      try {
-        entry.novaClient = await novaLib.installNovaClient({ request: apiRequest, download: (u) => downloadBuffer(u), dir, mc: entry.mcVersion });
-      } catch { entry.novaClient = null; }
+      const nc = await novaLib.installNovaClientSafe({ request: apiRequest, download: (u) => downloadBuffer(u), dir, mc: entry.mcVersion });
+      entry.novaClient = nc.name;
+      entry.novaClientError = nc.error ? nc.error.text : null;
+      if (nc.error) pushLog('launcher', `[Nova] ${nc.error.text}`);
       await fixNovaMods(dir, entry.mcVersion);
     } finally {
       progress('Listo');

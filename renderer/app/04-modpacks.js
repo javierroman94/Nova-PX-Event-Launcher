@@ -979,7 +979,7 @@ $('mp-create-form').addEventListener('submit', async (e) => {
     const entry = await window.api.modpackCreate({ name, icon: $('mc-emoji').value, iconData: mcw.iconData, mcVersion: $('mc-version').value, loader });
     $('mp-create-modal').close();
     toast(`Instancia "${entry.title}" creada${entry.novaSkipped && entry.novaSkipped.length ? ` (sin ${entry.novaSkipped.length} mod(s) que no existen para esa versión)` : ''}`);
-    if (entry.preset === 'nova') toast(entry.novaClient ? 'Nova Client instalado: en el juego pulsa Shift derecho para abrir su menú.' : `Nova Client todavía no tiene versión para Minecraft ${entry.mcVersion} (por ahora 1.16.5 a 1.21.11).`);
+    if (entry.preset === 'nova') toast(entry.novaClient ? 'Nova Client instalado: en el juego pulsa Shift derecho para abrir su menú.' : (entry.novaClientError || `Nova Client todavía no tiene versión para Minecraft ${entry.mcVersion}.`));
     if (entry.preset === 'optifine') toast(entry.optifine ? `OptiFine descargado (${entry.optifine.replace(/^OptiFine_|\.jar$/g, '').replace(/_/g, ' ')}); se instala al pulsar Jugar.` : entry.optifineError ? `No se pudo bajar OptiFine: ${entry.optifineError}` : `OptiFine no tiene versión para Minecraft ${entry.mcVersion}; no se puede crear este perfil.`);
     await loadInstalled();
     openDetail(entry);

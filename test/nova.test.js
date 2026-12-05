@@ -49,6 +49,17 @@ const packs = require('../lib/packs');
     nova.installNovaClient({ request: async () => rel, download: async () => Buffer.from('modificado'), dir: badDir, mc: '1.21.1' }),
     /SHA-256/
   );
+  // Versión segura: nunca lanza y explica la causa.
+  {
+    const ok = await nova.installNovaClientSafe({ request: async () => rel, download: async () => jarBytes, dir: fs.mkdtempSync(path.join(os.tmpdir(), 'nova-s1-')), mc: '1.21.1' });
+    assert.deepStrictEqual(ok, { name: 'nova-client-0.1.0+mc1.21.1.jar', error: null });
+    const none = await nova.installNovaClientSafe({ request: async () => rel, download: async () => jarBytes, dir: badDir, mc: '1.8.9' });
+    assert.strictEqual(none.name, null); assert.strictEqual(none.error.code, 'sin-version'); assert.match(none.error.text, /1\.8\.9/);
+    const bad = await nova.installNovaClientSafe({ request: async () => rel, download: async () => Buffer.from('x'), dir: badDir, mc: '1.21.1' });
+    assert.strictEqual(bad.error.code, 'huella');
+    const off = await nova.installNovaClientSafe({ request: async () => { const e = new Error('getaddrinfo ENOTFOUND api.github.com'); e.code = 'ENOTFOUND'; throw e; }, download: async () => jarBytes, dir: badDir, mc: '1.21.1' });
+    assert.strictEqual(off.error.code, 'red'); assert.match(off.error.text, /conexión/);
+  }
   const noDigest = { assets: [{ name: 'nova-client-0.1.0+mc1.21.1.jar', browser_download_url: base + 'a.jar' }] };
   await assert.rejects(nova.installNovaClient({ request: async () => noDigest, download: async () => jarBytes, dir: badDir, mc: '1.21.1' }), /huella/);
 

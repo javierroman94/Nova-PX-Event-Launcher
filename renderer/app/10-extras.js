@@ -266,7 +266,7 @@ $('mp-perf').addEventListener('click', async () => {
   if (!info || !info.loader) return;
   const msg = info.supported
     ? `Se instalarán los que falten de: ${info.mods.join(', ')} (solo versiones compatibles con Minecraft ${p.mcVersion}).\n\nLa RAM de este perfil quedará en ${info.ramGb} GB (tu PC tiene ${info.pcGb} GB).`
-    : `Este perfil es Vanilla y no admite mods: solo se ajustará su RAM a ${info.ramGb} GB (tu PC tiene ${info.pcGb} GB).\n\nPara muchos más FPS, crea un perfil Nova o Fabric.`;
+    : `Este perfil es Vanilla y no admite mods: solo se ajustará su RAM a ${info.ramGb} GB (tu PC tiene ${info.pcGb} GB).\n\nPara añadir mods de rendimiento, crea un perfil Nova o Fabric.`;
   if (!(await askConfirm(msg, 'Aplicar', 'Cancelar'))) return;
   btn.disabled = true;
   try {
