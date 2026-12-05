@@ -15,7 +15,7 @@ for (const t of themes.EXTRA) {
   assert.ok(css.includes(`:root[data-theme="${t.id}"] {`), `${t.id}: paleta en styles.css`);
   assert.ok(css.includes(`.tc-${t.id} {`), `${t.id}: vista previa`);
   assert.ok(html.includes(`data-theme-value="${t.id}" data-theme-category=`), `${t.id}: tarjeta categorizada en Ajustes`);
-  assert.ok(html.includes(`data-theme-value="${t.id}" data-accent="${t.accent}"`) || ['dark','light','nova','oled'].includes(t.id), `${t.id}: acento de tarjeta`);
+  assert.ok(new RegExp(`data-theme-value="${t.id}"[^>]*data-accent="${t.accent}"`).test(html), `${t.id}: acento de tarjeta`);
   assert.ok(html.includes(`<option value="${t.id}">${t.name}</option>`), `${t.id}: opción en Admin`);
 }
 assert.strictEqual(new Set(themes.ALL).size, themes.ALL.length);
