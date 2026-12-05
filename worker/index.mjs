@@ -703,6 +703,7 @@ export class Presence {
       return json({ ok: true, improved, best: Math.max(0, previous, score) });
     }
     if (op === 'petrecords') {
+      if (this.limited('prs:' + low(me.n), 30, 60000)) return json({ error: 'slow' }, 429);
       const players = [{ nick: me.n, me: true, records: cleanPetScores(me.px) }];
       for (const nick of me.f) {
         const friend = await this.user(nick);
