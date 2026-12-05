@@ -1,0 +1,11 @@
+/* Solo dentro del editor: marca lo que se puede tocar. No se publica. */
+[contenteditable] { cursor: text; outline: 1px dashed transparent; outline-offset: 2px; transition: outline-color .15s; }
+[contenteditable]:hover { outline-color: rgb(255 201 77 / .55); }
+[contenteditable]:focus { outline: 2px solid #ffc94d; }
+img { cursor: pointer; }
+img:hover { outline: 2px dashed #ffc94d; outline-offset: 2px; }
+.nx-ed-sel { outline: 3px solid #8b5cf6 !important; outline-offset: 4px; }
+[hidden] { display: block !important; opacity: .35; }
+[hidden]::before { content: 'Oculto en la web'; display: block; padding: 4px 10px; background: #f87171; color: #000; font: 600 12px system-ui; }
+.mod-track, .cape-list, .ticket-dot { animation-play-state: paused !important; }
+a { cursor: text; }
