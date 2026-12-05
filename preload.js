@@ -251,6 +251,8 @@ contextBridge.exposeInMainWorld('api', {
   shareImport: (code) => ipcRenderer.invoke('share:import', code),
   // amigos 2.0
   friendsStatus: (status, smsg) => ipcRenderer.invoke('friends:status', status, smsg),
+  friendsPetRecord: (game, score) => ipcRenderer.invoke('friends:petRecord', game, score),
+  friendsPetRecords: () => ipcRenderer.invoke('friends:petRecords'),
   friendsBlock: (n) => ipcRenderer.invoke('friends:block', n),
   friendsUnblock: (n) => ipcRenderer.invoke('friends:unblock', n),
   friendsMute: (n, on) => ipcRenderer.invoke('friends:mute', n, on),
