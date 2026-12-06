@@ -22,18 +22,32 @@
     '1.7': ['The Update that Changed the World', 'Biomas nuevos y mundos muy variados.'],
     '26': ['Game Drops', 'Las actualizaciones de la serie 26 llegan varias veces al año.']
   };
+  const DROPS = {
+    '1.21.2': ['Bundles of Bravery', 'Bolsas para organizar objetos y modo Extremo en Realms.'],
+    '1.21.4': ['The Garden Awakens', 'El jardín pálido, el crepitante y la resina.'],
+    '1.21.5': ['Spring to Life', 'Variantes de animales, vegetación y sonidos ambientales.'],
+    '1.21.6': ['Chase the Skies', 'El ghast feliz y los arneses para volar.'],
+    '1.21.9': ['The Copper Age', 'El gólem de cobre, los cofres y el equipo de cobre.'],
+    '1.21.11': ['Mounts of Mayhem', 'Lanzas, nuevas monturas y combates a caballo.'],
+    '26.1': ['Tiny Takeover', 'Nuevos modelos de crías y dientes de león dorados.'],
+    '26.2': ['Chaos Cubed', 'Cuevas de azufre, cubos de azufre y bloques de cinabrio.'],
+    '26.3': ['Wilderness Bound', 'Bosques moteados, álamos y campamentos abandonados.']
+  };
   const g = (id) => document.getElementById(id);
   const LOADER_ORDER = ['nova', 'fabric', 'quilt', 'forge', 'neoforge', 'optifine', 'vanilla'];
   let series = [];       // [{ key, latest, versions:[...] }]
   let picked = null;     // key de la serie elegida
   let loader = 'nova';
   let ready = false;
+  let launchingVersion = false;
   let art = {};          // versión -> { image, title } con las imágenes oficiales de Mojang
   let meta = { versions: {}, forge: [], optifine: [], quilt: [] }; // tipo/fecha de cada versión y qué versiones tienen Forge y OptiFine
   let installed = [];    // perfiles que ya tiene el jugador
   let testVer = null;    // versión de prueba elegida (snapshot, pre-release…); null = una versión estable
   let showTests = false;
+  let catalogView = 'grid';
   try { showTests = localStorage.getItem('vr-tests') === '1'; } catch {}
+  try { if (localStorage.getItem('vr-view') === 'list') catalogView = 'list'; } catch {}
 
   const keyOf = (v) => {
     const m = /^(\d+)\.(\d+)/.exec(v);
@@ -41,24 +55,14 @@
     return +m[1] >= 26 ? m[1] : `${m[1]}.${m[2]}`;
   };
   // Imagen de la serie: la versión .0 (1.21) y, si no, la primera que tenga.
-  const seriesArt = (s) => art[s.key] || art[s.versions.slice().reverse().find((v) => art[v])] || fallbackArt(s.key);
-  function putArt(box, a) {
+  const seriesArt = (s) => art[s.key] || art[s.versions.find((v) => art[v])];
+  function putArt(box, a, onMissing) {
     if (!a) return;
     const im = document.createElement('img');
     im.className = 'vr-art-img'; im.alt = ''; im.loading = 'lazy'; im.src = a.image;
-    im.addEventListener('error', () => im.remove());
+    im.addEventListener('error', () => { im.remove(); box.classList.remove('has-img'); onMissing?.(); });
     box.prepend(im);
     box.classList.add('has-img');
-  }
-  // Paisaje propio (cielo, sol, colinas y bloques) cuando Mojang no publica imagen de esa versión.
-  function fallbackArt(k) {
-    const h = hue(k), h2 = (h + 40) % 360;
-    let n = h + 7;
-    const rnd = () => { n = (n * 9301 + 49297) % 233280; return n / 233280; };
-    let blocks = '';
-    for (let i = 0; i < 9; i++) { const w = 18 + Math.floor(rnd() * 3) * 6, x = Math.floor(rnd() * 8) * 14, y = 150 + Math.floor(rnd() * 5) * 12; blocks += `<rect x="${x}" y="${y}" width="${w}" height="${w}" fill="hsl(${h2},45%,${22 + Math.floor(rnd() * 14)}%)"/>`; }
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 200" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${h},70%,62%)"/><stop offset="1" stop-color="hsl(${h2},60%,28%)"/></linearGradient></defs><rect width="120" height="200" fill="url(#s)"/><circle cx="${30 + Math.floor(rnd() * 60)}" cy="38" r="12" fill="#fff6" /><path d="M0 130 L30 108 L56 126 L86 100 L120 124 L120 200 L0 200Z" fill="hsl(${h2},40%,20%)"/>${blocks}</svg>`;
-    return { image: 'data:image/svg+xml;utf8,' + encodeURIComponent(svg) };
   }
   const hue = (k) => { let n = 0; for (const c of k) n = (n * 31 + c.charCodeAt(0)) % 360; return n; };
 
@@ -112,23 +116,44 @@
   function paintGrid() {
     const grid = g('vr-grid');
     grid.replaceChildren();
+    grid.dataset.view = catalogView;
     const q = g('vr-q').value.trim().toLowerCase();
-    let list = visibleSeries().filter((s) => !q || s.key.includes(q) || s.versions.some((v) => v.includes(q)) || ((NAMES[s.key] || [''])[0] || '').toLowerCase().includes(q));
+    const matchesVersion = (v) => v.includes(q) || DROPS[v]?.[0].toLowerCase().includes(q);
+    const matchesFamily = (s) => s.key.includes(q) || NAMES[s.key]?.[0].toLowerCase().includes(q);
+    let list = visibleSeries().filter((s) => !q || matchesFamily(s) || s.versions.some(matchesVersion));
     list = list.sort((a, b) => (g('vr-sort').value === 'old' ? num(a.key) - num(b.key) : num(b.key) - num(a.key)));
     g('vr-count').textContent = list.length ? `${list.length} series · ${list.reduce((n, s) => n + s.versions.length, 0)} versiones` : '';
     if (!list.length) grid.append(el('p', 'muted', q ? `Ninguna versión coincide con "${g('vr-q').value}".` : 'No se pudo cargar la lista de versiones.'));
-    list.forEach((s) => {
-      const c = el('button', 'vr-card' + (!testVer && picked === s.key ? ' on' : ''));
+    const entries = catalogView === 'list'
+      ? list.flatMap((s) => s.versions.filter((v) => !q || matchesFamily(s) || matchesVersion(v)).map((exact) => ({ ...s, exact })))
+      : list;
+    entries.forEach((s) => {
+      const selected = !testVer && picked === s.key && (!s.exact || s.exact === g('vr-ver').value);
+      const c = el('button', 'vr-card' + (selected ? ' on' : ''));
       c.type = 'button';
+      c.dataset.series = s.key;
+      if (s.exact) c.dataset.version = s.exact;
+      c.setAttribute('aria-pressed', String(selected));
       const a = el('div', 'vr-card-art');
       a.style.setProperty('--h', String(hue(s.key)));
-      putArt(a, seriesArt(s));
-      a.append(el('span', 'vr-card-num', s.key), el('span', 'vr-card-name', (NAMES[s.key] || ['', ''])[0]));
+      putArt(a, s.exact ? art[s.exact] : seriesArt(s));
+      a.append(el('span', 'vr-card-num', s.exact || s.key));
       const foot = el('div', 'vr-card-foot');
-      foot.append(el('b', '', `${LOADER_INFO[loader].name} ${s.key}`), el('span', 'vr-card-n', s.versions.length > 1 ? `${s.versions.length} vers.` : s.versions[0]), el('span', 'vr-play-ico', '▶'));
+      foot.append(
+        el('b', '', s.exact ? `Minecraft ${s.exact}` : NAMES[s.key]?.[0] || `Minecraft ${s.key}`),
+        el('span', 'vr-card-n', s.exact ? DROPS[s.exact]?.[0] || fmtDate(s.exact) : s.versions.length > 1 ? `${s.versions.length} versiones` : s.versions[0])
+      );
       c.append(a, foot);
-      c.addEventListener('click', () => { testVer = null; picked = s.key; paintGrid(); paintSide(); });
-      c.addEventListener('dblclick', () => { testVer = null; picked = s.key; paintSide(); play(); });
+      c.addEventListener('click', () => {
+        testVer = null;
+        picked = s.key;
+        for (const card of grid.querySelectorAll('.vr-card')) {
+          card.classList.toggle('on', card === c);
+          card.setAttribute('aria-pressed', String(card === c));
+        }
+        paintTests();
+        paintSide(s.exact || s.versions.find(matchesVersion));
+      });
       grid.append(c);
     });
     paintTests();
@@ -157,7 +182,19 @@
         const b = el('button', 'vr-test-chip' + (testVer === id ? ' on' : ''));
         b.type = 'button';
         b.append(el('b', '', id), el('small', '', testKind(id)));
-        b.addEventListener('click', () => { testVer = id; paintTests(); document.querySelectorAll('.vr-card.on').forEach((n) => n.classList.remove('on')); paintSide(); });
+        b.setAttribute('aria-pressed', String(testVer === id));
+        b.addEventListener('click', () => {
+          testVer = id;
+          box.querySelectorAll('.vr-test-chip').forEach((node) => {
+            node.classList.toggle('on', node === b);
+            node.setAttribute('aria-pressed', String(node === b));
+          });
+          g('vr-grid').querySelectorAll('.vr-card.on').forEach((n) => {
+            n.classList.remove('on');
+            n.setAttribute('aria-pressed', 'false');
+          });
+          paintSide();
+        });
         row.append(b);
       });
       det.append(row);
@@ -165,12 +202,12 @@
     });
   }
 
-  const profileFor = (ver, ld) => installed.find((p) => p.provider === 'custom' && p.mcVersion === ver && (p.preset || '') === (ld === 'nova' || ld === 'optifine' ? ld : '') && p.loader === (ld === 'nova' ? 'fabric' : ld === 'optifine' ? 'vanilla' : ld));
-
-  function stat(label, value) { const d = el('div', 'vr-stat'); d.append(el('small', '', label), el('b', '', value)); return d; }
+  const profileFor = (ver, ld, list = installed) => list.find((p) => p.provider === 'custom' && p.mcVersion === ver
+    && (p.preset || '') === (ld === 'nova' || ld === 'optifine' ? ld : '')
+    && (p.loader?.type || p.loader) === (ld === 'nova' ? 'fabric' : ld === 'optifine' ? 'vanilla' : ld));
   function badge(text, cls) { return el('span', 'vr-badge' + (cls ? ' ' + cls : ''), text); }
 
-  function paintSide() {
+  function paintSide(preferred) {
     const artBox = g('vr-art');
     artBox.replaceChildren();
     artBox.classList.remove('has-img');
@@ -178,37 +215,18 @@
     const body = g('vr-body');
     if (!s && !testVer) { g('vr-title').textContent = 'Elige una versión'; g('vr-desc').textContent = 'Toca una tarjeta de la izquierda.'; g('vr-play').disabled = true; body.hidden = true; return; }
     body.hidden = false;
-    g('vr-play').disabled = false;
+    g('vr-play').disabled = launchingVersion;
     const sel = g('vr-ver');
-    const keep = sel.value;
+    const keep = preferred || sel.value;
     sel.replaceChildren();
-    let keyForArt, name, desc;
     if (testVer) {
-      const k = keyOf(testVer) || '';
-      keyForArt = k || testVer;
       const o = el('option', '', testVer); o.value = testVer; sel.append(o); sel.value = testVer; sel.disabled = true;
-      name = `Minecraft ${testVer}`; desc = `${testKind(testVer)} de prueba. Puede tener errores y cambiar entre versiones; no uses tus mundos importantes.`;
-      const a = (k && series.find((x) => x.key === k) && seriesArt(series.find((x) => x.key === k))) || fallbackArt(keyForArt);
-      artBox.style.setProperty('--h', String(hue(keyForArt)));
-      putArt(artBox, a);
-      artBox.append(el('span', 'vr-card-num vr-num-sm', testVer), el('span', 'vr-card-name', testKind(testVer)));
     } else {
       sel.disabled = false;
       const vs = s.versions.filter((v) => okFor(loader, v));
       (vs.length ? vs : s.versions).forEach((v) => { const o = el('option', '', v); o.value = v; sel.append(o); });
       sel.value = vs.includes(keep) ? keep : (vs[0] || s.latest);
-      keyForArt = s.key;
-      name = `Minecraft ${s.key}${NAMES[s.key] ? ' · ' + NAMES[s.key][0] : ''}`;
-      desc = (NAMES[s.key] || ['', 'Elige la versión exacta y el loader que quieras.'])[1];
-      artBox.style.setProperty('--h', String(hue(s.key)));
-      putArt(artBox, art[sel.value] || seriesArt(s));
-      artBox.append(el('span', 'vr-card-num', s.key), el('span', 'vr-card-name', (NAMES[s.key] || ['', ''])[0]));
     }
-    g('vr-title').textContent = name;
-    g('vr-desc').textContent = desc;
-    g('vr-desc').classList.add('clamp');
-    g('vr-more').textContent = 'Leer más';
-    g('vr-more').hidden = desc.length < 90;
     paintDetails();
   }
 
@@ -216,6 +234,12 @@
   function paintDetails() {
     const ver = g('vr-ver').value;
     if (!ver) return;
+    artSwap(ver);
+    if (catalogView === 'list') g('vr-grid').querySelectorAll('[data-version]').forEach((card) => {
+      const selected = !testVer && card.dataset.version === ver;
+      card.classList.toggle('on', selected);
+      card.setAttribute('aria-pressed', String(selected));
+    });
     if (!okFor(loader, ver) && !testVer) { const first = LOADER_ORDER.find((id) => okFor(id, ver)); if (first) { loader = first; g('vr-src').value = first; } }
     const badges = g('vr-badges');
     badges.replaceChildren();
@@ -236,10 +260,11 @@
       b.type = 'button'; b.disabled = !ok;
       b.title = ok ? `${LOADER_INFO[id].name}: ${LOADER_NOTE[id]}` : `${LOADER_INFO[id].name}: no disponible en ${ver}.`;
       b.setAttribute('aria-label', LOADER_INFO[id].name);
+      b.setAttribute('aria-pressed', String(loader === id));
       const ico = el('span', 'vr-loader-ico');
       const art = window.loaderIcon && window.loaderIcon(id);
       if (art) ico.append(art); else ico.textContent = LOADER_INFO[id].icon;
-      b.append(ico);
+      b.append(ico, el('span', 'vr-loader-name', LOADER_INFO[id].name));
       if (LOADER_INFO[id].tag && ok) b.append(el('i', 'vr-loader-dot'));
       b.addEventListener('click', () => { loader = id; g('vr-src').value = id; paintGrid(); paintDetails(); });
       box.append(b);
@@ -250,21 +275,20 @@
 
   async function play() {
     const ver = g('vr-ver').value;
-    if (!ver) return;
+    if (!ver || launchingVersion) return;
     if (!loggedIn) { goTo('account'); showMsg('Inicia sesión como premium o no premium para jugar.', true); return; }
     const btn = g('vr-play');
-    btn.disabled = true;
+    launchingVersion = btn.disabled = true;
     try {
-      const wantType = loader === 'nova' ? 'fabric' : loader === 'optifine' ? 'forge' : loader;
+      const selectedLoader = loader;
       let list = [];
       try { list = await window.api.modpackInstalled(); } catch {}
-      let entry = list.find((p) => p.provider === 'custom' && p.mcVersion === ver && (p.preset || '') === (loader === 'nova' || loader === 'optifine' ? loader : '') && p.loader && p.loader.type === wantType);
+      let entry = profileFor(ver, selectedLoader, list);
       if (!entry) {
         g('vr-status').textContent = loader === 'nova' ? 'Creando tu perfil e instalando los mods de rendimiento… puede tardar un poco.' : 'Creando tu perfil…';
-        entry = await window.api.modpackCreate({ name: `${LOADER_INFO[loader].name} ${ver}`, icon: '', mcVersion: ver, loader });
+        entry = await window.api.modpackCreate({ name: `${LOADER_INFO[selectedLoader].name} ${ver}`, icon: '', mcVersion: ver, loader: selectedLoader });
         try { await loadInstalled(); } catch {}
         toast(`Perfil "${entry.title}" creado.`);
-        if (entry.preset === 'optifine') toast('Ahora descarga OptiFine en optifine.net y añade el .jar en Mods.');
       }
       g('vr-status').textContent = '';
       try { installed = await window.api.modpackInstalled(); } catch {}
@@ -272,7 +296,8 @@
     } catch (e) {
       g('vr-status').textContent = cleanError(e);
     }
-    btn.disabled = false;
+    launchingVersion = false;
+    btn.disabled = !g('vr-ver').value || g('vr-body').hidden;
   }
 
   window.versionsShow = async function () {
@@ -281,23 +306,65 @@
       g('vr-status').textContent = 'Cargando versiones…';
       try { await loadMcVersions(); } catch {}
       buildSeries();
-      try { art = (await window.api.mojangVersionArt()) || {}; } catch { art = {}; }
-      try { meta = (await window.api.mcVersionMeta()) || meta; } catch {}
       g('vr-status').textContent = series.length ? '' : 'No se pudo cargar la lista de versiones. Revisa tu conexión.';
       ready = series.length > 0;
-      picked = picked || (series.find((s) => s.key === '1.21') || series[0] || {}).key || null;
-      g('vr-ver').addEventListener('change', () => { const s = series.find((x) => x.key === picked); if (s && !testVer) { artSwap(s); } paintDetails(); });
+      picked = picked || visibleSeries()[0]?.key || null;
+      const redraw = () => {
+        if (!testVer && !visibleSeries().some((s) => s.key === picked)) picked = visibleSeries()[0]?.key || null;
+        paintGrid();
+        paintSide();
+      };
+      window.api.mojangVersionArt().then((results) => { art = results || {}; redraw(); }).catch(() => {});
+      window.api.mcVersionMeta().then((results) => {
+        if (!results?.versions) return;
+        meta = { ...meta, ...results };
+        buildSeries();
+        redraw();
+      }).catch(() => {});
     }
     try { installed = await window.api.modpackInstalled(); } catch {}
     paintGrid();
     paintSide();
   };
 
-  function artSwap(s) { const box = g('vr-art'); box.replaceChildren(); box.classList.remove('has-img'); putArt(box, art[g('vr-ver').value] || seriesArt(s)); box.append(el('span', 'vr-card-num', s.key), el('span', 'vr-card-name', (NAMES[s.key] || ['', ''])[0])); }
+  function artSwap(ver) {
+    const box = g('vr-art');
+    box.replaceChildren();
+    box.classList.remove('has-img');
+    box.style.setProperty('--h', String(hue(ver)));
+    const a = art[ver];
+    const caption = el('span', 'vr-card-name', a ? (a.source === 'wiki' ? 'Minecraft Wiki' : 'Mojang Studios') : 'Sin portada publicada');
+    putArt(box, a, () => { caption.textContent = 'Portada no disponible'; });
+    box.append(el('span', 'vr-card-num vr-num-sm', ver), caption);
+    g('vr-title').textContent = `Minecraft ${ver}`;
+    const drop = DROPS[ver];
+    const family = NAMES[keyOf(ver)];
+    const desc = testVer ? `${testKind(ver)} de prueba. Usa una copia de tu mundo.`
+      : drop ? `${drop[0]} · ${drop[1]}`
+      : family ? (keyOf(ver) === ver ? family[1] : `Serie ${family[0]}`) : '';
+    g('vr-desc').textContent = desc;
+    g('vr-desc').classList.add('clamp');
+    g('vr-more').textContent = 'Leer más';
+    g('vr-more').hidden = desc.length < 90;
+  }
 
   document.addEventListener('DOMContentLoaded', () => {
     g('vr-tests').checked = showTests;
-    g('vr-src').addEventListener('change', () => { loader = g('vr-src').value; testVer = loader === 'vanilla' ? testVer : null; const vs = visibleSeries(); if (!testVer && !vs.some((s) => s.key === picked)) picked = (vs.find((s) => s.key === '1.21') || vs[0] || {}).key || null; paintBar(); paintGrid(); paintSide(); });
+    const views = [...g('vr-view').querySelectorAll('button')];
+    const syncView = () => views.forEach((b) => {
+      const active = b.dataset.vrView === catalogView;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
+    syncView();
+    views.forEach((b) => b.addEventListener('click', () => {
+      catalogView = b.dataset.vrView;
+      try { localStorage.setItem('vr-view', catalogView); } catch {}
+      syncView();
+      paintGrid();
+    }));
+    g('vr-ver').addEventListener('change', paintDetails);
+    g('vr-src').addEventListener('change', () => { loader = g('vr-src').value; testVer = loader === 'vanilla' ? testVer : null; const vs = visibleSeries(); if (!testVer && !vs.some((s) => s.key === picked)) picked = vs[0]?.key || null; paintGrid(); paintSide(); });
     g('vr-tests').addEventListener('change', () => { showTests = g('vr-tests').checked; try { localStorage.setItem('vr-tests', showTests ? '1' : '0'); } catch {} if (!showTests) testVer = null; paintGrid(); paintSide(); });
     g('vr-q').addEventListener('input', paintGrid);
     g('vr-sort').addEventListener('change', paintGrid);

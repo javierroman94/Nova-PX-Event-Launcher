@@ -228,10 +228,14 @@ function navStep(d) {
 }
 // Ajustes es una ventana superpuesta: se abre encima de la pantalla actual y al cerrarla vuelves a ella.
 let settingsReturnFocus = null;
+let settingsBackground = [];
 function openSettings() {
   const o = $('page-settings');
   if (o.classList.contains('open')) return;
   settingsReturnFocus = document.activeElement;
+  settingsBackground = [...document.querySelectorAll('.sidebar, .topbar, main > .page:not(#page-settings)')]
+    .filter((node) => !node.inert);
+  settingsBackground.forEach((node) => { node.inert = true; });
   o.classList.add('open');
   document.querySelectorAll('.tab-btn[data-tab="settings"]').forEach((b) => b.classList.add('overlay-open'));
   $('so-close').focus();
@@ -240,12 +244,30 @@ function closeSettings() {
   const o = $('page-settings');
   if (!o.classList.contains('open')) return;
   o.classList.remove('open');
+  settingsBackground.forEach((node) => { node.inert = false; });
+  settingsBackground = [];
   document.querySelectorAll('.tab-btn[data-tab="settings"]').forEach((b) => b.classList.remove('overlay-open'));
   if (settingsReturnFocus && settingsReturnFocus.focus) { try { settingsReturnFocus.focus(); } catch {} }
   settingsReturnFocus = null;
 }
 document.addEventListener('click', (e) => { if (e.target.id === 'page-settings' || e.target.closest('#so-close')) closeSettings(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('page-settings').classList.contains('open') && !document.querySelector('dialog[open]')) { e.preventDefault(); closeSettings(); } });
+document.addEventListener('keydown', (e) => {
+  const settings = $('page-settings');
+  if (!settings.classList.contains('open') || document.querySelector('dialog[open], #qs-back')) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    closeSettings();
+  }
+  if (e.key !== 'Tab') return;
+  const controls = [...settings.querySelectorAll('button, a[href], input, select, textarea, [tabindex]')]
+    .filter((node) => node.tabIndex >= 0 && !node.matches(':disabled') && node.checkVisibility());
+  if (!controls.length) return;
+  const current = document.activeElement;
+  if (!controls.includes(current) || current === (e.shiftKey ? controls[0] : controls.at(-1))) {
+    e.preventDefault();
+    (e.shiftKey ? controls.at(-1) : controls[0]).focus();
+  }
+});
 function goTo(tab) {
   if (tab === 'settings') { openSettings(); return; }
   closeSettings();
@@ -257,11 +279,18 @@ function goTo(tab) {
   navHist.skip = false;
   setTimeout(navButtons, 0);
   const navTab = tab === 'mods' ? 'event' : tab; // los mods del evento cuelgan de la pestaña Evento
-  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === navTab));
+  document.querySelectorAll('.tab-btn').forEach((b) => {
+    const selected = b.dataset.tab === navTab;
+    b.classList.toggle('active', selected);
+    if (selected) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
   // Al entrar a Modpacks desde otra pestaña se ve la biblioteca (no la última instancia abierta).
   if (tab === 'modpacks' && !$('page-modpacks').classList.contains('active')) { mp.pack = null; showView('library'); }
+  const changed = !$('page-' + tab).classList.contains('active');
   document.querySelectorAll('.page').forEach((p) => p.classList.remove('active'));
   $(`page-${tab}`).classList.add('active');
+  if (changed) document.querySelector('main').scrollTop = 0;
   // Al abrir el Equipo se vuelve a pedir lo publicado, para ver al momento lo que cambió otra persona del equipo.
   if (tab === 'team' && window.refreshContent && Date.now() - (window.__teamAt || 0) > 15000) { window.__teamAt = Date.now(); window.refreshContent(); }
   const [title, sub] = PAGE_TITLES[tab] || ['', ''];

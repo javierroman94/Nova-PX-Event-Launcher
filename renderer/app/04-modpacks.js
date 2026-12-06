@@ -85,8 +85,10 @@ function packIcon(p, cls = 'mod-icon') {
 }
 
 function showView(name) {
+  const changed = mp.view !== name;
   mp.view = name;
   ['library', 'discover', 'detail'].forEach((v) => ($(`mp-view-${v}`).hidden = v !== name));
+  if (changed && $('page-modpacks').classList.contains('active')) $('page-modpacks').closest('main').scrollTop = 0;
 }
 
 async function openModpacks() {
@@ -109,7 +111,10 @@ async function loadInstalled() {
   return mp.installed;
 }
 
-const libView = { sort: 'recent', group: 'none', filter: 'all' };
+const libView = { sort: 'recent', group: 'none', filter: 'all', layout: 'grid' };
+try { if (localStorage.getItem('novapx-lib-view') === 'list') libView.layout = 'list'; } catch {}
+let libraryRequest = 0;
+const normalizedPackText = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 // Muestra solo si el servidor del modpack está activo y cuántos jugadores hay; nunca la dirección.
 function fillServerPill(node, id) {
   window.api.modpackServerStatus(id).then((s) => {
@@ -168,27 +173,40 @@ function packMenu(p, detail) {
     { icon: '⧉', label: 'Duplicar…', onClick: () => duplicatePack(p) },
     { icon: '⬆', label: 'Exportar .novapx', onClick: () => exportPack(p) },
     detail ? null : { icon: pinned ? '📌' : '📍', label: pinned ? 'Quitar de fijados' : 'Fijar arriba', onClick: () => { if (pinned) libPins.delete(p.id); else libPins.add(p.id); prefSave('novapx-lib-pins', libPins); renderLibrary(); } },
-    detail ? null : { icon: '🙈', label: 'Ocultar de la biblioteca', onClick: () => { libHidden.add(p.id); prefSave('novapx-lib-hidden', libHidden); toast(`"${p.title}" oculto. Clic derecho en el fondo para mostrar los ocultos.`); renderLibrary(); } },
+    detail ? null : { label: libHidden.has(p.id) ? 'Volver a mostrar' : 'Ocultar de la biblioteca', onClick: () => {
+      if (libHidden.has(p.id)) libHidden.delete(p.id);
+      else { libHidden.add(p.id); toast(`"${p.title}" oculto de la biblioteca.`); }
+      prefSave('novapx-lib-hidden', libHidden);
+      renderLibrary(false);
+    } },
     'sep',
     { icon: '🗑', label: 'Eliminar…', danger: true, onClick: () => deletePack(p) }
   ];
 }
 
+function showPackMenu(button, pack, detail) {
+  if (!window.NovaCtx || !pack) return;
+  const rect = button.getBoundingClientRect();
+  window.NovaCtx.open(rect.left, rect.bottom + 5, packMenu(pack, detail), button);
+}
+
 function packCard(p) {
-  const card = el('div', 'event-card mp-card');
+  const card = el('article', 'event-card mp-card');
   card.dataset.pack = p.id;
-  card.tabIndex = 0;
-  card.setAttribute('role', 'link');
-  card.setAttribute('aria-label', `${p.title}: abrir`);
-  card.dataset.tilt = '';
   const media = el('div', 'mp-media');
   media.append(packIcon(p, 'event-card-img mp-card-img'), el('span', 'mp-badge', p.preset === 'nova' ? '⚡ Nova' : LOADER_NAMES[p.loader && p.loader.type] || 'Vanilla'));
-  const play = el('button', 'mp-play', '▶ Jugar');
+  const play = el('button', 'primary mp-card-play', 'Jugar');
   play.type = 'button';
-  play.addEventListener('click', (e) => { e.stopPropagation(); playPack(p.id); });
-  media.append(play);
+  play.setAttribute('aria-label', `Jugar ${p.title}`);
+  play.addEventListener('click', () => playPack(p.id));
   const body = el('div', 'event-card-body');
-  body.append(el('h3', '', p.title), el('span', 'muted', `Minecraft ${p.mcVersion} · ${ago(p.lastPlayedAt)}`));
+  const title = el('h3');
+  const open = el('button', 'mp-card-open', p.title);
+  open.type = 'button';
+  open.addEventListener('click', () => openDetail(p));
+  media.addEventListener('click', () => openDetail(p));
+  title.append(open);
+  body.append(title, el('span', 'muted', `Minecraft ${p.mcVersion} · ${ago(p.lastPlayedAt)}`));
   const srv = el('span', 'srv-pill');
   srv.hidden = true;
   body.append(srv);
@@ -197,20 +215,32 @@ function packCard(p) {
   upd.hidden = true;
   body.append(upd);
   if (window.paintUpdPill) window.paintUpdPill(upd, p.id);
-  card.append(media, body);
-  const open = () => openDetail(p);
+  const actions = el('div', 'mp-card-actions');
+  const more = el('button', 'ghost mp-card-more', '⋯');
+  more.type = 'button';
+  more.setAttribute('aria-label', `Más acciones de ${p.title}`);
+  more.setAttribute('aria-haspopup', 'menu');
+  more.addEventListener('click', () => showPackMenu(more, p, false));
+  actions.append(play, more);
+  card.append(media, body, actions);
   ctx(card, () => packMenu(p, false));
-  card.addEventListener('click', open);
-  card.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === card) open(); });
   return card;
 }
 
-async function renderLibrary() {
+async function renderLibrary(refresh = true) {
   const host = $('mp-library');
-  await loadInstalled();
-  const q = $('mp-lib-search').value.trim().toLowerCase();
+  if (refresh) {
+    const request = ++libraryRequest;
+    await loadInstalled();
+    if (request !== libraryRequest) return;
+  }
+  const q = normalizedPackText($('mp-lib-search').value);
   const f = libView.filter;
-  let list = mp.installed.filter((p) => !p.protected && p.provider !== 'event').filter((p) => (!q || p.title.toLowerCase().includes(q)) && (f === 'all' || (f === 'custom' ? p.provider === 'custom' : (p.loader && p.loader.type) === f)));
+  const loader = $('mp-lib-loader').value;
+  const own = mp.installed.filter((p) => !p.protected && p.provider !== 'event');
+  let list = own.filter((p) => (!q || normalizedPackText(`${p.title} ${packMeta(p)} ${p.provider || ''} ${p.preset || ''}`).includes(q))
+    && (!loader || (p.loader?.type || 'vanilla') === loader)
+    && (f === 'all' || (f === 'pinned' ? libPins.has(p.id) : isOwnPack(p))));
   const byName = (a, b) => a.title.localeCompare(b.title, 'es', { sensitivity: 'base' });
   const sorters = {
     recent: (a, b) => String(b.lastPlayedAt || '').localeCompare(String(a.lastPlayedAt || '')) || byName(a, b),
@@ -218,17 +248,20 @@ async function renderLibrary() {
     mc: (a, b) => String(b.mcVersion).localeCompare(String(a.mcVersion), undefined, { numeric: true }) || byName(a, b)
   };
   list = list.sort(sorters[libView.sort]);
-  const hiddenCount = list.filter((p) => libHidden.has(p.id)).length;
+  const hiddenCount = own.filter((p) => libHidden.has(p.id)).length;
   if (!libShowHidden) list = list.filter((p) => !libHidden.has(p.id));
   list = [...list.filter((p) => libPins.has(p.id)), ...list.filter((p) => !libPins.has(p.id))];
   host.replaceChildren();
-  paintLibStats();
-  if (window.serversPaintLibrary) window.serversPaintLibrary();
-  $('mp-import-hint').hidden = mp.installed.length > 0 && !$('mp-import-hint').classList.contains('over');
-  $('mp-lib-note').textContent = mp.installed.length
-    ? `${list.length} de ${mp.installed.length} modpack${mp.installed.length === 1 ? '' : 's'}${hiddenCount ? ` · ${hiddenCount} oculto${hiddenCount === 1 ? '' : 's'}${libShowHidden ? ' (visibles)' : ''}` : ''}`
+  if (refresh && window.serversPaintLibrary) window.serversPaintLibrary();
+  $('mp-import-hint').hidden = own.length > 0 && !$('mp-import-hint').classList.contains('over');
+  $('mp-lib-note').textContent = own.length
+    ? `${list.length} de ${own.length} ${own.length === 1 ? 'instancia' : 'instancias'}`
     : '';
-  if (!list.length) host.append(libraryEmptyState(mp.installed.length === 0));
+  const hidden = $('mp-lib-hidden');
+  hidden.hidden = !hiddenCount;
+  hidden.textContent = libShowHidden ? 'Ocultar perfiles ocultos' : `Mostrar ocultos (${hiddenCount})`;
+  hidden.setAttribute('aria-pressed', String(libShowHidden));
+  if (!list.length) host.append(libraryEmptyState(own.length === 0));
   const groups = new Map();
   list.forEach((p) => {
     const key = libView.group === 'loader' ? LOADER_NAMES[p.loader && p.loader.type] || 'Vanilla' : libView.group === 'mc' ? `Minecraft ${p.mcVersion}` : '';
@@ -238,22 +271,9 @@ async function renderLibrary() {
   groups.forEach((items, key) => {
     if (key) host.append(el('h3', 'mp-group', `${key} · ${items.length}`));
     const grid = el('div', 'events-grid mp-grid');
+    grid.dataset.view = libView.layout;
     items.forEach((p) => { const c = packCard(p); c.classList.toggle('pinned', libPins.has(p.id)); c.classList.toggle('is-hidden', libHidden.has(p.id)); grid.append(c); });
     host.append(grid);
-  });
-}
-function paintLibStats() {
-  const box = $('mp-lib-stats');
-  const all = mp.installed.filter((p) => !p.protected && p.provider !== 'event');
-  if (!all.length) { box.hidden = true; return; }
-  box.hidden = false; box.replaceChildren();
-  const last = [...all].filter((p) => p.lastPlayedAt).sort((a, b) => String(b.lastPlayedAt).localeCompare(String(a.lastPlayedAt)))[0];
-  const loaders = {};
-  all.forEach((p) => { const n = LOADER_NAMES[p.loader && p.loader.type] || 'Vanilla'; loaders[n] = (loaders[n] || 0) + 1; });
-  const top = Object.entries(loaders).sort((a, b) => b[1] - a[1])[0];
-  const mine = all.filter((p) => p.provider === 'custom').length;
-  [['📦', String(all.length), all.length === 1 ? 'modpack' : 'modpacks'], ['🛠', String(mine), 'creados por ti'], ['🧩', top ? top[0] : '–', 'loader más usado'], ['🕘', last ? last.title : 'Aún nada', 'último que jugaste']].forEach(([i, v, l]) => {
-    const t = el('div', 'lib-stat'); const b = el('div'); b.append(el('strong', '', v), el('span', 'muted', l)); t.append(el('span', 'lib-stat-ico', i), b); box.append(t);
   });
 }
 // Estado vacío de la biblioteca: con acciones directas en vez de una línea de texto suelta.
@@ -276,6 +296,15 @@ function libraryEmptyState(firstTime) {
     box.append(row);
   } else {
     box.append(el('div', 'empty-ico', '🔍'), el('strong', 'empty-title', 'Ningún modpack coincide'), el('p', 'muted', 'Prueba con otro nombre o cambia el filtro.'));
+    const reset = el('button', 'ghost', 'Limpiar filtros');
+    reset.type = 'button';
+    reset.addEventListener('click', () => {
+      $('mp-lib-search').value = '';
+      $('mp-lib-loader').value = '';
+      $('mp-lib-filter').querySelector('[data-lf="all"]').click();
+      $('mp-lib-search').focus();
+    });
+    box.append(reset);
   }
   return box;
 }
@@ -290,21 +319,60 @@ ctx($('mp-library'), () => [
   libHidden.size ? { icon: '↩', label: 'Volver a mostrar todos', onClick: () => { libHidden.clear(); prefSave('novapx-lib-hidden', libHidden); renderLibrary(); } } : null,
   { icon: '↻', label: 'Actualizar lista', onClick: () => renderLibrary() }
 ]);
-$('mp-lib-sort').addEventListener('change', (e) => { libView.sort = e.target.value; renderLibrary(); });
-$('mp-lib-group').addEventListener('change', (e) => { libView.group = e.target.value; renderLibrary(); });
+$('mp-lib-sort').addEventListener('change', (e) => { libView.sort = e.target.value; renderLibrary(false); });
+$('mp-lib-group').addEventListener('change', (e) => { libView.group = e.target.value; renderLibrary(false); });
+$('mp-lib-loader').addEventListener('change', () => renderLibrary(false));
 document.querySelectorAll('[data-lf]').forEach((b) => b.addEventListener('click', () => {
   libView.filter = b.dataset.lf;
-  document.querySelectorAll('[data-lf]').forEach((x) => x.classList.toggle('active', x === b));
-  renderLibrary();
+  document.querySelectorAll('[data-lf]').forEach((x) => {
+    x.classList.toggle('active', x === b);
+    x.setAttribute('aria-pressed', String(x === b));
+  });
+  renderLibrary(false);
 }));
-$('mp-lib-search').addEventListener('input', renderLibrary);
+$('mp-lib-search').addEventListener('input', () => renderLibrary(false));
+$('mp-lib-hidden').addEventListener('click', () => { libShowHidden = !libShowHidden; renderLibrary(false); });
+$('mp-import-options').addEventListener('click', (e) => {
+  if (!window.NovaCtx) return;
+  const button = e.currentTarget;
+  const r = button.getBoundingClientRect();
+  window.NovaCtx.open(r.left, r.bottom + 5, [
+    { label: 'Importar archivo…', onClick: () => $('mp-import-file').click() },
+    { label: 'Importar carpeta…', onClick: () => $('mp-import-folder').click() },
+    { label: 'Importar desde otro launcher…', onClick: () => $('mp-import-launchers').click() }
+  ], button);
+});
+const libLayouts = [...$('mp-lib-view').querySelectorAll('[data-library-view]')];
+function syncLibraryLayout() {
+  for (const b of libLayouts) {
+    const on = b.dataset.libraryView === libView.layout;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+}
+syncLibraryLayout();
+libLayouts.forEach((b) => b.addEventListener('click', () => {
+  libView.layout = b.dataset.libraryView;
+  try { localStorage.setItem('novapx-lib-view', libView.layout); } catch {}
+  syncLibraryLayout();
+  document.querySelectorAll('#mp-library .mp-grid').forEach((grid) => { grid.dataset.view = libView.layout; });
+}));
 
 $('mp-go-discover').addEventListener('click', () => {
   showView('discover');
+  $('mp-search').focus({ preventScroll: true });
   if (!$('mp-results').childNodes.length) searchPacks(true);
 });
-$('mp-back-lib').addEventListener('click', () => { showView('library'); renderLibrary(); });
-$('mp-detail-back').addEventListener('click', () => { mp.pack = null; showView('library'); renderLibrary(); });
+$('mp-back-lib').addEventListener('click', () => { showView('library'); $('mp-go-discover').focus(); renderLibrary(); });
+$('mp-detail-back').addEventListener('click', async () => {
+  const id = mp.pack?.id;
+  mp.pack = null;
+  showView('library');
+  await renderLibrary();
+  if (mp.view !== 'library') return;
+  const card = [...$('mp-library').querySelectorAll('[data-pack]')].find((node) => node.dataset.pack === id);
+  (card?.querySelector('.mp-card-open') || $('mp-lib-search')).focus();
+});
 
 async function playPack(id, extra = {}) {
   if (!loggedIn) {
@@ -334,8 +402,24 @@ async function playPack(id, extra = {}) {
 }
 
 /* --- instancia --- */
+const packTabs = [...$('mp-tabs').querySelectorAll('[data-mp-tab]')];
+for (const button of packTabs) {
+  const tab = button.dataset.mpTab;
+  const name = `mp-panel-tab-${tab}`;
+  button.id = name;
+  button.setAttribute('role', 'tab');
+  button.setAttribute('aria-controls', `mp-tab-${tab}`);
+  const panel = $(`mp-tab-${tab}`);
+  panel.setAttribute('role', 'tabpanel');
+  panel.setAttribute('aria-labelledby', name);
+}
 function setTab(tab) {
-  document.querySelectorAll('[data-mp-tab]').forEach((b) => b.classList.toggle('active', b.dataset.mpTab === tab));
+  packTabs.forEach((b) => {
+    const active = b.dataset.mpTab === tab;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
+    b.tabIndex = active ? 0 : -1;
+  });
   ['content', 'files', 'worlds', 'servers', 'shots', 'logs', 'share'].forEach((t) => ($(`mp-tab-${t}`).hidden = t !== tab));
   if (tab === 'content') renderContent();
   if (tab === 'worlds') renderWorlds();
@@ -343,7 +427,16 @@ function setTab(tab) {
   if (tab === 'servers' && window.renderPackServers) window.renderPackServers();
   if (tab === 'logs') renderPackLog();
 }
-document.querySelectorAll('[data-mp-tab]').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.mpTab)));
+packTabs.forEach((b) => b.addEventListener('click', () => setTab(b.dataset.mpTab)));
+$('mp-tabs').addEventListener('keydown', (e) => {
+  const i = packTabs.indexOf(e.target);
+  if (i < 0) return;
+  const next = { ArrowRight: (i + 1) % packTabs.length, ArrowLeft: (i + packTabs.length - 1) % packTabs.length, Home: 0, End: packTabs.length - 1 }[e.key];
+  if (next === undefined) return;
+  e.preventDefault();
+  setTab(packTabs[next].dataset.mpTab);
+  packTabs[next].focus();
+});
 
 function openDetailHeader(p) {
   const cover = packCover(p);
@@ -364,11 +457,10 @@ function paintPackStats(p) {
   if (!box) { box = el('div', 'mp-stats'); box.id = 'mp-detail-stats'; $('mp-view-detail').querySelector('.mp-detail-head').after(box); }
   box.replaceChildren();
   const tile = (ico, label, value) => { const t = el('div', 'mp-stat'); t.append(el('span', 'mp-stat-ico', ico), el('div', 'mp-stat-txt', null)); t.lastChild.append(el('small', '', label), el('b', '', value)); box.append(t); };
-  const items = mp.pack === p && mp.items ? mp.items : null;
-  tile('🕒', 'Última partida', p.lastPlayedAt ? ago(p.lastPlayedAt) : 'Aún sin jugar');
-  tile('🎮', 'Minecraft', `${p.mcVersion} · ${LOADER_NAMES[p.loader && p.loader.type] || 'Vanilla'}`);
-  tile('🧩', 'Mods', items ? String(items.filter((i) => i.type === 'mod').length) : '…');
-  tile('💾', 'Tamaño', items ? fmtSize(items.reduce((n, i) => n + (i.size || 0), 0)) : '…');
+  const items = mp.pack === p && mp.contentReady ? mp.items : null;
+  tile('◷', 'Última partida', p.lastPlayedAt ? ago(p.lastPlayedAt) : 'Aún sin jugar');
+  tile('▤', 'Archivos de contenido', items ? String(items.length) : '—');
+  tile('↓', 'Tamaño del contenido', items ? fmtSize(items.reduce((n, i) => n + (i.size || 0), 0)) : '—');
 }
 const SRC_NAMES = { modrinth: 'Modrinth', custom: 'Perfil propio', copy: 'Copia', curseforge: 'CurseForge', ftb: 'FTB' };
 function paintPackChips(p) {
@@ -379,19 +471,15 @@ function paintPackChips(p) {
   }
   box.replaceChildren();
   const add = (cls, text) => box.append(el('span', `mp-chip ${cls || ''}`, text));
-  add('mc', `Minecraft ${p.mcVersion}`);
-  add('loader', p.preset === 'nova' ? '⚡ Nova' : LOADER_NAMES[p.loader && p.loader.type] || 'Vanilla');
+  if (p.preset === 'nova') add('loader', 'Nova');
   if (p.provider) add('', SRC_NAMES[p.provider] || p.provider);
-  if (p.lastPlayedAt) add('', `Jugado ${ago(p.lastPlayedAt)}`); else add('', 'Sin jugar');
   if (mp.items && mp.pack === p && mp.items.length) {
     const c = (t) => mp.items.filter((i) => i.type === t).length;
-    const total = mp.items.reduce((n, i) => n + (i.size || 0), 0);
     add('ok', `🧩 ${c('mod')} mods`);
     if (c('shader')) add('ok', `✨ ${c('shader')} shaders`);
     if (c('resourcepack')) add('ok', `🎨 ${c('resourcepack')} texturas`);
     const off = mp.items.filter((i) => !i.enabled).length;
     if (off) add('warn', `⏸ ${off} desactivados`);
-    add('', fmtSize(total));
   }
 }
 
@@ -399,37 +487,45 @@ function openDetail(p) {
   mp.pack = p;
   mp.filter = 'all';
   mp.baseOpen = false;
+  mp.items = [];
+  mp.contentReady = false;
+  $('mp-content-list').replaceChildren();
   $('mp-content-search').value = '';
   document.querySelectorAll('[data-mp-filter]').forEach((b) => b.classList.toggle('active', b.dataset.mpFilter === 'all'));
   openDetailHeader(p);
   showView('detail');
+  $('mp-detail-title').focus({ preventScroll: true });
   setTab('content');
   if (window.paintNovaBar) window.paintNovaBar(p);
 }
 
 $('mp-detail-play').addEventListener('click', () => mp.pack && playPack(mp.pack.id));
 $('mp-detail-folder').addEventListener('click', () => mp.pack && window.api.modpackFolder(mp.pack.id).catch((e) => toast(cleanError(e), 'error')));
-$('mp-detail-delete').addEventListener('click', () => deletePack(mp.pack));
+$('mp-detail-menu').addEventListener('click', (e) => showPackMenu(e.currentTarget, mp.pack, true));
 ctx($('mp-view-detail').querySelector('.mp-detail-head'), () => (mp.pack ? packMenu(mp.pack, true) : null));
 
-const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${n ? Math.max(1, Math.round(n / 1024)) : 0} KB`);
 
+let contentRequest = 0;
 async function renderContent() {
   const p = mp.pack;
   if (!p) return;
+  const request = ++contentRequest;
   const list = $('mp-content-list');
   const note = $('mp-content-note');
   note.textContent = 'Cargando contenido…';
   try {
     const r = await window.api.instanceContent(p.id);
-    if (mp.pack !== p) return;
+    if (mp.pack !== p || request !== contentRequest) return;
     mp.items = r.items;
+    mp.contentReady = true;
     paintPackChips(p); paintPackStats(p);
     paintContent(r.offline);
     if ($('mp-base-modal').open) paintBaseModal();
     if (!r.offline && r.items.length) autoCheckUpdates(p);
     paintUndo(p);
   } catch (err) {
+    if (mp.pack !== p || request !== contentRequest) return;
     list.replaceChildren();
     note.textContent = cleanError(err);
   }
@@ -1439,18 +1535,19 @@ async function searchPacks(reset) {
   }
   $('mp-more').hidden = true;
   if (reset) loadRecommended();
-  note.textContent = 'Buscando…';
+  grid.setAttribute('aria-busy', 'true');
+  note.textContent = 'Buscando modpacks…';
   try {
     const r = await window.api.modpackSearch({ provider: mp.provider, query: mp.query, offset: mp.offset, loader: mp.fLoader || '', mc: mp.fMc || '', sort: mp.fSort || '' });
     if (seq !== mp.seq) return;
     mp.total = r.total;
     r.items.forEach((it) => {
-      const card = el('button', 'event-card');
+      const card = el('button', 'event-card mp-catalog-card');
       card.type = 'button';
       card.append(iconEl(it.icon, it.title, 'event-card-img mp-card-img'));
       const body = el('div', 'event-card-body');
       body.append(el('h3', '', it.title));
-      body.append(el('span', 'muted', `${it.author ? 'por ' + it.author + ' · ' : ''}${compact.format(it.downloads)} descargas`));
+      body.append(el('span', 'muted', `${it.author ? 'por ' + it.author + ' · ' : ''}${compact.format(it.downloads || 0)} descargas`));
       body.append(el('p', 'mp-summary', it.summary));
       card.append(body);
       card.addEventListener('click', () => openPackModal(it));
@@ -1461,6 +1558,8 @@ async function searchPacks(reset) {
     $('mp-more').hidden = mp.offset >= mp.total || !r.items.length;
   } catch (err) {
     if (seq === mp.seq) note.textContent = `No se pudo buscar: ${cleanError(err)}`;
+  } finally {
+    if (seq === mp.seq) grid.setAttribute('aria-busy', 'false');
   }
 }
 

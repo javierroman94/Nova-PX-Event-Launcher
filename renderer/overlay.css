@@ -1,6 +1,23 @@
-html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font-family: system-ui, "Segoe UI", sans-serif; user-select: none; }
-#wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; padding: 6px; }
-#bubble { max-width: 230px; margin: 0 8px 6px 0; padding: 8px 11px; border-radius: 12px; background: rgba(15, 18, 32, .92); color: #f2f4ff; font-size: 13px; line-height: 1.3; border: 1px solid rgba(255, 255, 255, .18); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); transition: opacity .25s; }
-#bubble[hidden] { display: block; opacity: 0; }
-canvas { image-rendering: pixelated; animation: bob 1.6s ease-in-out infinite; }
-@keyframes bob { 50% { transform: translateY(-4px); } }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
+#wrap { position: absolute; inset: 0; display: flex; align-items: end; justify-content: end; gap: 6px; padding: 8px; }
+#bubble {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: min(246px, calc(100% - 66px));
+  max-height: calc(100% - 12px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin: 0 0 11px;
+  padding: 9px 11px;
+  border: 1px solid #625275;
+  border-left: 3px solid #d2a3ff;
+  border-radius: 9px;
+  background: #21182bf5;
+  color: #fff6ff;
+  font-size: 13px;
+  line-height: 1.35;
+  box-shadow: 0 5px 17px #0007;
+}
+canvas { flex: none; image-rendering: pixelated; animation: bob 2.4s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { canvas { animation: none; } }

@@ -308,29 +308,41 @@ async function fetchDataVerified(base, name) {
     name,
     getText: async (file) => (await fetchWithTimeout(`${base}/${file}?t=${Date.now()}`, 4000)).text(),
     pub: nova ? NOVA_PUB : FIRMA_PUB,
-    obligatoria: nova ? !!NOVA_PUB && NOVA_OBLIGATORIA : !!config.firmaObligatoria,
+    obligatoria: nova ? NOVA_OBLIGATORIA : !!config.firmaObligatoria,
     known
   });
 }
 async function loadDataFresh(name) {
+  const requireNovaSignature = NOVA_OBLIGATORIA && firmaLib.FIRMADOS_NOVA.includes(name);
   if (config.remoteBase) {
     const cacheFile = path.join(DATA_CACHE_DIR, `${name}.json`);
     try {
-      const { data: remote, sig } = await fetchDataVerified(config.remoteBase.replace(/\/$/, ''), name);
+      const { data: remote, sig, text } = await fetchDataVerified(config.remoteBase.replace(/\/$/, ''), name);
       try {
         fs.mkdirSync(DATA_CACHE_DIR, { recursive: true });
-        fs.writeFileSync(cacheFile, JSON.stringify(remote));
+        fs.writeFileSync(cacheFile, text ?? JSON.stringify(remote));
         if (sig) fs.writeFileSync(path.join(DATA_CACHE_DIR, `${name}.firma.json`), JSON.stringify(sig));
       } catch {}
       return remote;
     } catch (err) {
       console.warn(`No se pudo leer ${name} remoto:`, err.message);
       try {
-        return JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+        const text = fs.readFileSync(cacheFile, 'utf8');
+        if (requireNovaSignature) {
+          const sig = JSON.parse(fs.readFileSync(path.join(DATA_CACHE_DIR, `${name}.firma.json`), 'utf8'));
+          firmaLib.verificar(name, text, sig, NOVA_PUB);
+        }
+        return JSON.parse(text);
       } catch {}
+      if (requireNovaSignature) throw err;
     }
   }
-  return JSON.parse(fs.readFileSync(path.join(__dirname, 'data', `${name}.json`), 'utf8'));
+  const text = fs.readFileSync(path.join(__dirname, 'data', `${name}.json`), 'utf8');
+  if (requireNovaSignature) {
+    const sig = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', `${name}.firma.json`), 'utf8'));
+    firmaLib.verificar(name, text, sig, NOVA_PUB);
+  }
+  return JSON.parse(text);
 }
 
 function sha1OfFile(file) {
@@ -1210,15 +1222,15 @@ ipcMain.handle('mc:versionMeta', async () => {
 ipcMain.handle('mojang:versionArt', async () => {
   if (mojangArtCache) return mojangArtCache;
   let art = {};
-  try { art = mojangArt.buildArtMap(await apiRequest(mojangArt.FEED)); } catch { return {}; }
+  try { art = mojangArt.buildArtMap(await apiRequest(mojangArt.FEED)); } catch {}
   try {
     const missing = [];
     for (let n = 0; n <= 21; n++) if (!art[`1.${n}`]) missing.push(`1.${n}`);
     const wiki = mojangArt.buildWikiMap(await apiRequest(mojangArt.wikiUrl(missing)));
     for (const [k, v] of Object.entries(wiki)) if (!art[k]) art[k] = v;
   } catch {}
-  mojangArtCache = art;
-  return mojangArtCache;
+  if (Object.keys(art).length) mojangArtCache = art;
+  return art;
 });
 
 
@@ -3747,9 +3759,15 @@ async function runPreload({ password = '', auto = false } = {}) {
   if (preloadJob) return preloadJob;
   if (launching) throw new Error('Cierra Minecraft antes de precargar el evento.');
   preloadJob = (async () => {
+    let stage = 'manifest';
+    const step = (next, text) => {
+      stage = next;
+      setPreloadState({ state: 'running', stage, text });
+      status(text);
+    };
     const status = (text) => { send('preload:status', { text }); };
     try {
-      setPreloadState({ state: 'running', text: 'Leyendo el evento…' });
+      step('manifest', 'Leyendo el evento…');
       const manifest = await loadData('manifest');
       const estado = require('./lib/evento-estado').estadoEfectivo(manifest.event);
       if (estado === 'ended') throw new Error('Este evento ya terminó.');
@@ -3759,14 +3777,15 @@ async function runPreload({ password = '', auto = false } = {}) {
       if (!loaders.SUPPORTED_LOADERS.includes(loaderType)) throw new Error(`El loader "${loaderType}" todavía no está soportado.`);
       fs.mkdirSync(eventDir, { recursive: true });
       // 1. Mods (primero, porque pueden pedir la contraseña).
-      status('Bajando los mods del evento…');
+      step('mods', 'Paso 1 de 4 · Bajando los mods del evento…');
       const m = await preloadMods(manifest, password, eventDir);
       // 2. Java, loader y Minecraft.
       const st = readSettings();
-      status('Preparando Java…');
+      step('java', 'Paso 2 de 4 · Preparando Java…');
       const javaPath = await preferJavaw(await resolveJava(manifest, loaderType, st));
+      step('loader', 'Paso 3 de 4 · Preparando el loader…');
       const { customId, forgeInstaller } = await prepareLoader({ manifest, loaderType, pack: null, eventDir, javaPath, status });
-      status('Bajando Minecraft…');
+      step('minecraft', 'Paso 4 de 4 · Bajando Minecraft…');
       await precarga.precargarMinecraft(mclc().Client, {
         root: GAME_DIR,
         version: { number: manifest.minecraftVersion, type: 'release', ...(customId ? { custom: customId } : {}) },
@@ -3784,8 +3803,9 @@ async function runPreload({ password = '', auto = false } = {}) {
       pushLog('launcher', `[Nova] Precarga ${auto ? 'automática ' : ''}del evento terminada${m.mods ? '' : ' (sin los mods protegidos)'}.`);
       return preloadState;
     } catch (err) {
-      setPreloadState({ state: 'error', error: cleanErr(err) });
-      throw err;
+      const error = redact(cleanErr(err));
+      setPreloadState({ state: 'error', stage, error });
+      return preloadState;
     } finally {
       preloadJob = null;
     }

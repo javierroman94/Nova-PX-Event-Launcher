@@ -2,6 +2,13 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.11
+- Biblioteca de modpacks con búsqueda, filtros, perfiles fijados y vistas de lista y cuadrícula. El catálogo y la ficha de cada instancia también se renovaron.
+- Interfaz del launcher renovada, incluidas las ventanas flotantes y los accesos de la barra superior.
+- Servidores con búsqueda y filtros. Versiones con filtros, detalles y portadas oficiales de Mojang cuando están disponibles.
+- Selección de temas simplificada en Ajustes.
+- Las actualizaciones de mods de eventos públicos conservan los archivos instalados si se interrumpe la descarga. Se reforzó la validación de firmas cuando está configurada como obligatoria.
+
 ## 1.2.10
 - En Versiones aparecen ahora 1.7.10, 1.8.9 y 1.12.2 con los loaders Nova y Fabric (Legacy Fabric). Nova Client en esas versiones es experimental: menú, HUD y pantalla de inicio, sin Sodium ni Iris.
 

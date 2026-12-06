@@ -32,6 +32,12 @@ const packs = require('../lib/packs');
     { name: 'nova-client-0.1.0+mc1.20.1.jar', browser_download_url: 'https://evil.example/x.jar', digest }
   ] };
   const nova = require('../lib/nova');
+  nova.setNovaPub(null, true);
+  try {
+    await assert.rejects(nova.releaseHashes({}, async () => { throw new Error('No debería descargar'); }), /falta la llave pública/i);
+  } finally {
+    nova.setNovaPub(null);
+  }
   assert.strictEqual(nova.pickClientAsset(rel, '1.21.1').name, 'nova-client-0.1.0+mc1.21.1.jar');
   assert.strictEqual(nova.pickClientAsset(rel, '1.21.1').sha256, digest.slice(7));
   // Sin digest de GitHub: se elige, pero sin huella; installNovaClient se niega a instalarlo (abajo).
