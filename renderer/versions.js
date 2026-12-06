@@ -41,7 +41,7 @@
     return +m[1] >= 26 ? m[1] : `${m[1]}.${m[2]}`;
   };
   // Imagen de la serie: la versión .0 (1.21) y, si no, la primera que tenga.
-  const seriesArt = (s) => art[s.key] || art[s.versions.slice().reverse().find((v) => art[v])] || fallbackArt(s.key);
+  const seriesArt = (s) => art[s.key] || art[s.versions.find((v) => art[v])] || fallbackArt(s.key);
   function putArt(box, a) {
     if (!a) return;
     const im = document.createElement('img');
