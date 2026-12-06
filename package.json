@@ -1,6 +1,6 @@
 {
   "name": "nova-px-event-launcher",
-  "version": "1.2.7",
+  "version": "1.2.8",
   "description": "Nova PX - Event Launcher: launcher de Minecraft para los eventos del equipo (premium y no premium)",
   "main": "main.js",
   "author": "Nova PX",
@@ -16,7 +16,8 @@
     "mods": "node tools/generar-mods.js",
     "test": "node test/run-all.js",
     "lint": "eslint .",
-    "smoke": "node tools/prueba-arranque.js"
+    "smoke": "node tools/prueba-arranque.js",
+    "build:pexy3d": "node tools/pexy-3d/construir.js"
   },
   "dependencies": {
     "electron-updater": "^6.3.9",
@@ -28,8 +29,10 @@
     "@eslint/js": "^9.39.5",
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
+    "esbuild": "0.25.12",
     "eslint": "^9.39.5",
-    "globals": "^17.14.0"
+    "globals": "^17.14.0",
+    "three": "0.187.0"
   },
   "build": {
     "appId": "com.novapx.eventlauncher",
