@@ -4943,3 +4943,23 @@ main::-webkit-scrollbar-thumb {
 /* Antes eran estilos en línea que la CSP bloqueaba (style-src 'self'). */
 .fun-volume-row { gap: 10px; }
 #fun-volume { width: 180px; }
+
+
+/* Centro de avisos: historial de la sesión y filtros */
+.notice-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.notice-head h4 { margin: 0 0 8px; }
+.notice-clear, .notice-settings { border: 0; border-radius: 8px; padding: 7px 9px; color: inherit; background: #ffffff12; cursor: pointer; font-size: 11px; }
+.notice-clear:disabled { opacity: .45; cursor: default; }
+.notice-filters { display: flex; flex-wrap: wrap; gap: 5px; margin: 5px 0 8px; }
+.notice-filter { border: 1px solid #ffffff20; border-radius: 999px; padding: 5px 8px; color: inherit; background: transparent; cursor: pointer; font-size: 11px; }
+.notice-filter.active { background: color-mix(in srgb, var(--accent) 24%, transparent); border-color: var(--accent); }
+.top-pop.notice-pop { width: 330px; max-height: min(520px, calc(100vh - 90px)); display: flex; flex-direction: column; overflow: hidden; }
+.notice-list { flex: 1 1 auto; min-height: 60px; overflow: auto; }
+.notice-settings { flex: none; }
+.notice-row { align-items: flex-start; }
+.notice-row .notice-message { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.notice-row small { white-space: nowrap; }
+.notice-row.warn .notice-message { color: #ffc56b; }
+.notice-empty { margin: 14px 4px; text-align: center; font-size: 12px; }
+.notice-settings { width: 100%; margin-top: 9px; text-align: center; }
+.notice-settings:hover, .notice-clear:not(:disabled):hover { background: #ffffff22; }

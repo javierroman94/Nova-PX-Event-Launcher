@@ -2,6 +2,13 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.9
+- Búsqueda rápida (Ctrl + K) más completa: además de páginas y modpacks, encuentra cada sección de Ajustes y la abre directamente, también con el launcher en otro idioma.
+- Nuevo centro de avisos en la campana: historial de la sesión (hasta 50 avisos), filtros por errores, advertencias e información, contador de no leídos, botón para borrar el historial y acceso directo a Ajustes → Notificaciones. El historial no se guarda en el disco.
+- En modo streamer, el historial de avisos también oculta tu nick.
+- Arreglado: abrir una sección de Ajustes desde la búsqueda con Enter la cerraba al instante.
+- Arreglado: las tarjetas del resumen de Ajustes no abrían su sección con el launcher en otro idioma.
+
 ## 1.2.8
 - El launcher puede instalar Fabric en versiones antiguas de Minecraft (1.7.10, 1.8.9, 1.12.2…) mediante Legacy Fabric, además de las versiones modernas.
 - Si el perfil fija una versión de Fabric ya instalada, se reutiliza sin consultar la red.

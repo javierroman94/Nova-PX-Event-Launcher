@@ -40,6 +40,7 @@
     present.forEach((n) => {
       const b = el('button', 'set-item', n);
       b.type = 'button';
+      b.dataset.sec = n; // nombre fijo de la sección: el texto visible cambia al traducir
       b.addEventListener('click', () => show(n));
       nav.append(b);
       items.push({ name: n, btn: b });
@@ -138,7 +139,7 @@
     const c = el('button', 'set-chip'); c.type = 'button'; c.dataset.go = target;
     const l = el('small', 'muted', label); const v = el('b', '', '–'); v.id = id;
     c.append(l, v);
-    c.addEventListener('click', () => [...root.querySelectorAll('.set-item')].find((b) => b.textContent.trim() === target)?.click());
+    c.addEventListener('click', () => [...root.querySelectorAll('.set-item')].find((b) => b.dataset.sec === target)?.click());
     chips.append(c);
     return v;
   };

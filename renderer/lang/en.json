@@ -721,7 +721,18 @@
     "¡Tráeme la comida a la boca!": "Bring the food to my mouth!",
     "¡Ya estoy despierto!": "I'm awake now!",
     "¡Yuju! ¡Me encanta jugar contigo!": "Yay! I love playing with you!",
-    "¡Ñam, ñam! ¡Qué rico!": "Yum, yum! Delicious!"
+    "¡Ñam, ñam! ¡Qué rico!": "Yum, yum! Delicious!",
+    "Centro de avisos": "Notification center",
+    "Borrar historial": "Clear history",
+    "Advertencias": "Warnings",
+    "Info": "Info",
+    "Configurar notificaciones": "Notification settings",
+    "No hay avisos en esta categoría.": "No notices in this category.",
+    "Todavía no hay avisos en esta sesión.": "No notices yet in this session.",
+    "Buscar páginas, ajustes o modpacks…": "Search pages, settings or modpacks…",
+    "Ajustes · Configuración": "Settings · Configuration",
+    "Acceso directo · Ajustes": "Shortcut · Settings",
+    "Nada coincide.": "Nothing matches."
   },
   "patterns": [
     {
