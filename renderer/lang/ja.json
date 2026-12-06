@@ -450,7 +450,19 @@
     "¡Tráeme la comida a la boca!": "口まで持ってきて！",
     "¡Ya estoy despierto!": "起きたよ！",
     "¡Yuju! ¡Me encanta jugar contigo!": "わーい！きみと遊ぶの大好き！",
-    "¡Ñam, ñam! ¡Qué rico!": "もぐもぐ！おいしい！"
+    "¡Ñam, ñam! ¡Qué rico!": "もぐもぐ！おいしい！",
+    "Centro de avisos": "通知センター",
+    "Borrar historial": "履歴を消去",
+    "Errores": "エラー",
+    "Advertencias": "警告",
+    "Info": "情報",
+    "Configurar notificaciones": "通知の設定",
+    "No hay avisos en esta categoría.": "このカテゴリーに通知はありません。",
+    "Todavía no hay avisos en esta sesión.": "このセッションの通知はまだありません。",
+    "Buscar páginas, ajustes o modpacks…": "ページ・設定・モッドパックを検索…",
+    "Ajustes · Configuración": "設定 · 構成",
+    "Acceso directo · Ajustes": "ショートカット · 設定",
+    "Nada coincide.": "一致するものがありません。"
   },
   "patterns": [
     {

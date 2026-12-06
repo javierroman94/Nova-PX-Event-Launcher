@@ -16,6 +16,14 @@
   let noticeFilter = 'all';
   let noticeList = null;
   const baseToast = window.toast;
+  // Abre Ajustes en una sección por su nombre fijo (data-sec), que no cambia al traducir la interfaz.
+  function openSettingsSection(sec) {
+    goTo('settings');
+    setTimeout(() => {
+      const target = [...document.querySelectorAll('#page-settings .set-item')].find((b) => b.dataset.sec === sec);
+      if (target) target.click();
+    }, 0);
+  }
   function paintBell() {
     dot.hidden = unread === 0;
     dot.textContent = unread > 9 ? '9+' : String(unread);
@@ -44,7 +52,7 @@
     try {
       log.unshift({ text: String(text), kind: String(kind || 'info'), at: Date.now() });
       log.length = Math.min(log.length, 50);
-      unread++;
+      if (!(noticeList && noticeList.isConnected)) unread++; // con el centro abierto ya se está viendo
       paintBell();
       paintNotices();
     } catch {}
@@ -98,6 +106,7 @@
 
   btnBell.addEventListener('click', () => {
     openPop(btnBell, (p) => {
+      p.classList.add('notice-pop');
       const head = mk('div', 'notice-head');
       head.append(mk('h4', '', 'Centro de avisos'));
       const clear = mk('button', 'notice-clear', 'Borrar historial');
@@ -136,11 +145,7 @@
       footer.type = 'button';
       footer.addEventListener('click', () => {
         closePop();
-        goTo('settings');
-        setTimeout(() => {
-          const target = [...document.querySelectorAll('.set-item')].find((b) => b.textContent.trim() === 'Notificaciones');
-          if (target) target.click();
-        }, 0);
+        openSettingsSection('Notificaciones');
       });
       p.append(footer);
       unread = 0;
@@ -195,32 +200,18 @@
     // Las secciones internas de Ajustes también se pueden abrir desde la búsqueda global.
     for (const section of document.querySelectorAll('#page-settings .set-item')) {
       if (section.hidden) continue;
-      const name = section.textContent.trim();
-      items.push({
-        label: name,
-        hint: 'Ajustes · Configuración',
-        run: () => {
-          goTo('settings');
-          setTimeout(() => {
-            const target = [...document.querySelectorAll('#page-settings .set-item')].find((b) => b.textContent.trim() === name);
-            if (target) target.click();
-          }, 0);
-        }
-      });
+      const sec = section.dataset.sec;
+      if (!sec) continue;
+      items.push({ label: section.textContent.trim(), hint: 'Ajustes · Configuración', run: () => openSettingsSection(sec) });
     }
-    items.push({
-      label: 'Configurar notificaciones',
-      hint: 'Acceso directo · Ajustes',
-      run: () => {
-        goTo('settings');
-        setTimeout(() => [...document.querySelectorAll('#page-settings .set-item')].find((b) => b.textContent.trim() === 'Notificaciones')?.click(), 0);
-      }
-    });
+    items.push({ label: 'Configurar notificaciones', hint: 'Acceso directo · Ajustes', run: () => openSettingsSection('Notificaciones') });
     let sel = 0, shown = [];
     const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
     function paint() {
       const q = norm(inp.value.trim());
-      shown = items.filter((i) => !q || norm(i.label).includes(q) || norm(i.hint).includes(q)).slice(0, 9);
+      // Primero lo que coincide por nombre; después lo que solo coincide por la descripción.
+      const byLabel = items.filter((i) => !q || norm(i.label).includes(q));
+      shown = byLabel.concat(items.filter((i) => q && !norm(i.label).includes(q) && norm(i.hint).includes(q))).slice(0, 9);
       sel = Math.min(sel, Math.max(0, shown.length - 1));
       list.replaceChildren(...shown.map((i, n) => {
         const r = mk('button', n === sel ? 'qs-item on' : 'qs-item'); r.type = 'button';
@@ -236,7 +227,7 @@
     inp.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, shown.length - 1); paint(); e.preventDefault(); }
       else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); paint(); e.preventDefault(); }
-      else if (e.key === 'Enter' && shown[sel]) run(shown[sel]);
+      else if (e.key === 'Enter' && shown[sel]) { e.preventDefault(); run(shown[sel]); } // sin esto, el Enter pulsaba el botón que recibe el foco al abrir Ajustes
       else if (e.key === 'Escape') close();
     });
     back.addEventListener('mousedown', (e) => { if (e.target === back) close(); });

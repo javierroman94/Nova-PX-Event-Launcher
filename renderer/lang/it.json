@@ -450,7 +450,19 @@
     "¡Tráeme la comida a la boca!": "Portami il cibo alla bocca!",
     "¡Ya estoy despierto!": "Sono sveglio!",
     "¡Yuju! ¡Me encanta jugar contigo!": "Evviva! Adoro giocare con te!",
-    "¡Ñam, ñam! ¡Qué rico!": "Gnam, gnam! Che buono!"
+    "¡Ñam, ñam! ¡Qué rico!": "Gnam, gnam! Che buono!",
+    "Centro de avisos": "Centro notifiche",
+    "Borrar historial": "Cancella cronologia",
+    "Errores": "Errori",
+    "Advertencias": "Avvisi",
+    "Info": "Info",
+    "Configurar notificaciones": "Configura notifiche",
+    "No hay avisos en esta categoría.": "Nessun avviso in questa categoria.",
+    "Todavía no hay avisos en esta sesión.": "Ancora nessun avviso in questa sessione.",
+    "Buscar páginas, ajustes o modpacks…": "Cerca pagine, impostazioni o modpack…",
+    "Ajustes · Configuración": "Impostazioni · Configurazione",
+    "Acceso directo · Ajustes": "Scorciatoia · Impostazioni",
+    "Nada coincide.": "Nessun risultato."
   },
   "patterns": [
     {
