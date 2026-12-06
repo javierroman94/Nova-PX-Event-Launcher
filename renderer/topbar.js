@@ -28,6 +28,8 @@
     dot.hidden = unread === 0;
     dot.textContent = unread > 9 ? '9+' : String(unread);
   }
+  // Modo streamer: el nick se tapa al mostrar (no al guardar), así también vale si se activa después del aviso.
+  const showText = (t) => (typeof maskNick === 'function' ? maskNick(t) : t);
   function paintNotices() {
     if (!noticeList) return;
     const rows = log.filter((n) => {
@@ -44,10 +46,11 @@
     for (const n of rows) {
       const kind = n.kind === 'error' ? ' err' : (n.kind === 'warn' || n.kind === 'warning' ? ' warn' : '');
       const row = mk('div', 'pop-row notice-row' + kind);
-      row.append(mk('span', 'notice-message', n.text), mk('small', 'muted', new Date(n.at).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })));
+      row.append(mk('span', 'notice-message', showText(n.text)), mk('small', 'muted', new Date(n.at).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })));
       noticeList.append(row);
     }
   }
+  document.addEventListener('nova-streamer', () => paintNotices());
   window.toast = function (text, kind) {
     try {
       log.unshift({ text: String(text), kind: String(kind || 'info'), at: Date.now() });
