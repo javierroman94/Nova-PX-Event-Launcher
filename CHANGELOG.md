@@ -2,6 +2,11 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.8
+- El launcher puede instalar Fabric en versiones antiguas de Minecraft (1.7.10, 1.8.9, 1.12.2…) mediante Legacy Fabric, además de las versiones modernas.
+- Si el perfil fija una versión de Fabric ya instalada, se reutiliza sin consultar la red.
+- Nova Client añade soporte experimental para 1.7.10, 1.8.9 y 1.12.2: menú, HUD y pantalla de inicio. Aún sin pruebas amplias en Windows.
+
 ## 1.2.7
 - La casa de Pexy, renovada a pantalla completa: Pexy ahora es un panda 3D que respira, parpadea, te sigue con la mirada y reacciona según dónde lo toques.
 - Habitaciones propias: en la cocina le das de comer arrastrando la comida hasta su boca (o con el teclado), en el baño lo enjabonas con espuma y burbujas, y en el dormitorio apagas la luz para que recupere energía.
