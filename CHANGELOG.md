@@ -2,6 +2,13 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.7
+- La casa de Pexy, renovada a pantalla completa: Pexy ahora es un panda 3D que respira, parpadea, te sigue con la mirada y reacciona según dónde lo toques.
+- Habitaciones propias: en la cocina le das de comer arrastrando la comida hasta su boca (o con el teclado), en el baño lo enjabonas con espuma y burbujas, y en el dormitorio apagas la luz para que recupere energía.
+- Mercado con 6 categorías de comida, armario con gorra, sombrero, corona, lazo, gafas, bufanda y sudaderas de colores, y un camino de niveles del 1 al 20 con un regalo cada 3 niveles.
+- La primera vez le pones nombre a tu panda. Tus monedas, experiencia, accesorios, récords y misión diaria se conservan.
+- En equipos sin aceleración 3D, Pexy se muestra en versión dibujada.
+
 ## 1.2.6
 - Vuelve Pexy con su propia casa (pestaña «Pexy»): cinco habitaciones para darle de comer, dormir, bañarlo y jugar con él, con hambre, energía, cariño e higiene que bajan con el tiempo.
 - Ocho minijuegos con tres dificultades, experiencia, niveles, monedas, misión diaria (3 partidas con puntos = 30 monedas) y una tienda de accesorios y decoraciones para la casa.
