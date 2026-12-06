@@ -29,6 +29,8 @@ assert.match(top, /setAttribute\('aria-pressed'/);
 assert.match(top, /'Borrar historial'/);
 for (const m of top.matchAll(/innerHTML\s*=\s*([^;]+);/g)) assert.ok(/^(ICON\.\w+|'<svg[^']*')$/.test(m[1].trim()), 'innerHTML solo con iconos fijos: ' + m[1].slice(0, 40));
 assert.match(css, /\.top-pop\.notice-pop \{/);
+assert.match(top, /mk\('span', 'notice-message', showText\(n\.text\)\)/, 'el historial respeta el modo streamer');
+assert.match(top, /typeof maskNick === 'function' \? maskNick\(t\) : t/);
 
 // Textos nuevos traducidos en los 7 idiomas.
 const textos = ['Centro de avisos', 'Borrar historial', 'Todos', 'Errores', 'Advertencias', 'Info', 'Configurar notificaciones',
