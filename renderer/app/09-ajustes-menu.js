@@ -197,10 +197,31 @@
   };
   const ram = $$('ram');
   if (ram) {
-    const items = [{ big: '2 GB', v: 2, small: 'Ligero' }, { big: '4 GB', v: 4, small: 'Equilibrado' }, { big: '6 GB', v: 6, small: 'Recomendado' }, { big: '8 GB', v: 8, small: 'Pesado' }];
+    const items = [{ big: '2 GB', v: 2, small: 'Ligero' }, { big: '4 GB', v: 4, small: 'Equilibrado' }, { big: '6 GB', v: 6, small: 'Modpacks grandes' }, { big: '8 GB', v: 8, small: 'Muy pesado' }];
     const r = presets(ram.closest('.range-row'), items, (it) => { ram.value = String(Math.min(it.v, Number(ram.max) || it.v)); ram.dispatchEvent(new Event('input', { bubbles: true })); }, (it) => Number(ram.value) === it.v);
     const hide = () => r && r.btns.forEach(({ b, it }) => { b.hidden = it.v > (Number(ram.max) || 16); });
     setTimeout(hide, 700);
+
+    // Recomendación calculada con la RAM física del equipo; deja memoria para Windows y otros procesos.
+    if (window.api.systemInfo) {
+      window.api.systemInfo().then((sys) => {
+        const total = Math.max(2, Number(sys && sys.totalRamGb) || 0);
+        if (!total || !r || !r.btns.length) return;
+        const recommended = Math.max(1, Math.min(8, Math.floor(total - 3), Math.floor(total * 0.5), Number(ram.max) || 16));
+        const row = r.btns[0].b.parentElement;
+        const b = el('button', 'preset');
+        b.type = 'button';
+        b.append(el('b', '', `${recommended} GB`), el('small', 'muted', 'Detectado para tu PC'));
+        b.title = `Recomendado para un equipo con ${total} GB de RAM; reserva al menos 3 GB para el sistema.`;
+        b.addEventListener('click', () => {
+          ram.value = String(recommended);
+          ram.dispatchEvent(new Event('input', { bubbles: true }));
+          r.mark();
+        });
+        row.append(b);
+        b.hidden = recommended > (Number(ram.max) || 16);
+      }).catch(() => {});
+    }
   }
   const rw = $$('res-w'); const rh = $$('res-h');
   if (rw && rh) {
