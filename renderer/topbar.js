@@ -10,12 +10,44 @@
     bell: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 1112 0v5l2 2H4z"/><path d="M10 21h4"/></svg>'
   };
 
-  /* ---- avisos: todo lo que sale como aviso emergente se guarda aquí ---- */
+  /* ---- centro de avisos: historial de la sesión, sin guardar textos privados en disco ---- */
   const log = [];
   let unread = 0;
+  let noticeFilter = 'all';
+  let noticeList = null;
   const baseToast = window.toast;
+  function paintBell() {
+    dot.hidden = unread === 0;
+    dot.textContent = unread > 9 ? '9+' : String(unread);
+  }
+  function paintNotices() {
+    if (!noticeList) return;
+    const rows = log.filter((n) => {
+      if (noticeFilter === 'all') return true;
+      if (noticeFilter === 'error') return n.kind === 'error';
+      if (noticeFilter === 'warn') return n.kind === 'warn' || n.kind === 'warning';
+      return !['error', 'warn', 'warning'].includes(n.kind);
+    });
+    noticeList.replaceChildren();
+    if (!rows.length) {
+      noticeList.append(mk('p', 'muted notice-empty', log.length ? 'No hay avisos en esta categoría.' : 'Todavía no hay avisos en esta sesión.'));
+      return;
+    }
+    for (const n of rows) {
+      const kind = n.kind === 'error' ? ' err' : (n.kind === 'warn' || n.kind === 'warning' ? ' warn' : '');
+      const row = mk('div', 'pop-row notice-row' + kind);
+      row.append(mk('span', 'notice-message', n.text), mk('small', 'muted', new Date(n.at).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })));
+      noticeList.append(row);
+    }
+  }
   window.toast = function (text, kind) {
-    try { log.unshift({ text: String(text), kind, at: Date.now() }); log.length = Math.min(log.length, 30); unread++; paintBell(); } catch {}
+    try {
+      log.unshift({ text: String(text), kind: String(kind || 'info'), at: Date.now() });
+      log.length = Math.min(log.length, 50);
+      unread++;
+      paintBell();
+      paintNotices();
+    } catch {}
     return baseToast.apply(this, arguments);
   };
 
@@ -36,7 +68,6 @@
   right.prepend(btnBell);
   right.prepend(btnSearch);
 
-  function paintBell() { dot.hidden = unread === 0; dot.textContent = unread > 9 ? '9+' : String(unread); }
   function paintAcct() {
     const n = $('chip-name'), a = $('chip-avatar');
     nm.textContent = n ? n.textContent : 'Iniciar sesión';
@@ -67,14 +98,54 @@
 
   btnBell.addEventListener('click', () => {
     openPop(btnBell, (p) => {
-      p.append(mk('h4', '', 'Avisos'));
-      if (!log.length) p.append(mk('p', 'muted', 'No hay avisos nuevos.'));
-      for (const n of log.slice(0, 12)) {
-        const row = mk('div', n.kind === 'error' ? 'pop-row err' : 'pop-row');
-        row.append(mk('span', '', n.text), mk('small', 'muted', new Date(n.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
-        p.append(row);
+      const head = mk('div', 'notice-head');
+      head.append(mk('h4', '', 'Centro de avisos'));
+      const clear = mk('button', 'notice-clear', 'Borrar historial');
+      clear.type = 'button';
+      clear.disabled = log.length === 0;
+      clear.addEventListener('click', () => {
+        log.length = 0;
+        unread = 0;
+        paintBell();
+        paintNotices();
+        clear.disabled = true;
+      });
+      head.append(clear);
+      p.append(head);
+
+      const filters = mk('div', 'notice-filters');
+      for (const [value, label] of [['all', 'Todos'], ['error', 'Errores'], ['warn', 'Advertencias'], ['info', 'Info']]) {
+        const b = mk('button', noticeFilter === value ? 'notice-filter active' : 'notice-filter', label);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(noticeFilter === value));
+        b.addEventListener('click', () => {
+          noticeFilter = value;
+          filters.querySelectorAll('button').forEach((item) => {
+            const active = item === b;
+            item.classList.toggle('active', active);
+            item.setAttribute('aria-pressed', String(active));
+          });
+          paintNotices();
+        });
+        filters.append(b);
       }
-      unread = 0; paintBell();
+      p.append(filters);
+      noticeList = mk('div', 'notice-list');
+      p.append(noticeList);
+      const footer = mk('button', 'notice-settings', 'Configurar notificaciones');
+      footer.type = 'button';
+      footer.addEventListener('click', () => {
+        closePop();
+        goTo('settings');
+        setTimeout(() => {
+          const target = [...document.querySelectorAll('.set-item')].find((b) => b.textContent.trim() === 'Notificaciones');
+          if (target) target.click();
+        }, 0);
+      });
+      p.append(footer);
+      unread = 0;
+      paintBell();
+      paintNotices();
     });
   });
 
@@ -108,7 +179,7 @@
     if ($('qs-back')) return;
     const back = mk('div', 'qs-back'); back.id = 'qs-back';
     const box = mk('div', 'qs-box');
-    const inp = mk('input'); inp.type = 'text'; inp.placeholder = 'Buscar una página o un modpack…'; inp.setAttribute('aria-label', 'Buscar');
+    const inp = mk('input'); inp.type = 'text'; inp.placeholder = 'Buscar páginas, ajustes o modpacks…'; inp.setAttribute('aria-label', 'Buscar');
     const list = mk('div', 'qs-list');
     box.append(inp, list); back.append(box); document.body.append(back);
     let packs = [];
@@ -121,6 +192,30 @@
       items.push({ label: t[0], hint: t[1], run: () => goTo(tab) });
     }
     for (const p of packs) items.push({ label: p.title, hint: `Modpack · Minecraft ${p.mcVersion}`, run: () => { goTo('modpacks'); } });
+    // Las secciones internas de Ajustes también se pueden abrir desde la búsqueda global.
+    for (const section of document.querySelectorAll('#page-settings .set-item')) {
+      if (section.hidden) continue;
+      const name = section.textContent.trim();
+      items.push({
+        label: name,
+        hint: 'Ajustes · Configuración',
+        run: () => {
+          goTo('settings');
+          setTimeout(() => {
+            const target = [...document.querySelectorAll('#page-settings .set-item')].find((b) => b.textContent.trim() === name);
+            if (target) target.click();
+          }, 0);
+        }
+      });
+    }
+    items.push({
+      label: 'Configurar notificaciones',
+      hint: 'Acceso directo · Ajustes',
+      run: () => {
+        goTo('settings');
+        setTimeout(() => [...document.querySelectorAll('#page-settings .set-item')].find((b) => b.textContent.trim() === 'Notificaciones')?.click(), 0);
+      }
+    });
     let sel = 0, shown = [];
     const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
     function paint() {
