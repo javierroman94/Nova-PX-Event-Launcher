@@ -205,9 +205,10 @@
     // Recomendación calculada con la RAM física del equipo; deja memoria para Windows y otros procesos.
     if (window.api.systemInfo) {
       window.api.systemInfo().then((sys) => {
-        const total = Math.max(2, Number(sys && sys.totalRamGb) || 0);
-        if (!total || !r || !r.btns.length) return;
-        const recommended = Math.max(1, Math.min(8, Math.floor(total - 3), Math.floor(total * 0.5), Number(ram.max) || 16));
+        const total = sys?.totalRamGb;
+        if (!Number.isFinite(total) || !r || !r.btns.length) return;
+        const recommended = Math.min(8, Math.floor(total - 3), Math.floor(total * 0.5), Math.floor(Number(ram.max)));
+        if (!Number.isFinite(recommended) || recommended < (Number(ram.min) || 1)) return;
         const row = r.btns[0].b.parentElement;
         const b = el('button', 'preset');
         b.type = 'button';
