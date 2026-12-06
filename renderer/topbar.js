@@ -50,6 +50,7 @@
       noticeList.append(row);
     }
   }
+  document.addEventListener('nova-streamer', () => paintNotices());
   window.toast = function (text, kind) {
     try {
       log.unshift({ text: String(text), kind: String(kind || 'info'), at: Date.now() });

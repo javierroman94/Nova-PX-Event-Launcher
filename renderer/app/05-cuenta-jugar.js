@@ -81,6 +81,7 @@ function applyStreamer(v) {
   const st = $('streamer-state');
   if (st) st.textContent = streamerOn ? (v.detected ? 'Activo: directo detectado' : 'Activo') : 'Inactivo';
   logRender();
+  document.dispatchEvent(new Event('nova-streamer')); // repinta lo que ya muestra el nick (p. ej. el centro de avisos abierto)
   renderAccountRows();
 }
 function renderAccountRows() {
