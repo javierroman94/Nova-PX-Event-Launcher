@@ -450,7 +450,19 @@
     "¡Tráeme la comida a la boca!": "Поднеси еду ко рту!",
     "¡Ya estoy despierto!": "Я проснулся!",
     "¡Yuju! ¡Me encanta jugar contigo!": "Ура! Обожаю играть с тобой!",
-    "¡Ñam, ñam! ¡Qué rico!": "Ням-ням! Вкусно!"
+    "¡Ñam, ñam! ¡Qué rico!": "Ням-ням! Вкусно!",
+    "Centro de avisos": "Центр уведомлений",
+    "Borrar historial": "Очистить историю",
+    "Errores": "Ошибки",
+    "Advertencias": "Предупреждения",
+    "Info": "Инфо",
+    "Configurar notificaciones": "Настроить уведомления",
+    "No hay avisos en esta categoría.": "В этой категории нет уведомлений.",
+    "Todavía no hay avisos en esta sesión.": "В этой сессии пока нет уведомлений.",
+    "Buscar páginas, ajustes o modpacks…": "Искать страницы, настройки или модпаки…",
+    "Ajustes · Configuración": "Настройки · Конфигурация",
+    "Acceso directo · Ajustes": "Ярлык · Настройки",
+    "Nada coincide.": "Ничего не найдено."
   },
   "patterns": [
     {

@@ -450,7 +450,19 @@
     "¡Tráeme la comida a la boca!": "Bring mir das Essen zum Mund!",
     "¡Ya estoy despierto!": "Ich bin wach!",
     "¡Yuju! ¡Me encanta jugar contigo!": "Juhu! Ich spiele so gern mit dir!",
-    "¡Ñam, ñam! ¡Qué rico!": "Mampf, mampf! Lecker!"
+    "¡Ñam, ñam! ¡Qué rico!": "Mampf, mampf! Lecker!",
+    "Centro de avisos": "Benachrichtigungscenter",
+    "Borrar historial": "Verlauf löschen",
+    "Errores": "Fehler",
+    "Advertencias": "Warnungen",
+    "Info": "Info",
+    "Configurar notificaciones": "Benachrichtigungen einstellen",
+    "No hay avisos en esta categoría.": "Keine Hinweise in dieser Kategorie.",
+    "Todavía no hay avisos en esta sesión.": "In dieser Sitzung gibt es noch keine Hinweise.",
+    "Buscar páginas, ajustes o modpacks…": "Seiten, Einstellungen oder Modpacks suchen…",
+    "Ajustes · Configuración": "Einstellungen · Konfiguration",
+    "Acceso directo · Ajustes": "Verknüpfung · Einstellungen",
+    "Nada coincide.": "Keine Treffer."
   },
   "patterns": [
     {
