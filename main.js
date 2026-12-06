@@ -1210,12 +1210,15 @@ ipcMain.handle('mc:versionMeta', async () => {
 ipcMain.handle('mojang:versionArt', async () => {
   if (mojangArtCache) return mojangArtCache;
   let art = {};
-  try { art = mojangArt.buildArtMap(await apiRequest(mojangArt.FEED)); } catch { return {}; }
+  // El feed de notas puede fallar o no incluir versiones antiguas: la Wiki sigue siendo un fallback independiente.
+  try { art = mojangArt.buildArtMap(await apiRequest(mojangArt.FEED)); } catch {}
   try {
-    const missing = [];
-    for (let n = 0; n <= 21; n++) if (!art[`1.${n}`]) missing.push(`1.${n}`);
-    const wiki = mojangArt.buildWikiMap(await apiRequest(mojangArt.wikiUrl(missing)));
-    for (const [k, v] of Object.entries(wiki)) if (!art[k]) art[k] = v;
+    const manifest = mcManifestCache || (mcManifestCache = await fetchJson('https://launchermeta.mojang.com/mc/game/version_manifest_v2.json'));
+    const missing = mojangArt.missingWikiKeys(manifest, art);
+    if (missing.length) {
+      const wiki = mojangArt.buildWikiMap(await apiRequest(mojangArt.wikiUrl(missing)));
+      for (const [k, v] of Object.entries(wiki)) if (!art[k]) art[k] = v;
+    }
   } catch {}
   mojangArtCache = art;
   return mojangArtCache;
