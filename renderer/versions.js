@@ -67,7 +67,7 @@
   function okFor(ld, v) {
     if (ld === 'vanilla') return true;
     if (ld === 'nova') return NOVA_CLIENT_MC.includes(v);
-    if (ld === 'fabric') return verAtLeast(v, [1, 14, 0]);
+    if (ld === 'fabric') return verAtLeast(v, [1, 14, 0]) || LEGACY_FABRIC_MC.includes(v);
     if (ld === 'quilt') return verAtLeast(v, [1, 14, 0]) && (meta.quilt && meta.quilt.length ? meta.quilt.includes(v) : true);
     if (ld === 'neoforge') return verAtLeast(v, [1, 20, 2]);
     if (ld === 'forge') return meta.forge.length ? meta.forge.includes(v) : true;

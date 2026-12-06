@@ -807,7 +807,7 @@ async function loadMcVersions(...selects) {
 /* --- asistente "Crear instancia" --- */
 const LOADER_INFO = {
   nova: { icon: '⚡', name: 'Nova', tag: 'Recomendado', desc: 'Loader Nova: mods de rendimiento probados entre sí, Nova Client y gráficos ajustados a tu PC.' },
-  fabric: { icon: '🧵', name: 'Fabric', tag: '', desc: 'Ligero y rápido. Mods modernos (desde 1.14).' },
+  fabric: { icon: '🧵', name: 'Fabric', tag: '', desc: 'Ligero y rápido. Mods modernos (desde 1.14; 1.7.10, 1.8.9 y 1.12.2 con Legacy Fabric).' },
   quilt: { icon: '🪡', name: 'Quilt', tag: '', desc: 'Basado en Fabric, usa sus mods y los de Quilt (desde 1.14).' },
   neoforge: { icon: '🦊', name: 'NeoForge', tag: '', desc: 'El Forge moderno, para mods nuevos (desde 1.20.2).' },
   forge: { icon: '🔨', name: 'Forge', tag: '', desc: 'El clásico: el más compatible con modpacks antiguos.' },
@@ -819,10 +819,12 @@ const QUICK_EMOJIS = ['🌲', '⚔️', '⛏️', '🏰', '🚀', '🔥', '💎'
 const verParts = (v) => { const m = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(String(v || '')); return m ? [+m[1], +m[2], +(m[3] || 0)] : null; };
 const verAtLeast = (v, min) => { const a = verParts(v); if (!a) return true; for (let i = 0; i < 3; i++) { if (a[i] !== (min[i] || 0)) return a[i] > (min[i] || 0); } return true; };
 const javaFor = (v) => { const a = verParts(v); if (!a) return null; if (a[0] >= 26) return 25; if (verAtLeast(v, [1, 20, 5])) return 21; if (verAtLeast(v, [1, 18, 0])) return 17; if (verAtLeast(v, [1, 17, 0])) return 16; return 8; };
-const loaderOk = (loader, v) => (loader === 'fabric' || loader === 'nova' || loader === 'quilt') ? verAtLeast(v, [1, 14, 0]) : loader === 'neoforge' ? verAtLeast(v, [1, 20, 2]) : true;
+// Legacy Fabric (Fabric para Minecraft viejo): solo las versiones para las que hay Nova Client.
+const LEGACY_FABRIC_MC = ['1.7.10', '1.8.9', '1.12.2'];
+const loaderOk = (loader, v) => (loader === 'fabric' || loader === 'nova') ? (verAtLeast(v, [1, 14, 0]) || LEGACY_FABRIC_MC.includes(String(v))) : loader === 'quilt' ? verAtLeast(v, [1, 14, 0]) : loader === 'neoforge' ? verAtLeast(v, [1, 20, 2]) : true;
 
 const NOVA_CLIENT_26 = ['26.1', '26.1.1', '26.1.2', '26.2', '26.3'];
-const NOVA_CLIENT_MC = { includes: (v) => NOVA_CLIENT_26.includes(String(v)) || String(v) === '1.15.2' || (/^1\./.test(String(v)) && verAtLeast(v, [1, 16, 5]) && !verAtLeast(v, [1, 21, 12])) }; // versiones para las que ya hay Nova Client (releases de javierroman94/Nova-Client)
+const NOVA_CLIENT_MC = { includes: (v) => NOVA_CLIENT_26.includes(String(v)) || LEGACY_FABRIC_MC.includes(String(v)) || String(v) === '1.15.2' || (/^1\./.test(String(v)) && verAtLeast(v, [1, 16, 5]) && !verAtLeast(v, [1, 21, 12])) }; // versiones para las que ya hay Nova Client (releases de javierroman94/Nova-Client)
 const RANDOM_EMOJIS = ['🌲', '⚔️', '⛏️', '🏰', '🚀', '🔥', '💎', '🐉', '🎮', '🌙', '🧪', '🛡️', '🍀', '🌋', '🦊', '👑'];
 const RANDOM_TINTS = ['#a855f7', '#ef4444', '#22c55e', '#3b82f6', '#f59e0b', '#ec4899', '#14b8a6', '#6366f1'];
 const mcw = { mode: 'instance', iconData: '', tint: RANDOM_TINTS[0], srvType: '', srvTypes: [], ram: 4 };
@@ -871,7 +873,7 @@ function paintWizard() {
   if (!loaderOk(loader, ver)) { loader = 'forge'; $('mc-loader').value = loader; }
   Object.entries(LOADER_INFO).forEach(([id, info]) => {
     const ok = loaderOk(id, ver);
-    box.append(wizChip(info.name, loader === id, () => { $('mc-loader').value = id; paintWizard(); }, !ok, ok ? '' : `No disponible en Minecraft ${ver} (necesita 1.14 o más).`, window.loaderIcon ? window.loaderIcon(id) : null));
+    box.append(wizChip(info.name, loader === id, () => { $('mc-loader').value = id; paintWizard(); }, !ok, ok ? '' : `No disponible en Minecraft ${ver} (Fabric necesita 1.14 o más, o 1.7.10, 1.8.9 y 1.12.2).`, window.loaderIcon ? window.loaderIcon(id) : null));
   });
   const info = LOADER_INFO[loader];
   desc.textContent = info.desc;
@@ -884,7 +886,7 @@ function paintWizard() {
   if (java) row.append(el('span', 'chip', `Java ${java}`));
   sum.append(row);
   const notes = [];
-  if (loader === 'nova') notes.push(NOVA_CLIENT_MC.includes(ver) ? 'Incluye Nova Client (menú con Shift derecho).' : `Nova Client todavía no existe para ${ver}; se instalan solo los mods de rendimiento.`);
+  if (loader === 'nova') notes.push(LEGACY_FABRIC_MC.includes(String(ver)) ? 'Incluye Nova Client (experimental) con Legacy Fabric: menú con Shift derecho. Sin Sodium ni Iris en esta versión.' : NOVA_CLIENT_MC.includes(ver) ? 'Incluye Nova Client (menú con Shift derecho).' : `Nova Client todavía no existe para ${ver}; se instalan solo los mods de rendimiento.`);
   if (loader === 'optifine') notes.push('OptiFine se baja de optifine.net al crear el perfil y se instala solo la primera vez que juegas (sin Forge).');
   if (java) notes.push(`El launcher instala Java ${java} solo si hace falta.`);
   sum.append(el('small', 'muted', notes.join(' ')));

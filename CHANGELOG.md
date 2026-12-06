@@ -2,6 +2,9 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.10
+- En Versiones aparecen ahora 1.7.10, 1.8.9 y 1.12.2 con los loaders Nova y Fabric (Legacy Fabric). Nova Client en esas versiones es experimental: menú, HUD y pantalla de inicio, sin Sodium ni Iris.
+
 ## 1.2.9
 - Búsqueda rápida (Ctrl + K) más completa: además de páginas y modpacks, encuentra cada sección de Ajustes y la abre directamente, también con el launcher en otro idioma.
 - Nuevo centro de avisos en la campana: historial de la sesión (hasta 50 avisos), filtros por errores, advertencias e información, contador de no leídos, botón para borrar el historial y acceso directo a Ajustes → Notificaciones. El historial no se guarda en el disco.
