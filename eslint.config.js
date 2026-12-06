@@ -47,7 +47,7 @@ function rendererConfigs() {
 
 
 module.exports = [
-  { ignores: ['node_modules/**', 'dist/**', 'renderer/images/**', 'data/**'] },
+  { ignores: ['node_modules/**', 'dist/**', 'renderer/images/**', 'data/**', 'renderer/vendor/**'] },
   js.configs.recommended,
   {
     files: ['**/*.js', '**/*.mjs'],
@@ -69,6 +69,11 @@ module.exports = [
     // Esta prueba manda código al navegador (window, document) dentro de page.evaluate.
     files: ['tools/prueba-arranque.js', 'tools/capturas.js'],
     languageOptions: { globals: { ...globals.browser } }
+  },
+  {
+    // Fuente del panda 3D de Pexy: módulo de navegador que se empaqueta en renderer/vendor/ (generado, sin revisar).
+    files: ['tools/pexy-3d/pexy-3d.src.js'],
+    languageOptions: { sourceType: 'module', globals: { ...globals.browser } }
   },
   {
     // Web pública (docs/): scripts de navegador. Los que se comparten con el launcher son copias exactas de renderer/.
