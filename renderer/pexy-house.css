@@ -583,3 +583,9 @@
 .pxy-stage:has(#pxy-panel-name:not([hidden])) :is(.pxy-panda, .pxy-speech) { left: 30%; }
 .pxy-stage:has(#pxy-panel-name:not([hidden]))::after { background: linear-gradient(to left, #22163283, transparent 64%); }
 #pxy-panel-name { left: auto; right: clamp(16px, 7%, 84px); transform: translateY(-50%); width: min(380px, 44%); }
+
+/* Dormitorio: de día la cama no tapa a la mascota; aparece al apagar la luz, con la manta encima. */
+.pxy-stage[data-room="bedroom"]:not(.pxy-night) .pxy-bed { display: none; }
+/* Armario: la mascota un poco más pequeña y a la izquierda para que el panel no la tape. */
+.pxy-stage.pxy-in-wardrobe .pxy-panda.pxy-3d { left: 26%; width: min(44vh, 360px); }
+.pxy-stage.pxy-in-wardrobe .pxy-speech { left: 26%; }
