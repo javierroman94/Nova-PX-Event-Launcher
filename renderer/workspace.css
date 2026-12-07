@@ -131,19 +131,22 @@
     linear-gradient(135deg, #140f24 0%, #241645 52%, #34205f 100%);
 }
 /* Logotipo NOVA PX en blanco sobre la estrella, por encima del oscurecido y por debajo del texto. */
+/* Banner de Nova PX arriba (tercio superior) y la partida en la franja oscura de abajo. */
+#page-home .launchpad .lp-hero { min-height: 0; background: #16101e; }
 #page-home .launchpad .lp-hero::before {
   content: "";
-  inset: 0;
+  inset: 0 0 auto 0;
+  height: auto;
+  aspect-ratio: 3 / 1;
   z-index: 0;
   opacity: 1;
-  filter: drop-shadow(0 0 18px #b48cff8c) drop-shadow(0 6px 10px #0d061ccc);
-  background: url("images/nova-px-logo-blanco.png") right 5% top 13% / min(44%, 520px) auto no-repeat;
+  filter: none;
+  background: #fff url("images/banner-nova-px.jpg") center / cover no-repeat;
+  -webkit-mask-image: linear-gradient(#000 78%, transparent);
+  mask-image: linear-gradient(#000 78%, transparent);
   pointer-events: none;
 }
-#page-home .launchpad .lp-hero::after {
-  background: linear-gradient(90deg, #16101ef7 12%, #16101ed4 46%, #16101e2b 100%),
-    linear-gradient(0deg, #16101ed8, transparent 55%);
-}
+#page-home .launchpad .lp-hero::after { content: none; }
 #page-home .launchpad .lp-hero .lp-main {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -151,6 +154,7 @@
   gap: clamp(13px, 2vw, 24px);
   width: 100%;
   padding: clamp(19px, 3vw, 35px);
+  padding-top: calc(33.333% - 8px); /* el porcentaje es del ancho: deja libre el banner 3:1 */
   align-items: center;
 }
 #page-home .launchpad .lp-pack-art {
