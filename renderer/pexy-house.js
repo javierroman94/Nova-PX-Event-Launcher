@@ -104,10 +104,12 @@
       const s = Object.assign(fresh(), old);
       ['hunger', 'energy', 'love'].forEach((k) => { s[k] = clamp(s[k]); });
       s.hygiene = clamp(s.hygiene == null ? 85 : s.hygiene);
-      s.xp = Math.max(0, Math.floor(+s.xp || 0));
-      s.coins = Math.max(0, Math.floor(+s.coins || 0));
-      s.played = Math.max(0, Math.floor(+s.played || 0));
-      s.best = Math.max(0, Math.floor(+s.best || 0));
+      // Solo números finitos y dentro de un rango (una partida editada a mano no puede meter Infinity).
+      const whole = (v, max) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(0, n)) : 0; };
+      s.xp = whole(s.xp, 1e7);
+      s.coins = whole(s.coins, 1e7);
+      s.played = whole(s.played, 1e7);
+      s.best = whole(s.best, 1e4);
       s.name = cleanName(s.name);
       s.named = !!s.name;
       s.species = ['dog', 'cat'].includes(s.species) ? s.species : '';
@@ -363,8 +365,17 @@
     say('¡Ñam, ñam! ¡Qué rico!');
     save();
   }
+  // Cancela lo pendiente del baño (enjuague, váter y efectos) al salir o al empezar otra acción que lo reemplace.
+  function stopBath() {
+    clearTimeout(shower.t);
+    clearTimeout(toilet.t);
+    for (const cls of ['pxy-showering', 'pxy-soaping', 'pxy-flushing']) clearTimeout(bathFx[cls]);
+    $('pxy-bubbles').classList.remove('pxy-rinse');
+    $('pxy-scene').classList.remove('pxy-on-toilet', 'pxy-showering', 'pxy-soaping', 'pxy-flushing');
+  }
   function soap() {
     if (state.hygiene > 97 && bubbles === 0) return say('¡Estoy limpísimo!');
+    if ($('pxy-bubbles').classList.contains('pxy-rinse')) stopBath(); // jabón nuevo durante el enjuague: no se borra
     bubbles = Math.min(12, bubbles + 4);
     state.hygiene = clamp(state.hygiene + 14);
     state.xp += 2;
@@ -388,7 +399,7 @@
     clearTimeout(shower.t);
     shower.t = setTimeout(() => {
       $('pxy-bubbles').classList.remove('pxy-rinse');
-      $('pxy-bubbles').replaceChildren();
+      if (!bubbles) $('pxy-bubbles').replaceChildren(); // si mientras tanto hubo jabón nuevo, sus burbujas se quedan
       if (room === 'bathroom') react('feliz', 1600, 'giggle');
     }, reduced() ? 300 : 2400);
     save();
@@ -404,9 +415,11 @@
     say('Un momento, por favor…');
     clearTimeout(toilet.t);
     toilet.t = setTimeout(() => {
-      bathFx('pxy-flushing', 1200);
       scene.classList.remove('pxy-on-toilet');
-      if (room === 'bathroom') { react('feliz', 1600, 'hop'); say('¡Listo! ¡Qué alivio!'); }
+      if (room !== 'bathroom') return;
+      bathFx('pxy-flushing', 1200);
+      react('feliz', 1600, 'hop');
+      say('¡Listo! ¡Qué alivio!');
     }, reduced() ? 900 : 2600);
     save();
   }
@@ -494,7 +507,7 @@
     const changed = room !== id;
     if (id !== 'bedroom' && sleeping) setLights(false);
     if (id !== 'bathroom' && bubbles) { bubbles = 0; $('pxy-bubbles').replaceChildren(); }
-    if (id !== 'bathroom') $('pxy-scene').classList.remove('pxy-on-toilet', 'pxy-showering', 'pxy-soaping', 'pxy-flushing');
+    if (id !== 'bathroom') stopBath();
     if (changed) {
       mood = '';
       $('pxy-speech').classList.remove('show');

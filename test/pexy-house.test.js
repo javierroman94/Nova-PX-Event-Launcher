@@ -158,4 +158,20 @@ for (const f of fs.readdirSync(path.join(root, 'renderer', 'lang'))) {
   for (const ej of ['¡Buen trabajo! 24 puntos · +12 🪙', 'Haz puntos en 2 minijuegos más para ganar 30 monedas.', 'Nivel 4 · 422 XP', 'Regalo del nivel 3: 15 monedas', '¡Hola! Me llamo Bambú.'])
     assert.ok(pats.some((r) => r.test(ej)), f + ': sin patrón para «' + ej + '»');
 }
+// Baño: los temporizadores se cancelan al salir y el enjuague no borra burbujas nuevas.
+assert.match(js, /function stopBath\(\)/);
+assert.match(js, /if \(id !== 'bathroom'\) stopBath\(\);/);
+assert.match(js, /if \(!bubbles\) \$\('pxy-bubbles'\)\.replaceChildren\(\);/);
+assert.match(js, /if \(room !== 'bathroom'\) return;\s*bathFx\('pxy-flushing'/);
+// Partida guardada: solo números finitos y con tope (1e400 en JSON se lee como Infinity).
+{
+  const src = js.slice(js.indexOf('  const KEY'), js.indexOf('  let state = load();'));
+  const ctx = { localStorage: { getItem: () => '{"xp":1e400,"coins":1e400,"played":-5,"best":"x"}' }, Date, Math, JSON, Number, Array, Object, Set, String };
+  vm.createContext(ctx);
+  vm.runInContext(src + '\nthis.load = load;', ctx);
+  const t = ctx.load();
+  assert.ok(Number.isFinite(t.xp) && Number.isFinite(t.coins), 'XP y monedas finitos');
+  assert.ok(t.xp <= 1e7 && t.coins <= 1e7 && t.played === 0 && t.best === 0);
+}
+assert.match(js, /Number\.isFinite\(n\) \? Math\.min\(max, Math\.max\(0, n\)\) : 0/);
 console.log('pexy-house.test OK');
