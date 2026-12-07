@@ -8,7 +8,7 @@
   if (!nav || !main || document.getElementById('page-pexy-house')) return;
 
   // ---------- Arte ----------
-  // Los dibujos SVG y los fondos ilustrados se cargan desde el propio launcher.
+  // Los dibujos SVG y los cuartos de bloques (tools/pexy-3d/cuartos.js) se cargan desde el propio launcher.
   const EXT = '.svg';
   const DIR = 'images/pexy/';
   const ART = {
@@ -19,8 +19,8 @@
       espaldas: DIR + 'panda-espaldas' + EXT
     },
     habitacion: {
-      living: DIR + 'sala-ilustrada.jpg', kitchen: DIR + 'cocina-ilustrada.jpg', bathroom: DIR + 'bano-ilustrado.jpg',
-      bedroom: DIR + 'dormitorio-ilustrado.jpg', games: DIR + 'juegos-ilustrado.jpg', wardrobe: DIR + 'armario-ilustrado.jpg'
+      living: DIR + 'sala-bloques.jpg', kitchen: DIR + 'cocina-bloques.jpg', bathroom: DIR + 'bano-bloques.jpg',
+      bedroom: DIR + 'dormitorio-bloques.jpg', games: DIR + 'juegos-bloques.jpg', wardrobe: DIR + 'armario-bloques.jpg'
     },
     comida: (id) => DIR + 'comida-' + id + EXT,
     accesorio: (id) => DIR + 'accesorio-' + id + EXT,
@@ -57,34 +57,39 @@
     { id: 'sol', label: 'Camiseta sol' }
   ];
   // Mercado: seis categorías. «food» = hambre que quita; las pociones tienen efectos propios.
+  // Comida al estilo Minecraft (dibujos en pixel art de tools/pexy-3d/comida-pixel.js).
   const CATEGORIES = [
-    { id: 'verduras', label: 'Frutas y verduras' },
+    { id: 'verduras', label: 'Cosecha' },
     { id: 'bebidas', label: 'Bebidas' },
-    { id: 'rapida', label: 'Comida rápida' },
+    { id: 'rapida', label: 'Carnes y guisos' },
     { id: 'postres', label: 'Postres' },
-    { id: 'desayuno', label: 'Desayuno' },
+    { id: 'desayuno', label: 'Panadería' },
     { id: 'especiales', label: 'Especiales' }
   ];
   const FOODS = [
     { id: 'manzana', cat: 'verduras', label: 'Manzana', cost: 2, food: 14 },
     { id: 'zanahoria', cat: 'verduras', label: 'Zanahoria', cost: 2, food: 12 },
     { id: 'bambu', cat: 'verduras', label: 'Bambú', cost: 3, food: 20 },
-    { id: 'leche', cat: 'bebidas', label: 'Leche', cost: 1, food: 8 },
-    { id: 'jugo', cat: 'bebidas', label: 'Jugo de naranja', cost: 2, food: 10 },
-    { id: 'batido', cat: 'bebidas', label: 'Batido', cost: 4, food: 16 },
-    { id: 'pizza', cat: 'rapida', label: 'Pizza', cost: 5, food: 26 },
-    { id: 'hamburguesa', cat: 'rapida', label: 'Hamburguesa', cost: 6, food: 30 },
-    { id: 'papas', cat: 'rapida', label: 'Papas fritas', cost: 3, food: 16 },
-    { id: 'helado', cat: 'postres', label: 'Helado', cost: 4, food: 12, love: 6 },
+    { id: 'sandia', cat: 'verduras', label: 'Rodaja de sandía', cost: 2, food: 10 },
+    { id: 'bayas', cat: 'verduras', label: 'Bayas dulces', cost: 1, food: 8 },
+    { id: 'leche', cat: 'bebidas', label: 'Cubo de leche', cost: 1, food: 8 },
+    { id: 'miel', cat: 'bebidas', label: 'Botella de miel', cost: 3, food: 14, love: 3 },
+    { id: 'filete', cat: 'rapida', label: 'Filete', cost: 6, food: 30 },
+    { id: 'pollo', cat: 'rapida', label: 'Pollo asado', cost: 5, food: 26 },
+    { id: 'pescado', cat: 'rapida', label: 'Pescado asado', cost: 4, food: 22 },
+    { id: 'sopa', cat: 'rapida', label: 'Estofado de champiñones', cost: 4, food: 24 },
     { id: 'pastel', cat: 'postres', label: 'Pastel', cost: 5, food: 18, love: 8 },
-    { id: 'dona', cat: 'postres', label: 'Dona', cost: 3, food: 14, love: 4 },
-    { id: 'cereal', cat: 'desayuno', label: 'Cereal', cost: 2, food: 14 },
-    { id: 'panqueques', cat: 'desayuno', label: 'Panqueques', cost: 4, food: 22 },
-    { id: 'tostada', cat: 'desayuno', label: 'Tostada', cost: 2, food: 12 },
+    { id: 'galleta', cat: 'postres', label: 'Galleta', cost: 2, food: 8, love: 4 },
+    { id: 'tarta', cat: 'postres', label: 'Tarta de calabaza', cost: 4, food: 20, love: 6 },
+    { id: 'pan', cat: 'desayuno', label: 'Pan', cost: 2, food: 14 },
+    { id: 'papa', cat: 'desayuno', label: 'Papa asada', cost: 2, food: 14 },
+    { id: 'manzana-dorada', cat: 'especiales', label: 'Manzana dorada', cost: 20, food: 40, energy: 30, love: 30 },
     { id: 'pocion-energia', cat: 'especiales', label: 'Poción de energía', cost: 12, food: 0, energy: 45 },
     { id: 'pocion-feliz', cat: 'especiales', label: 'Poción de felicidad', cost: 12, food: 0, love: 45 },
     { id: 'pocion-max', cat: 'especiales', label: 'Poción máxima', cost: 30, food: 100, energy: 100, love: 100, hygiene: 100 }
   ];
+  // Comidas de versiones anteriores → su equivalente nuevo, para no perder lo que había en la despensa.
+  const OLD_FOODS = { jugo: 'miel', batido: 'leche', pizza: 'pan', hamburguesa: 'filete', papas: 'papa', helado: 'galleta', dona: 'galleta', cereal: 'pan', panqueques: 'pan', tostada: 'pan' };
   const STARTER_PANTRY = { manzana: 3, bambu: 2, leche: 2 };
   const PATH_MAX = 20;
   const rewardFor = (lv) => (lv % 3 === 0 ? lv * 5 : 0);
@@ -140,7 +145,11 @@
       const pantry = s.pantry && typeof s.pantry === 'object' && !Array.isArray(s.pantry) ? s.pantry : null;
       s.pantry = {};
       if (pantry) {
-        for (const f of FOODS) { const n = Math.floor(+pantry[f.id] || 0); if (n > 0) s.pantry[f.id] = Math.min(99, n); }
+        for (const [id, value] of Object.entries(pantry)) {
+          const food = FOODS.find((f) => f.id === (Object.prototype.hasOwnProperty.call(OLD_FOODS, id) ? OLD_FOODS[id] : id));
+          const n = Math.floor(+value || 0);
+          if (food && n > 0) s.pantry[food.id] = Math.min(99, (s.pantry[food.id] || 0) + n);
+        }
       } else Object.assign(s.pantry, STARTER_PANTRY);
       s.rewards = Array.isArray(s.rewards) ? [...new Set(s.rewards.filter((n) => Number.isInteger(n) && rewardFor(n) > 0 && n <= PATH_MAX))] : [];
       const h = Math.min(12, Math.max(0, (Date.now() - (+s.last || Date.now())) / 3600000));

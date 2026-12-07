@@ -48,7 +48,7 @@ assert.match(js, /requestAnimationFrame\(fly\)/);
 assert.match(css, /\.pxy-stage #pxy-pet\.pxy-thrown \{ transform: translateX\(-50%\) translate\(var\(--tx/);
 assert.match(css, /\.pxy-stage #pxy-pet:active \{ transform: translateX\(-50%\); \}/, 'al pulsar no pierde el centrado');
 
-// Arte local: dibujos SVG y fondos ilustrados.
+// Arte local: dibujos SVG y cuartos de bloques.
 assert.match(js, /const EXT = '\.svg';/);
 assert.match(js, /const ART = \{/);
 const dir = path.join(root, 'renderer', 'images', 'pexy');
@@ -60,7 +60,7 @@ for (const n of need) {
   assert.ok(fs.existsSync(path.join(dir, n + '.svg')), 'falta ' + n + '.svg');
   assert.ok(js.includes("'" + n + "'"), n + ' debe estar en ART');
 }
-for (const f of ['sala-ilustrada.jpg', 'cocina-ilustrada.jpg', 'bano-ilustrado.jpg', 'dormitorio-ilustrado.jpg', 'juegos-ilustrado.jpg', 'armario-ilustrado.jpg']) {
+for (const f of ['sala-bloques.jpg', 'cocina-bloques.jpg', 'bano-bloques.jpg', 'dormitorio-bloques.jpg', 'juegos-bloques.jpg', 'armario-bloques.jpg']) {
   const image = fs.readFileSync(path.join(dir, f));
   assert.strictEqual(image.readUInt16BE(0), 0xffd8, f + ': JPEG válido');
   assert.ok(js.includes("'" + f + "'"), f + ' debe estar en ART');
@@ -72,7 +72,8 @@ for (const f of fs.readdirSync(dir).filter((name) => name.endsWith('.svg'))) {
 }
 // Cada comida y accesorio tiene su imagen.
 const foods = [...js.matchAll(/\{ id: '([a-z-]+)', cat: '/g)].map((m) => m[1]);
-assert.strictEqual(foods.length, 18, '18 comidas');
+assert.strictEqual(foods.length, 20, '20 comidas');
+for (const id of foods) assert.match(fs.readFileSync(path.join(dir, 'comida-' + id + '.svg'), 'utf8'), /shape-rendering="crispEdges"/, 'comida-' + id + ' en pixel art');
 for (const id of foods) assert.ok(fs.existsSync(path.join(dir, 'comida-' + id + '.svg')), 'falta comida-' + id);
 const cats = [...js.matchAll(/\{ id: '([a-z]+)', label: '[^']+' \},?\r?\n/g)].map((m) => m[1]);
 for (const c of ['verduras', 'bebidas', 'rapida', 'postres', 'desayuno', 'especiales']) {
@@ -141,7 +142,9 @@ assert.strictEqual(Object.keys(nuevo.gameBest).length, 0);
 const raro = cargar({ coins: -5, xp: 'x', acc: 'hack', unlocked: ['hack'], wear: { head: 'crown' }, pantry: { pizza: 1e9, veneno: 3 }, rewards: [3, 4, 99, 'x'], name: '<b>Muuuuuuy largo nombre</b>' });
 assert.strictEqual(raro.coins, 0);
 assert.strictEqual(raro.wear.head, '', 'no se viste algo no desbloqueado');
-assert.strictEqual(raro.pantry.pizza, 99);
+assert.strictEqual(raro.pantry.pizza, undefined);
+assert.strictEqual(raro.pantry.pan, 99, 'la pizza de antes pasa a pan');
+assert.strictEqual(raro.pantry.veneno, undefined);
 assert.ok(!('veneno' in raro.pantry));
 assert.deepStrictEqual(JSON.parse(JSON.stringify(raro.rewards)), [3]);
 assert.ok(raro.name.length <= 16 && !/[<>]/.test(raro.name), 'nombre saneado');

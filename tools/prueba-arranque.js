@@ -148,7 +148,7 @@ try { ({ chromium } = require('playwright')); } catch {
       await shop.waitFor();
       const drinks = shop.getByRole('button', { name: 'Bebidas', exact: true });
       await drinks.press('Enter');
-      if (await drinks.getAttribute('aria-pressed') !== 'true' || !await shop.getByRole('button', { name: 'Leche', exact: true }).count()) {
+      if (await drinks.getAttribute('aria-pressed') !== 'true' || !await shop.getByRole('button', { name: 'Cubo de leche', exact: true }).count()) {
         errors.push('El mercado de Pexy no cambia de categoría.');
       }
       await capture('nova-pexy-mercado');
