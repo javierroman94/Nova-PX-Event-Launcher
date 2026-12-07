@@ -420,7 +420,12 @@
       }
       if (s.id === current) g('sv-log').replaceChildren();
       await window.api.srvStart(s.id);
-      if (operations.has(s.id)) s.running = true;
+      // La lista pudo recargarse mientras arrancaba: se marca el objeto vigente, no el capturado al principio.
+      if (operations.has(s.id)) {
+        s.running = true;
+        const live = servers.find((x) => x.id === s.id);
+        if (live) live.running = true;
+      }
     } catch (e) { tell(cleanError(e)); }
     finally { operations.delete(s.id); syncState(); }
   }
