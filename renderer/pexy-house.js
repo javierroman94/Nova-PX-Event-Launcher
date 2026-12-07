@@ -189,6 +189,10 @@
         '<img class="pxy-acc pxy-acc-head" id="pxy-acc-head" alt="" hidden><img class="pxy-acc pxy-acc-eyes" id="pxy-acc-eyes" alt="" hidden><img class="pxy-acc pxy-acc-neck" id="pxy-acc-neck" alt="" hidden>' +
       '</button>' +
       '<div class="pxy-blanket" aria-hidden="true"></div>' +
+      // Baño: ducha encima de la mascota, váter a un lado y pastilla de jabón (solo se ven en el baño).
+      '<div class="pxy-shower" aria-hidden="true"><span class="pxy-shower-head"></span><span class="pxy-water"></span></div>' +
+      '<div class="pxy-toilet" aria-hidden="true"><span class="pxy-toilet-tank"></span><span class="pxy-toilet-bowl"><i></i></span></div>' +
+      '<span class="pxy-soap-bar" aria-hidden="true"></span>' +
       '<button type="button" class="pxy-lamp" id="pxy-lamp" aria-label="Apagar la luz" hidden><span aria-hidden="true"></span></button>' +
       '<div class="pxy-speech" id="pxy-speech" role="status"></div>' +
       '<div class="pxy-actions" id="pxy-actions"></div>' +
@@ -365,27 +369,55 @@
     state.hygiene = clamp(state.hygiene + 14);
     state.xp += 2;
     spawnBubbles();
-    react('banandose', 1800);
+    bathFx('pxy-soaping', 1400);
+    react('banandose', 1800, 'giggle');
     say('¡Cuántas burbujas!');
     save();
   }
   function shower() {
     if (!bubbles) return say('Primero un poco de jabón.');
     bubbles = 0;
-    $('pxy-bubbles').replaceChildren();
     state.hygiene = clamp(state.hygiene + 10);
     state.love = clamp(state.love + 3);
     state.xp += 3;
-    react('feliz');
+    // El agua cae unos segundos y se lleva la espuma; después se sacude contento.
+    bathFx('pxy-showering', 2400);
+    $('pxy-bubbles').classList.add('pxy-rinse');
+    react('banandose', 2400);
     say('¡Splash! ¡Qué baño tan refrescante!');
+    clearTimeout(shower.t);
+    shower.t = setTimeout(() => {
+      $('pxy-bubbles').classList.remove('pxy-rinse');
+      $('pxy-bubbles').replaceChildren();
+      if (room === 'bathroom') react('feliz', 1600, 'giggle');
+    }, reduced() ? 300 : 2400);
     save();
   }
+  // Váter: va hasta él, se sienta un momento, tira de la cadena y vuelve.
   function toilet() {
+    if ($('pxy-scene').classList.contains('pxy-on-toilet')) return;
     state.hygiene = clamp(state.hygiene + 6);
     state.xp += 1;
-    react('espaldas', 2200);
+    const scene = $('pxy-scene');
+    scene.classList.add('pxy-on-toilet');
+    react('sentado', 2600);
     say('Un momento, por favor…');
+    clearTimeout(toilet.t);
+    toilet.t = setTimeout(() => {
+      bathFx('pxy-flushing', 1200);
+      scene.classList.remove('pxy-on-toilet');
+      if (room === 'bathroom') { react('feliz', 1600, 'hop'); say('¡Listo! ¡Qué alivio!'); }
+    }, reduced() ? 900 : 2600);
     save();
+  }
+  // Activa un efecto del baño (clase en el escenario) durante un tiempo.
+  function bathFx(cls, ms) {
+    const scene = $('pxy-scene');
+    scene.classList.remove(cls);
+    void scene.offsetWidth;
+    scene.classList.add(cls);
+    clearTimeout(bathFx[cls]);
+    bathFx[cls] = setTimeout(() => scene.classList.remove(cls), ms);
   }
   function spawnBubbles() {
     const box = $('pxy-bubbles');
@@ -462,6 +494,7 @@
     const changed = room !== id;
     if (id !== 'bedroom' && sleeping) setLights(false);
     if (id !== 'bathroom' && bubbles) { bubbles = 0; $('pxy-bubbles').replaceChildren(); }
+    if (id !== 'bathroom') $('pxy-scene').classList.remove('pxy-on-toilet', 'pxy-showering', 'pxy-soaping', 'pxy-flushing');
     if (changed) {
       mood = '';
       $('pxy-speech').classList.remove('show');
