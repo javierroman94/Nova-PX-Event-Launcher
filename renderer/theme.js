@@ -4,6 +4,11 @@
   const g = (id) => document.getElementById(id);
   const PRESETS = ['#35d6ff', '#f2b84b', '#9d6bff', '#4cc9f0', '#5fd38d', '#ff6b8b', '#ff8a3d'];
   const THEMES = new Set(['nova', 'dark', 'light', 'oled', 'catppuccin', 'tokyonight', 'dracula', 'rosepine', 'synthwave', 'cyberpunk', 'sakura', 'deepdark', 'nether', 'end', 'eclipse', 'vicesunset', 'xp', 'win7']);
+  const RETIRED = {
+    catppuccin: 'tokyonight', dracula: 'end', rosepine: 'sakura', synthwave: 'end',
+    cyberpunk: 'nova', deepdark: 'oled', eclipse: 'nether', vicesunset: 'sakura',
+    xp: 'light', win7: 'light'
+  };
   const SEASONS = new Set(['auto', 'off', 'navidad', 'halloween', 'anio', 'sanvalentin', 'carnaval', 'madres', 'ecuador']);
   // Animaciones: la casilla «Efectos animados» de Ajustes las apaga todas (.no-fx). Además, si Windows pide
   // reducir el movimiento, se quitan las partículas y las transiciones (.reduce-motion) y se sigue el cambio en vivo.
@@ -604,7 +609,8 @@
     },
     async init(settings) {
       bindControls();
-      apply(settings);
+      const replacement = Object.hasOwn(RETIRED, settings?.theme) ? RETIRED[settings.theme] : null;
+      apply(replacement ? { ...settings, theme: replacement } : settings);
       setBackground(null);
     }
   };

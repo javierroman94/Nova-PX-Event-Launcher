@@ -12,6 +12,13 @@
     'need-password': 'Falta la contraseña de instalación para bajar los mods.',
     error: 'No se pudo precargar.'
   };
+  const ETAPAS = {
+    manifest: 'leer el evento',
+    mods: 'preparar los mods',
+    java: 'preparar Java',
+    loader: 'preparar el loader',
+    minecraft: 'preparar Minecraft'
+  };
   let estado = { state: 'none' };
   function pintar(st) {
     estado = st || { state: 'none' };
@@ -24,8 +31,16 @@
     if (row) row.dataset.state = s;
     btn.disabled = s === 'running' || s === 'done';
     btn.textContent = s === 'done' ? 'Precargado' : s === 'running' ? 'Precargando…' : s === 'need-password' ? 'Escribir contraseña' : s === 'error' ? 'Reintentar' : 'Precargar ahora';
-    txt.textContent = s === 'error' && estado.error ? `${TEXTOS.error} ${estado.error}` : s === 'running' && estado.text ? estado.text : TEXTOS[s] || TEXTOS.none;
-    if (bar && s !== 'running') bar.hidden = true;
+    if (s === 'error') {
+      const etapa = ETAPAS[estado.stage];
+      txt.textContent = [etapa ? `No se pudo ${etapa}.` : TEXTOS.error, estado.error].filter(Boolean).join(' ');
+    } else {
+      txt.textContent = s === 'running' && estado.text ? estado.text : TEXTOS[s] || TEXTOS.none;
+    }
+    if (bar) {
+      bar.hidden = true;
+      bar.value = 0;
+    }
   }
   async function precargar() {
     let password = '';

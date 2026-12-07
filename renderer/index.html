@@ -9,6 +9,7 @@
   <link rel="icon" href="images/logo.png" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="pexy-house.css" />
+  <link rel="stylesheet" href="workspace.css" />
 </head>
 <body>
   <div id="app-bg" aria-hidden="true"></div>
@@ -46,7 +47,7 @@
 
     <nav class="tabs" aria-label="Secciones" id="tabs">
       <span class="nav-group">Jugar</span>
-      <button class="tab-btn active" data-tab="home"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg><span class="nav-label">Inicio</span></button>
+      <button class="tab-btn active" data-tab="home" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg><span class="nav-label">Inicio</span></button>
       <button class="tab-btn" data-tab="versions"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg><span class="nav-label">Versiones</span></button>
       <button class="tab-btn" data-tab="modpacks"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7.5 10L12 14.5 16.5 10"/><path d="M4 15v3.5A2.5 2.5 0 006.5 21h11a2.5 2.5 0 002.5-2.5V15"/></svg><span class="nav-label">Modpacks</span></button>
       <button class="tab-btn" data-tab="skins"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z"/><path d="M3.5 7.3L12 12l8.5-4.7M12 12v9.5"/></svg><span class="nav-label">Skins</span></button>
@@ -117,12 +118,6 @@
   <main>
     <!-- INICIO -->
     <section class="page active" id="page-home">
-      <section id="home-cover" class="home-cover" aria-label="Portada de NovaPX">
-        <img id="hc-img" class="hc-img" alt="" hidden />
-        <img id="hc-logo" class="hc-logo" src="images/logo.png" alt="NovaPX" />
-        <h2 id="hc-welcome" class="hc-welcome">Bienvenido</h2>
-        <button id="lp-event" type="button" class="hc-event">Próximo evento →</button>
-      </section>
       <section id="home-welcome" class="welcome-card" hidden>
         <strong id="hw-title"></strong>
         <p id="hw-text" class="muted"></p>
@@ -142,7 +137,7 @@
       <aside id="ad-slot-home" class="ad-slot" aria-label="Publicidad" hidden></aside>
 
       <div class="home-cols"><div class="home-main">
-      <section id="launchpad" class="launchpad" aria-label="Launchpad">
+      <section id="launchpad" class="launchpad" aria-label="Jugar Minecraft">
         <div class="lp-top"><h2 id="lp-welcome" hidden></h2><span id="lp-online" class="lp-online" hidden></span></div>
         <div id="lp-hero" class="lp-hero">
           <img id="lp-img" class="lp-img" alt="" hidden />
@@ -152,10 +147,24 @@
               <span id="lp-kicker" class="lp-kicker">Continuar jugando</span>
               <h2 id="lp-pack-title" class="lp-pack-title">Elige un modpack</h2>
               <div class="lp-chips" id="lp-chips"></div>
-              <button id="lp-play" type="button" class="lp-play"><b>▶ JUGAR</b><small id="lp-play-sub">Elige un modpack</small></button>
+              <div class="lp-actions">
+                <button id="lp-play" type="button" class="lp-play"><b>Jugar</b></button>
+                <button type="button" class="lp-library ghost" data-tab="modpacks">Ver biblioteca</button>
+              </div>
             </div>
           </div>
         </div>
+      </section>
+
+      <nav class="home-shortcuts" aria-label="Accesos directos">
+        <button class="ghost" type="button" data-tab="versions">Versiones <span aria-hidden="true">↗</span></button>
+        <button class="ghost" type="button" data-tab="skins">Skins y capas <span aria-hidden="true">↗</span></button>
+        <button class="ghost" type="button" data-tab="settings">Ajustes <span aria-hidden="true">↗</span></button>
+      </nav>
+
+      <section aria-labelledby="continue-title" class="continue">
+        <h2 id="continue-title">Tus partidas</h2>
+        <div id="continue-list" class="continue-list tp-shelf"></div>
       </section>
 
       <section id="season-banner" class="season-banner" hidden></section>
@@ -170,18 +179,21 @@
         <div id="srv-list" class="srv-list"></div>
       </section>
 
-      <section aria-labelledby="continue-title" class="continue">
-        <h2 id="continue-title"><span class="nv-star" aria-hidden="true"></span>Tus partidas <small class="muted">Teclas 1 a 9 para elegir desde la barra de abajo</small></h2>
-        <div id="continue-list" class="continue-list tp-shelf"></div>
-      </section>
-
         <section aria-labelledby="news-title" class="home-news">
           <h2 id="news-title">Novedades</h2>
           <div id="news-list" class="stack"></div>
         </section>
       </div>
 
-        <aside aria-label="Tu jugador" class="home-side">
+        <aside aria-label="Evento y jugador" class="home-side">
+          <section id="home-cover" class="home-cover" aria-labelledby="hc-welcome">
+            <img id="hc-img" class="hc-img" alt="" hidden />
+            <div class="hc-copy">
+              <span id="hc-status" class="hc-status">Evento</span>
+              <h2 id="hc-welcome" class="hc-welcome">Evento de Nova PX</h2>
+              <button id="lp-event" type="button" class="hc-event">Ver evento <span aria-hidden="true">↗</span></button>
+            </div>
+          </section>
           <section class="friends-card" id="friends-card" aria-label="Amigos">
             <div class="friends-head"><strong id="friends-title">Amigos</strong><span id="friends-count" class="muted"></span></div>
             <form id="friends-form" class="friends-form"><input id="friends-input" class="events-search pii" type="text" maxlength="16" placeholder="Enviar solicitud (su nick)" autocomplete="off" aria-label="Nick del amigo" /><button type="submit" class="primary" title="Enviar solicitud de amistad">+</button></form>
@@ -337,15 +349,21 @@
         <div class="vr-main">
           <div class="vr-bar">
             <select id="vr-src" aria-label="Tipo de perfil"></select>
-            <input id="vr-q" type="search" placeholder="Buscar versión (ej. 1.20)…" autocomplete="off" />
+            <input id="vr-q" type="search" aria-label="Buscar versión" placeholder="Buscar por versión o actualización…" autocomplete="off" />
             <select id="vr-sort" aria-label="Orden"><option value="new">Más nuevas primero</option><option value="old">Más antiguas primero</option></select>
             <label class="vr-switch" id="vr-tests-label" title="Snapshots, pre-releases y release candidates (solo Vanilla)"><input id="vr-tests" type="checkbox" /><span>Mostrar versiones de prueba</span></label>
             <button id="vr-new" type="button" class="primary">＋ Nuevo perfil</button>
           </div>
-          <p id="vr-count" class="muted vr-count"></p>
+          <div class="vr-catalog-head">
+            <p id="vr-count" class="muted vr-count" role="status"></p>
+            <div class="seg" id="vr-view" role="group" aria-label="Vista del catálogo">
+              <button type="button" data-vr-view="grid" class="active" aria-pressed="true">Cuadrícula</button>
+              <button type="button" data-vr-view="list" aria-pressed="false">Lista</button>
+            </div>
+          </div>
           <div id="vr-grid" class="vr-grid"></div>
           <div id="vr-tests-box" class="vr-tests" hidden></div>
-          <p class="muted vr-credit">Las imágenes de cada versión son de Mojang Studios y se cargan en línea desde su servidor y desde minecraft.wiki (las versiones antiguas); no se guardan en Nova PX. Minecraft es una marca de Mojang / Microsoft. Nova PX no está afiliado a Mojang.</p>
+          <p class="muted vr-credit">Portadas del catálogo de Mojang Studios. Las imágenes históricas de Minecraft Wiki se identifican por su fuente.</p>
         </div>
         <aside class="vr-side">
           <div id="vr-art" class="vr-art" aria-hidden="true"></div>
@@ -356,7 +374,7 @@
             <button id="vr-more" type="button" class="vr-more" hidden>Leer más</button>
           </div>
           <div id="vr-body" class="vr-body">
-            <div class="vr-field"><span>Versión</span><select id="vr-ver"></select></div>
+            <div class="vr-field"><label for="vr-ver">Versión exacta</label><select id="vr-ver"></select></div>
             <div class="vr-field"><span>Loader</span><div id="vr-loaders" class="vr-loaders"></div></div>
             <small id="vr-note" class="muted vr-loader-note"></small>
             <div id="vr-stats" class="vr-rows"></div>
@@ -373,44 +391,52 @@
     <section class="page" id="page-modpacks">
       <!-- Biblioteca -->
       <div id="mp-view-library">
-        <div class="events-head">
-          <div class="lib-title"><h2 class="mp-heading">Biblioteca</h2><p class="muted">Tus perfiles de Minecraft, cada uno con su carpeta separada.</p></div>
-          <div class="mp-actions">
+        <header class="mp-page-head">
+          <div class="lib-title"><h2 class="mp-heading">Mi biblioteca</h2><p class="muted">Tus instancias de Minecraft.</p></div>
+          <div class="mp-actions mp-library-actions">
             <button id="mp-import-file" type="button" hidden>Importar archivo</button>
             <button id="mp-import-folder" type="button" hidden>Importar carpeta</button>
-            <button id="mp-import-launchers" type="button">🔎 Importar de otro launcher</button>
-            <button id="mp-use-code" type="button">🔗 Usar código</button>
+            <button id="mp-import-options" type="button" aria-haspopup="menu">Importar</button>
+            <button id="mp-import-launchers" type="button" hidden>Importar de otro launcher</button>
+            <button id="mp-use-code" type="button" class="ghost">Usar código</button>
             <button id="mp-go-create" type="button" hidden>+ Crear instancia</button>
             <button id="mp-new-profile" type="button" class="primary">+ Nuevo perfil</button>
             <button id="mp-go-discover" type="button">Explorar modpacks</button>
           </div>
-        </div>
-        <div id="mp-lib-stats" class="lib-stats" hidden></div>
-        <div class="mp-toolbar">
+        </header>
+        <div class="mp-toolbar mp-library-toolbar">
           <input id="mp-lib-search" class="events-search" type="search" placeholder="Buscar en mi biblioteca…" aria-label="Buscar en mi biblioteca" autocomplete="off" />
+          <select id="mp-lib-loader" aria-label="Filtrar por loader"><option value="">Todos los loaders</option><option value="vanilla">Vanilla</option><option value="fabric">Fabric</option><option value="forge">Forge</option><option value="neoforge">NeoForge</option><option value="quilt">Quilt</option></select>
           <select id="mp-lib-sort" aria-label="Ordenar por"><option value="recent">Último juego</option><option value="name">Nombre</option><option value="mc">Versión de Minecraft</option></select>
           <select id="mp-lib-group" aria-label="Agrupar por"><option value="none">Sin grupos</option><option value="loader">Por loader</option><option value="mc">Por versión</option></select>
           <div class="seg" id="mp-lib-filter" role="group" aria-label="Filtrar">
-            <button type="button" class="active" data-lf="all">Todos</button>
-            <button type="button" data-lf="fabric">Fabric</button>
-            <button type="button" data-lf="forge">Forge</button>
-            <button type="button" data-lf="custom">Míos</button>
+            <button type="button" class="active" data-lf="all" aria-pressed="true">Todos</button>
+            <button type="button" data-lf="pinned" aria-pressed="false">Fijados</button>
+            <button type="button" data-lf="custom" aria-pressed="false">Propios</button>
           </div>
         </div>
-        <section id="mp-servers" class="mp-servers" hidden aria-label="Servidores de prueba"></section>
-        <p id="mp-lib-note" class="muted"></p>
+        <div class="mp-list-header">
+          <p id="mp-lib-note" class="muted" role="status"></p>
+          <button id="mp-lib-hidden" type="button" class="ghost" aria-pressed="false" hidden>Mostrar ocultos</button>
+          <div id="mp-lib-view" class="seg" role="group" aria-label="Vista de la biblioteca">
+            <button type="button" data-library-view="grid" class="active" aria-pressed="true">Cuadrícula</button>
+            <button type="button" data-library-view="list" aria-pressed="false">Lista</button>
+          </div>
+        </div>
         <p id="mp-import-hint" class="drop-hint">Arrastra aquí un .novapx, .mrpack, .zip de CurseForge o .zip de Prism/MultiMC para importarlo.</p>
         <div id="mp-library"></div>
+        <section id="mp-servers" class="mp-servers" hidden aria-label="Servidores de prueba"></section>
       </div>
 
       <!-- Explorar (Modrinth) -->
       <div id="mp-view-discover" hidden>
-        <div class="events-head">
+        <header class="mp-page-head">
           <div class="mp-title-row">
-            <button id="mp-back-lib" type="button">← Biblioteca</button>
             <h2 class="mp-heading">Explorar</h2>
           </div>
-        </div>
+          <button id="mp-back-lib" class="ghost" type="button">← Biblioteca</button>
+        </header>
+        <div class="mp-discover-controls">
         <form id="mp-search-form" class="mp-search">
           <select id="mp-provider" aria-label="Catálogo de modpacks"><option value="modrinth">Modrinth</option><option value="curseforge">CurseForge</option><option value="ftb">FTB (Feed The Beast)</option></select>
           <input id="mp-search" class="events-search" type="search" placeholder="Buscar modpacks…" aria-label="Buscar modpacks" autocomplete="off" />
@@ -433,30 +459,31 @@
           <select id="mp-f-mc" aria-label="Versión del juego"><option value="">Cualquier versión</option></select>
           <select id="mp-f-sort" aria-label="Ordenar"><option value="">Mejor resultado</option><option value="downloads">Descargas</option><option value="follows">Seguidores</option><option value="newest">Más nuevos</option><option value="updated">Actualizados</option></select>
         </div>
+        </div>
         <div id="mp-reco" hidden>
           <h3 class="mp-heading">Recomendados por Nova PX</h3>
           <div id="mp-reco-grid" class="events-grid"></div>
           <h3 class="mp-heading">Más modpacks</h3>
         </div>
-        <p id="mp-note" class="muted"></p>
+        <p id="mp-note" class="muted" role="status"></p>
         <div id="mp-results" class="events-grid"></div>
         <button id="mp-more" type="button" hidden>Cargar más</button>
       </div>
 
       <!-- Instancia -->
       <div id="mp-view-detail" hidden>
-        <button id="mp-detail-back" type="button">← Biblioteca</button>
+        <button id="mp-detail-back" type="button" class="ghost">← Biblioteca</button>
         <div class="mp-detail-head">
           <img id="mp-detail-icon" class="mp-detail-icon" alt="" hidden />
           <div class="mod-body">
-            <h2 id="mp-detail-title" class="mp-heading"></h2>
+            <h2 id="mp-detail-title" class="mp-heading" tabindex="-1"></h2>
             <span id="mp-detail-meta" class="muted"></span>
           </div>
           <div class="mp-detail-actions">
             <button id="mp-detail-play" type="button" class="primary">Jugar</button>
             <button id="mp-detail-gear" type="button" title="Ajustes de la instancia" aria-label="Ajustes de la instancia">⚙️</button>
             <button id="mp-detail-folder" type="button">Carpeta</button>
-            <button id="mp-detail-delete" type="button">Eliminar</button>
+            <button id="mp-detail-menu" type="button" aria-label="Más acciones de la instancia" aria-haspopup="menu">⋯</button>
           </div>
         </div>
         <div id="mp-nova-bar" class="nova-bar" hidden>
@@ -465,14 +492,14 @@
           <button id="mp-nova-mode" type="button" hidden>Elegir modo</button>
           <button id="mp-nova-update" type="button" class="primary" hidden>Actualizar Nova</button>
         </div>
-        <div class="seg" id="mp-tabs" role="group" aria-label="Secciones del modpack">
-          <button type="button" class="active" data-mp-tab="content">🧩 Contenido</button>
-          <button type="button" data-mp-tab="files">📁 Archivos</button>
-          <button type="button" data-mp-tab="worlds">🌍 Mundos</button>
-          <button type="button" data-mp-tab="servers">🖧 Servidores</button>
-          <button type="button" data-mp-tab="shots">📷 Capturas</button>
-          <button type="button" data-mp-tab="logs">📜 Registros</button>
-          <button type="button" data-mp-tab="share">📤 Compartir</button>
+        <div class="seg" id="mp-tabs" role="tablist" aria-label="Secciones del modpack">
+          <button type="button" class="active" data-mp-tab="content">Contenido</button>
+          <button type="button" data-mp-tab="files">Archivos</button>
+          <button type="button" data-mp-tab="worlds">Mundos</button>
+          <button type="button" data-mp-tab="servers">Servidores</button>
+          <button type="button" data-mp-tab="shots">Capturas</button>
+          <button type="button" data-mp-tab="logs">Registros</button>
+          <button type="button" data-mp-tab="share">Compartir</button>
         </div>
 
         <div id="mp-tab-content">
@@ -735,14 +762,12 @@
       <dialog id="np-modal" class="event-modal np-modal" aria-label="Nuevo perfil">
         <div class="event-modal-body">
           <div class="np-top"><h3>Nuevo perfil</h3><button id="np-close" type="button" class="ghost" aria-label="Cerrar">✕</button></div>
-          <label for="np-search" class="np-q">¿Ya sabes qué quieres jugar?</label>
-          <form id="np-search-form"><span class="np-search-ico" aria-hidden="true">⌕</span><input id="np-search" class="events-search np-search" type="search" placeholder="Busca mods, modpacks y más…" autocomplete="off" /></form>
-          <div class="np-or"><span>o elige cómo empezar</span></div>
+          <form id="np-search-form"><span class="np-search-ico" aria-hidden="true">⌕</span><input id="np-search" class="events-search np-search" type="search" aria-label="Buscar modpacks" placeholder="Buscar modpacks…" autocomplete="off" /></form>
           <div class="np-grid">
             <button type="button" class="np-card" id="np-wizard"><span class="np-ico">🧩</span><span class="np-txt"><b>Asistente</b><span>Crea tu propio perfil desde cero: eliges loader y versión de Minecraft.</span></span></button>
             <button type="button" class="np-card" id="np-install"><span class="np-ico">🧭</span><span class="np-txt"><b>Instalar modpack</b><span>Explora los modpacks de la comunidad (Modrinth) e instala uno con su última versión.</span></span></button>
             <button type="button" class="np-card" id="np-file"><span class="np-ico">📦</span><span class="np-txt"><b>Importar archivo</b><span>Instala un modpack desde tu equipo. Admite .novapx, .mrpack y .zip.</span></span></button>
-            <button type="button" class="np-card np-hot" id="np-other"><span class="np-ico">🔎</span><span class="np-txt"><b>Importar desde otros launchers <i class="np-new">Nuevo</i></b><span>Busca solo tus instancias de Prism, MultiMC, ATLauncher, CurseForge y Modrinth App.</span></span></button>
+            <button type="button" class="np-card" id="np-other"><span class="np-ico">🔎</span><span class="np-txt"><b>Importar desde otro launcher</b><span>Prism, MultiMC, ATLauncher, CurseForge y Modrinth App.</span></span></button>
             <button type="button" class="np-card" id="np-folder"><span class="np-ico">📁</span><span class="np-txt"><b>Importar una carpeta</b><span>Elige tú la carpeta de una instancia, esté donde esté.</span></span></button>
             <button type="button" class="np-card" id="np-server" hidden><span class="np-ico">🖥️</span><span class="np-txt"><b>Servidor de prueba</b><span>Crea y prueba un servidor en tu PC (Paper, Purpur, Fabric, Forge…) con plugins, mods y datapacks, y expórtalo a tu host.</span></span></button>
           </div>
@@ -1333,45 +1358,68 @@
 
     <!-- SERVIDORES DE PRUEBA -->
     <section class="page" id="page-servers">
-      <h2 class="page-title">Servidores de prueba</h2>
-      <p class="muted">Crea, configura y prueba un servidor aquí, y cuando todo esté bien exporta la carpeta y súbela a tu host. Funciona en tu computadora, solo para probar.</p>
-      <div class="btn-row sv-bar">
-        <select id="sv-pick" aria-label="Servidor"></select>
-        <button id="sv-new" type="button" class="primary">Nuevo servidor</button>
-      </div>
-      <div id="sv-empty" class="notice" hidden>Todavía no tienes servidores. Pulsa «Nuevo servidor» para crear el primero.</div>
-      <section class="card" id="sv-main" hidden>
-        <div class="sv-head"><h3 id="sv-title"></h3><span class="chip" id="sv-state">Apagado</span></div>
-        <p class="muted" id="sv-meta"></p>
-        <div class="btn-row">
-          <button id="sv-start" type="button" class="primary">Encender</button>
-          <button id="sv-stop" type="button">Apagar</button>
-          <button id="sv-folder" type="button">Abrir carpeta</button>
-          <button id="sv-export" type="button">Exportar (.zip)</button>
-          <button id="sv-delete" type="button">Borrar</button>
+      <header class="sv-page-head">
+        <div><h2 class="page-title">Servidores de prueba</h2><p class="muted">Prueba Minecraft en tu equipo y exporta el servidor cuando esté listo.</p></div>
+        <button id="sv-new" type="button" class="primary"><span aria-hidden="true">+</span> Nuevo servidor</button>
+      </header>
+      <p id="sv-page-status" class="sv-page-status muted" role="status"></p>
+      <section id="sv-empty" class="sv-empty" hidden>
+        <span class="sv-mark" aria-hidden="true">▤</span>
+        <h3>Aún no hay servidores</h3>
+        <p class="muted">Crea un servidor para probar un mundo, mods o plugins.</p>
+        <button id="sv-empty-new" type="button" class="primary">Crear servidor</button>
+      </section>
+      <div id="sv-layout" class="sv-layout" hidden>
+        <aside class="sv-instances" aria-labelledby="sv-list-title">
+          <h3 id="sv-list-title">Servidores locales</h3>
+          <div id="sv-instances" role="group" aria-labelledby="sv-list-title"></div>
+        </aside>
+      <section id="sv-main" class="sv-workspace" aria-labelledby="sv-title">
+        <div class="sv-overview">
+          <div class="sv-head">
+            <div class="sv-server-name"><span class="sv-mark" aria-hidden="true">▤</span><div><h3 id="sv-title"></h3><p class="muted" id="sv-meta"></p></div></div>
+            <span id="sv-state" class="sv-state" data-state="loading" role="status">Consultando estado…</span>
+          </div>
+          <div class="sv-connection">
+            <span class="muted">Dirección local</span><code id="sv-address">—</code>
+            <button id="sv-copy" type="button" class="ghost" disabled>Copiar</button>
+          </div>
+          <div class="sv-actions">
+            <button id="sv-start" type="button" class="primary" disabled>Encender</button>
+            <button id="sv-stop" type="button" disabled>Apagar</button>
+            <button id="sv-folder" type="button" class="ghost">Abrir carpeta</button>
+            <button id="sv-export" type="button" class="ghost" disabled>Exportar .zip</button>
+          </div>
         </div>
-        <div class="seg" id="sv-tabs" role="group" aria-label="Secciones del servidor">
-          <button type="button" data-svt="console" class="active">Consola</button>
-          <button type="button" data-svt="props">Ajustes</button>
-          <button type="button" data-svt="content">Plugins, mods y datapacks</button>
+        <div id="sv-tabs" class="sv-tabs" role="tablist" aria-label="Secciones del servidor">
+          <button id="sv-tab-console" type="button" data-svt="console" class="active" role="tab" aria-selected="true" aria-controls="svt-console">Consola</button>
+          <button id="sv-tab-props" type="button" data-svt="props" role="tab" aria-selected="false" aria-controls="svt-props" tabindex="-1">Ajustes</button>
+          <button id="sv-tab-content" type="button" data-svt="content" role="tab" aria-selected="false" aria-controls="svt-content" tabindex="-1">Contenido</button>
         </div>
-        <div id="svt-console">
-          <pre class="log" id="sv-log" aria-live="polite"></pre>
-          <div class="btn-row"><input id="sv-cmd" type="text" placeholder="Comando (por ejemplo: op TuNick)" autocomplete="off" /><button id="sv-send" type="button">Enviar</button></div>
+        <div id="svt-console" class="sv-panel" role="tabpanel" aria-labelledby="sv-tab-console">
+          <div class="sv-panel-head"><h4>Registro del servidor</h4><label class="sv-follow"><input id="sv-follow" type="checkbox" checked /> Seguir nuevas líneas</label></div>
+          <pre class="log" id="sv-log" aria-label="Registro del servidor" tabindex="0"></pre>
+          <form class="sv-command" id="sv-command"><input id="sv-cmd" type="text" aria-label="Comando del servidor" placeholder="Enciende el servidor para enviar comandos" autocomplete="off" disabled /><button id="sv-send" type="submit" disabled>Enviar</button></form>
         </div>
-        <div id="svt-props" hidden>
+        <div id="svt-props" class="sv-panel" role="tabpanel" aria-labelledby="sv-tab-props" hidden>
+          <div class="sv-panel-head"><h4>Configuración</h4><p class="muted">Los cambios se aplican al volver a encender.</p></div>
           <div id="sv-props" class="sv-props"></div>
-          <div class="btn-row"><button id="sv-props-save" type="button" class="primary">Guardar ajustes</button></div>
-          <p class="muted">Se aplican la próxima vez que enciendas el servidor.</p>
+          <div class="sv-actions"><button id="sv-props-save" type="button" class="primary" disabled>Guardar ajustes</button></div>
+          <section class="sv-danger" aria-labelledby="sv-delete-title">
+            <div><h4 id="sv-delete-title">Eliminar servidor</h4><p class="muted">Se borran el mundo y sus archivos de este equipo.</p></div>
+            <button id="sv-delete" type="button" class="danger-btn" disabled>Eliminar servidor</button>
+          </section>
         </div>
-        <div id="svt-content" hidden>
-          <div id="sv-nova-box" hidden><h4>Plugins de Nova PX</h4><div id="sv-nova" class="sv-list"></div></div>
-          <div class="btn-row"><select id="sv-kind"></select><input id="sv-q" type="search" placeholder="Buscar plugins, mods o datapacks…" /><button id="sv-search" type="button">Buscar</button></div>
-          <div id="sv-results" class="sv-list"></div>
+        <div id="svt-content" class="sv-panel" role="tabpanel" aria-labelledby="sv-tab-content" hidden>
           <h4>Instalado</h4>
           <div id="sv-installed" class="sv-list"></div>
+          <div id="sv-nova-box" hidden><h4>Plugins de Nova PX</h4><div id="sv-nova" class="sv-list"></div></div>
+          <h4>Explorar contenido</h4>
+          <form class="sv-search" id="sv-search-form"><select id="sv-kind" aria-label="Tipo de contenido"></select><input id="sv-q" type="search" aria-label="Buscar contenido" placeholder="Buscar por nombre…" /><button id="sv-search" type="submit">Buscar</button></form>
+          <div id="sv-results" class="sv-list"></div>
         </div>
       </section>
+      </div>
     </section>
 
     <!-- SKINS -->
@@ -1613,28 +1661,18 @@
         <fieldset>
           <legend>Apariencia</legend>
           <div class="field theme-gallery-field">
-            <div class="theme-gallery-head"><div><label>Tema y estilo visual</label><p class="muted">Personaliza Nova PX con una apariencia que vaya contigo. Los cambios se aplican al instante.</p></div><span id="theme-count" class="theme-count">18 temas</span></div>
-            <div class="theme-tools"><label class="theme-search-wrap"><span aria-hidden="true">⌕</span><input id="theme-search" type="search" placeholder="Buscar tema…" autocomplete="off" aria-label="Buscar tema" /></label><div class="theme-filters" id="theme-filters" role="group" aria-label="Filtrar temas"><button type="button" class="theme-filter active" data-theme-filter="all" aria-pressed="true">Todos</button><button type="button" class="theme-filter" data-theme-filter="nova" aria-pressed="false">Nova</button><button type="button" class="theme-filter" data-theme-filter="minimal" aria-pressed="false">Minimalistas</button><button type="button" class="theme-filter" data-theme-filter="creative" aria-pressed="false">Creativos</button><button type="button" class="theme-filter" data-theme-filter="retro" aria-pressed="false">Retro</button></div></div>
+            <div class="theme-gallery-head"><div><label>Tema y estilo visual</label><p class="muted">Elige un tema. Puedes ajustar el color de acento debajo.</p></div><span id="theme-count" class="theme-count">8 temas</span></div>
+            <div class="theme-tools"><label class="theme-search-wrap"><span aria-hidden="true">⌕</span><input id="theme-search" type="search" placeholder="Buscar tema…" autocomplete="off" aria-label="Buscar tema" /></label><div class="theme-filters" id="theme-filters" role="group" aria-label="Filtrar temas"><button type="button" class="theme-filter active" data-theme-filter="all" aria-pressed="true">Todos</button><button type="button" class="theme-filter" data-theme-filter="nova" aria-pressed="false">Nova</button><button type="button" class="theme-filter" data-theme-filter="minimal" aria-pressed="false">Minimalistas</button><button type="button" class="theme-filter" data-theme-filter="creative" aria-pressed="false">Creativos</button></div></div>
             <p id="theme-empty" class="theme-empty" hidden>No encontramos temas con ese nombre. Prueba otra búsqueda.</p>
             <div class="theme-cards" id="theme-seg" role="group" aria-label="Tema">
-              <button type="button" data-theme-value="dark" data-theme-category="minimal" aria-pressed="false" class="theme-card"><span class="tc-prev tc-dark"><i></i><b></b><b></b></span><span class="tc-name">Oscuro</span></button>
-              <button type="button" data-theme-value="light" data-theme-category="minimal" aria-pressed="false" class="theme-card"><span class="tc-prev tc-light"><i></i><b></b><b></b></span><span class="tc-name">Claro</span></button>
-              <button type="button" data-theme-value="nova" data-theme-category="nova" aria-pressed="false" class="theme-card"><span class="tc-prev tc-nova"><i></i><b></b><b></b></span><span class="tc-name">Nova Neón</span></button>
-              <button type="button" data-theme-value="oled" data-theme-category="minimal" aria-pressed="false" class="theme-card"><span class="tc-prev tc-oled"><i></i><b></b><b></b></span><span class="tc-name">OLED (negro puro)</span></button>
-              <button type="button" data-theme-value="catppuccin" data-theme-category="creative" aria-pressed="false" data-accent="#cba6f7" class="theme-card"><span class="tc-prev tc-catppuccin"><i></i><b></b><b></b></span><span class="tc-name">Catppuccin</span></button>
-              <button type="button" data-theme-value="tokyonight" data-theme-category="creative" aria-pressed="false" data-accent="#7aa2f7" class="theme-card"><span class="tc-prev tc-tokyonight"><i></i><b></b><b></b></span><span class="tc-name">Tokyo Night</span></button>
-              <button type="button" data-theme-value="dracula" data-theme-category="creative" aria-pressed="false" data-accent="#bd93f9" class="theme-card"><span class="tc-prev tc-dracula"><i></i><b></b><b></b></span><span class="tc-name">Dracula</span></button>
-              <button type="button" data-theme-value="rosepine" data-theme-category="creative" aria-pressed="false" data-accent="#ebbcba" class="theme-card"><span class="tc-prev tc-rosepine"><i></i><b></b><b></b></span><span class="tc-name">Rosé Pine</span></button>
-              <button type="button" data-theme-value="synthwave" data-theme-category="creative" aria-pressed="false" data-accent="#ff2fb9" class="theme-card"><span class="tc-prev tc-synthwave"><i></i><b></b><b></b></span><span class="tc-name">Synthwave</span></button>
-              <button type="button" data-theme-value="cyberpunk" data-theme-category="creative" aria-pressed="false" data-accent="#fcee0a" class="theme-card"><span class="tc-prev tc-cyberpunk"><i></i><b></b><b></b></span><span class="tc-name">Cyberpunk</span></button>
-              <button type="button" data-theme-value="sakura" data-theme-category="creative" aria-pressed="false" data-accent="#e0679a" class="theme-card"><span class="tc-prev tc-sakura"><i></i><b></b><b></b></span><span class="tc-name">Sakura</span></button>
-              <button type="button" data-theme-value="deepdark" data-theme-category="creative" aria-pressed="false" data-accent="#2ee6d6" class="theme-card"><span class="tc-prev tc-deepdark"><i></i><b></b><b></b></span><span class="tc-name">Deep Dark</span></button>
-              <button type="button" data-theme-value="nether" data-theme-category="creative" aria-pressed="false" data-accent="#ff6a2b" class="theme-card"><span class="tc-prev tc-nether"><i></i><b></b><b></b></span><span class="tc-name">Nether</span></button>
-              <button type="button" data-theme-value="end" data-theme-category="creative" aria-pressed="false" data-accent="#b86bff" class="theme-card"><span class="tc-prev tc-end"><i></i><b></b><b></b></span><span class="tc-name">The End</span></button>
-              <button type="button" data-theme-value="eclipse" data-theme-category="nova" aria-pressed="false" data-accent="#e8334a" class="theme-card"><span class="tc-prev tc-eclipse"><i></i><b></b><b></b></span><span class="tc-name">Nova Eclipse</span></button>
-              <button type="button" data-theme-value="vicesunset" data-theme-category="creative" aria-pressed="false" data-accent="#ff3d8b" class="theme-card"><span class="tc-prev tc-vicesunset"><i></i><b></b><b></b></span><span class="tc-name">Vice Sunset</span></button>
-              <button type="button" data-theme-value="xp" data-theme-category="retro" aria-pressed="false" data-accent="#245edb" class="theme-card"><span class="tc-prev tc-xp"><i></i><b></b><b></b></span><span class="tc-name">Windows XP</span></button>
-              <button type="button" data-theme-value="win7" data-theme-category="retro" aria-pressed="false" data-accent="#3b9be0" class="theme-card"><span class="tc-prev tc-win7"><i></i><b></b><b></b></span><span class="tc-name">Windows 7 Aero</span></button>
+              <button type="button" data-theme-value="nova" data-theme-category="nova" aria-pressed="false" data-accent="#35d6ff" class="theme-card"><span class="tc-prev tc-nova" aria-hidden="true"><i></i><b></b><b></b></span><span class="tc-name">Nova Neón</span><small class="tc-description">Cian y violeta</small></button>
+              <button type="button" data-theme-value="dark" data-theme-category="minimal" aria-pressed="false" data-accent="#7ca8ed" class="theme-card"><span class="tc-prev tc-dark" aria-hidden="true"><i></i><b></b><b></b></span><span class="tc-name">Oscuro</span><small class="tc-description">Grafito y azul frío</small></button>
+              <button type="button" data-theme-value="light" data-theme-category="minimal" aria-pressed="false" data-accent="#3979c9" class="theme-card"><span class="tc-prev tc-light" aria-hidden="true"><i></i><b></b><b></b></span><span class="tc-name">Claro</span><small class="tc-description">Marfil y azul</small></button>
+              <button type="button" data-theme-value="oled" data-theme-category="minimal" aria-pressed="false" data-accent="#77e6c6" class="theme-card"><span class="tc-prev tc-oled" aria-hidden="true"><i></i><b></b><b></b></span><span class="tc-name">OLED (negro puro)</span><small class="tc-description">Negro y contraste alto</small></button>
+              <button type="button" data-theme-value="tokyonight" data-theme-category="creative" aria-pressed="false" data-accent="#7aa2f7" class="theme-card"><span class="tc-prev tc-tokyonight" aria-hidden="true"><i></i><b></b><b></b></span><span class="tc-name">Tokyo Night</span><small class="tc-description">Azules nocturnos</small></button>
+              <button type="button" data-theme-value="sakura" data-theme-category="creative" aria-pressed="false" data-accent="#e0679a" class="theme-card"><span class="tc-prev tc-sakura" aria-hidden="true"><i></i><b></b><b></b></span><span class="tc-name">Sakura</span><small class="tc-description">Rosa suave y ciruela</small></button>
+              <button type="button" data-theme-value="nether" data-theme-category="creative" aria-pressed="false" data-accent="#ff6a2b" class="theme-card"><span class="tc-prev tc-nether" aria-hidden="true"><i></i><b></b><b></b></span><span class="tc-name">Nether</span><small class="tc-description">Rojo volcánico y brasa</small></button>
+              <button type="button" data-theme-value="end" data-theme-category="creative" aria-pressed="false" data-accent="#b86bff" class="theme-card"><span class="tc-prev tc-end" aria-hidden="true"><i></i><b></b><b></b></span><span class="tc-name">The End</span><small class="tc-description">Violeta y amatista</small></button>
             </div>
           </div>
           <div class="field">

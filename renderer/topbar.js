@@ -71,9 +71,13 @@
   btnBell.type = 'button'; btnBell.title = 'Avisos'; btnBell.setAttribute('aria-label', 'Avisos'); btnBell.innerHTML = ICON.bell;
   const dot = mk('i', 'top-badge'); dot.hidden = true; btnBell.append(dot);
   const chip = mk('button', 'top-acct'); chip.type = 'button'; chip.title = 'Tu cuenta';
+  chip.setAttribute('aria-label', 'Tu cuenta');
+  const accountIcon = mk('span', 'top-acct-icon');
+  accountIcon.setAttribute('aria-hidden', 'true');
+  accountIcon.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0114 0v2"/></svg>';
   const av = mk('img'); av.alt = ''; av.width = 22; av.height = 22; av.hidden = true;
   const nm = mk('span', '', 'Iniciar sesión');
-  chip.append(av, nm);
+  chip.append(accountIcon, av, nm);
   right.prepend(chip);
   right.prepend(btnHelp);
   right.prepend(btnBell);
@@ -82,8 +86,19 @@
   function paintAcct() {
     const n = $('chip-name'), a = $('chip-avatar');
     nm.textContent = n ? n.textContent : 'Iniciar sesión';
-    if (a && !a.hidden && a.src) { av.src = a.src; av.hidden = false; } else av.hidden = true;
+    if (a && !a.hidden && a.getAttribute('src')) {
+      if (av.src !== a.src) {
+        av.hidden = true;
+        av.src = a.src;
+      }
+    } else {
+      av.hidden = true;
+      av.removeAttribute('src');
+    }
+    accountIcon.hidden = !av.hidden;
   }
+  av.addEventListener('load', () => { av.hidden = false; accountIcon.hidden = true; });
+  av.addEventListener('error', () => { av.hidden = true; accountIcon.hidden = false; });
   const sess = $('chip-name');
   if (sess) new MutationObserver(paintAcct).observe(sess, { childList: true, characterData: true, subtree: true });
   const avSrc = $('chip-avatar');
@@ -92,20 +107,35 @@
 
   /* ---- menús desplegables ---- */
   let pop = null;
-  function closePop() { if (pop) { pop.remove(); pop = null; } }
+  let popAnchor = null;
+  for (const button of [btnBell, btnHelp, chip]) button.setAttribute('aria-expanded', 'false');
+  function closePop(restoreFocus = false) {
+    if (!pop) return;
+    pop.remove();
+    pop = null;
+    popAnchor.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) popAnchor.focus();
+    popAnchor = null;
+  }
   function openPop(anchor, build) {
-    const was = pop && pop.dataset.for === anchor.title;
+    const was = popAnchor === anchor;
     closePop();
     if (was) return;
-    pop = mk('div', 'top-pop'); pop.dataset.for = anchor.title;
+    pop = mk('div', 'top-pop');
+    pop.setAttribute('role', 'group');
+    pop.setAttribute('aria-label', anchor.title);
+    popAnchor = anchor;
+    anchor.setAttribute('aria-expanded', 'true');
     build(pop);
     document.body.append(pop);
     const r = anchor.getBoundingClientRect();
     pop.style.top = `${r.bottom + 8}px`;
-    pop.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+    pop.style.left = `${Math.max(8, Math.min(r.right - pop.offsetWidth, window.innerWidth - pop.offsetWidth - 8))}px`;
+    pop.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
   }
   document.addEventListener('mousedown', (e) => { if (pop && !pop.contains(e.target) && !e.target.closest('.top-ico, .top-acct')) closePop(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop(true); });
+  window.addEventListener('resize', () => closePop());
 
   btnBell.addEventListener('click', () => {
     openPop(btnBell, (p) => {
@@ -187,11 +217,37 @@
     if ($('qs-back')) return;
     const back = mk('div', 'qs-back'); back.id = 'qs-back';
     const box = mk('div', 'qs-box');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', 'Búsqueda rápida');
     const inp = mk('input'); inp.type = 'text'; inp.placeholder = 'Buscar páginas, ajustes o modpacks…'; inp.setAttribute('aria-label', 'Buscar');
     const list = mk('div', 'qs-list');
+    const previousFocus = document.activeElement;
+    const shell = document.querySelector('.shell');
+    const wasInert = shell.inert;
+    function close() {
+      back.remove();
+      shell.inert = wasInert;
+      previousFocus?.focus({ preventScroll: true });
+    }
+    back.addEventListener('mousedown', (e) => { if (e.target === back) close(); });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        close();
+      }
+      if (e.key !== 'Tab') return;
+      const controls = [inp, ...list.querySelectorAll('button')];
+      if (document.activeElement !== (e.shiftKey ? controls[0] : controls.at(-1))) return;
+      e.preventDefault();
+      (e.shiftKey ? controls.at(-1) : controls[0]).focus();
+    });
     box.append(inp, list); back.append(box); document.body.append(back);
+    shell.inert = true;
+    inp.focus();
     let packs = [];
     try { packs = await window.api.modpackInstalled(); } catch {}
+    if (!back.isConnected) return;
     const items = [];
     for (const [tab, t] of Object.entries(PAGE_TITLES)) {
       if (tab === 'mods') continue;
@@ -199,7 +255,7 @@
       if (btn && btn.hidden) continue;
       items.push({ label: t[0], hint: t[1], run: () => goTo(tab) });
     }
-    for (const p of packs) items.push({ label: p.title, hint: `Modpack · Minecraft ${p.mcVersion}`, run: () => { goTo('modpacks'); } });
+    for (const p of packs) items.push({ label: p.title, hint: `Modpack · Minecraft ${p.mcVersion}`, run: () => { goTo('modpacks'); openDetail(p); } });
     // Las secciones internas de Ajustes también se pueden abrir desde la búsqueda global.
     for (const section of document.querySelectorAll('#page-settings .set-item')) {
       if (section.hidden) continue;
@@ -224,17 +280,14 @@
       }));
       if (!shown.length) list.append(mk('p', 'muted', 'Nada coincide.'));
     }
-    const close = () => back.remove();
     function run(i) { close(); i.run(); }
     inp.addEventListener('input', () => { sel = 0; paint(); });
     inp.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, shown.length - 1); paint(); e.preventDefault(); }
+      if (e.key === 'ArrowDown') { sel = Math.max(0, Math.min(sel + 1, shown.length - 1)); paint(); e.preventDefault(); }
       else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); paint(); e.preventDefault(); }
       else if (e.key === 'Enter' && shown[sel]) { e.preventDefault(); run(shown[sel]); } // sin esto, el Enter pulsaba el botón que recibe el foco al abrir Ajustes
-      else if (e.key === 'Escape') close();
     });
-    back.addEventListener('mousedown', (e) => { if (e.target === back) close(); });
-    paint(); inp.focus();
+    paint();
   }
   btnSearch.addEventListener('click', openSearch);
   document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); } });

@@ -362,10 +362,14 @@ $('mp-go-discover').addEventListener('click', async () => {
 /* --- barra lateral compacta (solo iconos) --- */
 (function rail() {
   const root = document.documentElement;
+  const toggle = $('rail-toggle');
   try { root.classList.toggle('rail', localStorage.getItem('novapx-rail') === '1'); } catch {}
+  const syncToggle = () => toggle.setAttribute('aria-pressed', String(root.classList.contains('rail')));
+  syncToggle();
   document.querySelectorAll('.tab-btn').forEach((b) => { const l = b.querySelector('.nav-label'); if (l) b.title = l.textContent; });
-  $('rail-toggle').addEventListener('click', () => {
+  toggle.addEventListener('click', () => {
     const on = root.classList.toggle('rail');
+    syncToggle();
     try { localStorage.setItem('novapx-rail', on ? '1' : '0'); } catch {}
   });
 })();
@@ -639,6 +643,7 @@ async function searchLoose(reset) {
   if (reset) { mp.offset = 0; grid.replaceChildren(); }
   $('mp-more').hidden = true;
   $('mp-reco').hidden = true;
+  grid.setAttribute('aria-busy', 'true');
   note.textContent = 'Buscando…';
   try {
     const r = await window.api.contentSearch({ type: mp.dType, query: mp.query, offset: mp.offset, loader: mp.dType === 'mod' ? (mp.fLoader || '') : '', mc: mp.fMc || '', sort: mp.fSort || '' });
@@ -661,6 +666,8 @@ async function searchLoose(reset) {
     $('mp-more').hidden = mp.offset >= mp.total || !r.items.length;
   } catch (err) {
     if (seq === mp.seq) note.textContent = `No se pudo buscar: ${cleanError(err)}`;
+  } finally {
+    if (seq === mp.seq) grid.setAttribute('aria-busy', 'false');
   }
 }
 

@@ -1,6 +1,7 @@
 /* Prueba de arranque de la interfaz: abre la pantalla con datos simulados, recorre todas las pestañas y falla si
    aparece cualquier error de JavaScript. Necesita Playwright (npm i -g playwright && npx playwright install chromium). */
 const path = require('path');
+const { pathToFileURL } = require('url');
 let chromium;
 try { ({ chromium } = require('playwright')); } catch {
   // En CI (SMOKE_OBLIGATORIO=1) omitirla sería un falso verde: falla.
@@ -11,30 +12,124 @@ try { ({ chromium } = require('playwright')); } catch {
 (async () => {
   const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
   const browser = await chromium.launch(proxy ? { proxy: { server: proxy } } : {});
-  const page = await (await browser.newContext({ viewport: { width: 1300, height: 800 }, ignoreHTTPSErrors: true })).newPage();
+  const page = await (await browser.newContext({ viewport: { width: 1300, height: 800 }, ignoreHTTPSErrors: true, reducedMotion: 'reduce' })).newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message).split('\n').slice(0, 2).join(' | ')));
+  const preview = process.env.NOVA_UI_PREVIEW_DIR;
+  const capture = async (name) => {
+    if (preview) await page.screenshot({ path: path.join(preview, name + '.png'), animations: 'disabled' });
+  };
   await page.addInitScript(() => {
     localStorage.setItem('px.pet.born', '1');
     const base = {
       getConfig: { version: '1.0.0', launcherName: 'Nova PX - Event Launcher', events: [], mods: [], server: { name: 'Servidor', host: 'play.example.com' }, links: {} },
-      getSettings: { intro: false, welcomed: true, onboarded: true, theme: 'nova' },
+      getSettings: { intro: false, welcomed: true, onboarded: true, theme: 'nova', season: 'off' },
+      modpackInstalled: [
+        { id: 'cumbres', title: 'Cumbres de obsidiana', mcVersion: '1.21.1', lastPlayedAt: new Date().toISOString(), loader: { type: 'fabric' }, provider: 'custom', preset: 'nova' },
+        { id: 'survival', title: 'Supervivencia clásica', mcVersion: '1.20.1', provider: 'imported', loader: { type: 'forge' } },
+        { id: 'construccion', title: 'Taller de construcción', mcVersion: '26.2', provider: 'copy', loader: { type: 'vanilla' } }
+      ],
+      modpackProviders: { modrinth: true, curseforge: true, ftb: true },
+      modpackSearch: { total: 1, items: [{ id: 'exploracion', title: 'Exploración cooperativa', author: 'Equipo de prueba', downloads: 6300, summary: 'Un modpack para recorrer el mundo con amigos.', provider: 'modrinth' }] },
+      instanceContent: { offline: true, items: [
+        { type: 'mod', name: 'Sodium', file: 'sodium.jar', size: 1604500, version: '0.6.13', enabled: true },
+        { type: 'resourcepack', name: 'Texturas Nova', file: 'nova.zip', size: 37000, enabled: true }
+      ] },
+      srvAllowed: true,
+      srvList: [
+        { id: 'redstone', name: 'Laboratorio Redstone', type: 'paper', mc: '1.21.1', ramGb: 4, running: true, eula: true },
+        { id: 'fabric', name: 'Pruebas de Fabric', type: 'fabric', mc: '1.20.1', ramGb: 6, running: false, eula: true }
+      ],
+      srvTypes: [
+        { id: 'paper', label: 'Paper', content: [{ id: 'plugin', label: 'Plugins' }] },
+        { id: 'fabric', label: 'Fabric', content: [{ id: 'mod', label: 'Mods' }] }
+      ],
+      srvVersions: ['1.21.1', '1.20.1'],
+      srvPluginsList: { plugins: [] },
+      modpackMcVersions: ['26.3', '26.2', '26.1', '1.21.4', '1.21.1', '1.21', '1.20.1', '1.8.9'],
+      mcVersionMeta: { versions: { '26.3': { type: 'release', time: '2026-09-15T00:00:00Z' } } },
+      mojangVersionArt: {
+        '26.3': { image: 'https://launchercontent.mojang.com/v2/images/dappledcamp540x540.jpg', source: 'mojang' },
+        '26.2': { image: 'https://launchercontent.mojang.com/v2/images/26.2540x540.jpg', source: 'mojang' },
+        '26.1': { image: 'https://launchercontent.mojang.com/v2/images/26.1540x540.jpg', source: 'mojang' },
+        '1.21.4': { image: 'https://launchercontent.mojang.com/v2/images/1.21.4540x540.jpg', source: 'mojang' },
+        '1.21.1': { image: 'https://launchercontent.mojang.com/v2/images/1.21.1540x540.jpg', source: 'mojang' },
+        '1.20.1': { image: 'https://launchercontent.mojang.com/v2/images/5GW9TGsMULr7xEsDrhxS3n1.20.1.jpeg', source: 'mojang' }
+      },
       appState: { session: { name: 'Jugador', mode: 'offline', id: 'x' }, log: [] },
       systemInfo: { totalRamGb: 16, freeRamGb: 9, cpus: 8, platform: 'win32' }
     };
     window.api = new Proxy({}, { get: (t, k) => {
       if (k in base) return async () => base[k];
+      if (k === 'getData') return async (name) => name === 'manifest' ? {
+        event: { name: 'La frontera del End', status: 'active' }, minecraftVersion: '1.21.1', loader: { type: 'fabric' }, mods: []
+      } : [];
+      if (k === 'srvLog') return async (id) => id === 'redstone'
+        ? { running: true, lines: ['[Server thread/INFO]: Starting Minecraft server 1.21.1', '[Server thread/INFO]: Preparing level «world»', '[Server thread/INFO]: Done (2.14s)! For help, type "help"'] }
+        : { running: false, lines: [] };
+      if (k === 'srvPropsGet') return async (id) => ({ 'server-port': id === 'redstone' ? 25580 : 25565 });
       if (String(k).startsWith('on')) return () => () => {};
       return async () => [];
     } });
   });
-  await page.goto('file://' + path.join(__dirname, '..', 'renderer', 'index.html'));
+  if (!preview) await page.route('https://launchercontent.mojang.com/v2/images/**', (route) => route.fulfill({
+    path: path.join(__dirname, '..', 'renderer', 'images', 'nova-client-cover.jpg'), contentType: 'image/jpeg'
+  }));
+  const renderer = (name) => pathToFileURL(path.join(__dirname, '..', 'renderer', name)).href;
+  await page.goto(renderer('index.html'));
   await page.waitForSelector('.tab-btn', { timeout: 15000 }).catch(() => errors.push('La pantalla principal no llegó a cargar.'));
   await page.waitForTimeout(1500);
+  await page.locator('#lp-pack-title').filter({ hasText: 'Cumbres de obsidiana' }).waitFor({ timeout: 5000 });
+  await capture('nova-inicio');
   const tabs = await page.$$eval('.tab-btn[data-tab]', (bs) => bs.filter((b) => !b.hidden).map((b) => b.dataset.tab));
   for (const t of tabs) {
-    await page.click(`.tab-btn[data-tab="${t}"]`).catch(() => {});
+    await page.click(`.tab-btn[data-tab="${t}"]`, { timeout: 3000 }).catch(() => errors.push(`No se pudo abrir la pestaña ${t}.`));
     await page.waitForTimeout(250);
+    if (t === 'modpacks') {
+      const library = page.locator('#mp-view-library');
+      const card = library.locator('[data-pack="cumbres"]');
+      await card.waitFor({ timeout: 5000 });
+      await capture('nova-biblioteca');
+      await library.getByRole('button', { name: 'Lista', exact: true }).click();
+      if (await library.locator('.mp-grid').getAttribute('data-view') !== 'list') errors.push('La biblioteca no cambia a lista.');
+      await library.getByRole('searchbox').fill('clasica');
+      if (await library.locator('[data-pack]').count() !== 1 || !await library.locator('[data-pack="survival"]').count()) errors.push('La búsqueda de la biblioteca no reconoce títulos sin tilde.');
+      await library.getByRole('searchbox').fill('');
+      await card.getByRole('button', { name: /Más acciones/ }).click();
+      await page.getByRole('menuitem', { name: 'Fijar arriba' }).click();
+      await library.getByRole('button', { name: 'Fijados', exact: true }).click();
+      if (await library.locator('[data-pack]').count() !== 1) errors.push('El filtro de fijados no funciona.');
+      await library.getByRole('button', { name: 'Todos', exact: true }).click();
+      await card.getByRole('button', { name: 'Cumbres de obsidiana', exact: true }).click();
+      await page.locator('#mp-content-list').getByText('Sodium', { exact: true }).waitFor({ timeout: 5000 });
+      await capture('nova-instancia-modpack');
+      await page.getByRole('tab', { name: 'Contenido' }).focus();
+      await page.keyboard.press('ArrowRight');
+      if (!await page.getByRole('tabpanel', { name: 'Archivos' }).isVisible()) errors.push('La ficha de instancia no cambia de pestaña con el teclado.');
+      await page.locator('#mp-detail-back').click();
+      await library.getByRole('button', { name: 'Cuadrícula', exact: true }).click();
+      await library.getByRole('button', { name: 'Explorar modpacks' }).click();
+      await page.locator('#mp-results').getByText('Exploración cooperativa').waitFor({ timeout: 5000 });
+      await capture('nova-catalogo-modpacks');
+      await page.locator('#mp-back-lib').click();
+    }
+    if (t === 'event') await capture('nova-evento');
+    if (t === 'versions') {
+      await page.locator('#vr-src').selectOption('vanilla');
+      await page.locator('#vr-grid [data-series="1.21"]').click();
+      await page.locator('#vr-ver').selectOption('1.21.1');
+      const a = await page.locator('#vr-art img').getAttribute('src', { timeout: 4000 }).catch(() => '');
+      await page.locator('#vr-ver').selectOption('1.21.4');
+      const b = await page.locator('#vr-art img').getAttribute('src', { timeout: 4000 }).catch(() => '');
+      if (!preview && (!a?.endsWith('/1.21.1540x540.jpg') || !b?.endsWith('/1.21.4540x540.jpg'))) errors.push('La portada no coincide con la versión exacta.');
+      if (!await page.locator('#vr-title').filter({ hasText: 'Minecraft 1.21.4' }).isVisible()) errors.push('La ficha no muestra la versión exacta.');
+      await capture('nova-versiones');
+      await page.getByRole('button', { name: 'Lista', exact: true }).click();
+      if (await page.locator('#vr-grid').getAttribute('data-view') !== 'list') errors.push('No cambia a vista de lista.');
+      await page.locator('#vr-grid [data-series="1.8"]').click();
+      if (await page.locator('#vr-art img').count()) errors.push('Se mostró una portada sustituta para 1.8.9.');
+      await page.getByRole('button', { name: 'Cuadrícula', exact: true }).click();
+    }
     if (t === 'settings') {
       // Ajustes es una ventana superpuesta: debe abrirse por encima de todo (barra lateral incluida) y cerrarse con Esc.
       const cubre = await page.evaluate(() => {
@@ -45,16 +140,82 @@ try { ({ chromium } = require('playwright')); } catch {
         return r.width >= window.innerWidth - 1 && r.height >= window.innerHeight - 1 && o.contains(top) ? 'ok' : 'no cubre la ventana';
       });
       if (cubre !== 'ok') errors.push(`Ajustes superpuesto: ${cubre}.`);
+      await page.keyboard.press('Shift+Tab');
+      if (!await page.locator('#page-settings :focus').count()) errors.push('El foco salió de Ajustes.');
+      await capture('nova-ajustes');
+      await page.locator('#page-settings .set-item[data-sec="Apariencia"]').click();
+      if (await page.locator('#theme-seg .theme-card').count() !== 8) errors.push('La galería debe tener ocho temas.');
+      await capture('nova-galeria-temas');
       await page.keyboard.press('Escape');
       await page.waitForTimeout(150);
       if (await page.evaluate(() => document.getElementById('page-settings').classList.contains('open'))) errors.push('Ajustes no se cierra con Esc.');
     }
   }
+  await page.setViewportSize({ width: 940, height: 620 });
+  await page.waitForFunction(() => document.querySelector('.sidebar').getBoundingClientRect().width <= 76, undefined, { timeout: 5000 });
+  if ((await page.locator('.sidebar').boundingBox()).width > 76) errors.push('La barra compacta reserva más espacio del necesario.');
+  if (!await page.locator('.top-acct :is(img, .top-acct-icon):visible').count()) errors.push('El botón de cuenta no tiene un icono visible.');
+  await page.locator('#nav-servers').click({ timeout: 6000 });
+  await page.locator('#sv-address').filter({ hasText: 'localhost:25580' }).waitFor({ timeout: 4000 });
+  if (await page.locator('#sv-stop').isDisabled()) errors.push('El servidor activo no se puede apagar.');
+  await capture('nova-servidores');
+  await page.getByRole('button', { name: /Pruebas de Fabric/ }).click();
+  await page.locator('#sv-address').filter({ hasText: 'localhost:25565' }).waitFor({ timeout: 4000 });
+  if (!await page.locator('#sv-send').isDisabled()) errors.push('La consola admite comandos con el servidor apagado.');
+  await page.getByRole('tab', { name: 'Consola' }).focus();
+  await page.keyboard.press('ArrowRight');
+  if (!await page.getByRole('tabpanel', { name: 'Ajustes' }).isVisible()) errors.push('No se puede cambiar de sección del servidor con el teclado.');
+  await page.locator('#sv-new').click();
+  await page.getByRole('dialog', { name: 'Nuevo servidor' }).waitFor({ timeout: 4000 });
+  await capture('nova-nuevo-servidor');
+  await page.keyboard.press('Escape');
+  if (await page.getByRole('dialog', { name: 'Nuevo servidor' }).count()) errors.push('Nuevo servidor no se cerró con Escape.');
+  await page.locator('.tab-btn[data-tab="modpacks"]').click();
+  await page.locator('#mp-new-profile').click();
+  await page.locator('#np-modal[open]').waitFor({ timeout: 4000 });
+  await capture('nova-perfil');
+  await page.keyboard.press('Escape');
+  const dialogs = await page.evaluate(() => {
+    const failures = [];
+    for (const modal of document.querySelectorAll('dialog')) {
+      const owner = modal.closest('.page');
+      const inactive = owner && !owner.classList.contains('active');
+      if (inactive) owner.classList.add('active');
+      if (!modal.open) modal.showModal();
+      const rect = modal.getBoundingClientRect();
+      if (!rect.width || !rect.height || rect.left < 0 || rect.top < 0
+        || rect.right > innerWidth + 1 || rect.bottom > innerHeight + 1) failures.push(modal.id || modal.getAttribute('aria-label') || modal.className);
+      modal.close();
+      if (inactive) owner.classList.remove('active');
+    }
+    return { total: document.querySelectorAll('dialog').length, failures };
+  });
+  if (dialogs.failures.length) errors.push(`Diálogos fuera de ventana: ${dialogs.failures.join(', ')}.`);
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('dialog', { name: 'Búsqueda rápida' });
+  await search.getByRole('textbox').fill('Cumbres de obsidiana');
+  await search.getByRole('button', { name: /Cumbres de obsidiana/ }).waitFor({ timeout: 4000 });
+  await page.keyboard.press('Enter');
+  if (!await page.locator('#mp-view-detail').isVisible()) errors.push('La búsqueda no abre la instancia seleccionada.');
+  await page.getByRole('button', { name: 'Avisos', exact: true }).click();
+  if (!await page.getByRole('group', { name: 'Avisos' }).isVisible()) errors.push('No se abrió el centro de avisos.');
+  await page.keyboard.press('Escape');
+  await page.locator('.tab-btn[data-tab="home"]').click();
+  if (!await page.getByRole('navigation', { name: 'Accesos directos' }).isVisible()) errors.push('Los accesos de Inicio no son visibles.');
+  if (await page.locator('.tab-btn[aria-current="page"]').getAttribute('data-tab') !== 'home') errors.push('La navegación no identifica la página activa.');
+  await capture('nova-ventana-compacta');
   // Pexy está desactivado desde la 1.2.1: no debe quedar ni su botón ni su ventana ni su globo.
   const pexy = await page.evaluate(() => ['#pet-chip', '#pet-bubble', '#pet-hit', 'dialog.pl-care', '#fun-pet'].filter((q) => document.querySelector(q)).concat(window.NovaMascot ? ['NovaMascot'] : []));
   if (pexy.length) errors.push('Quedan restos de Pexy: ' + pexy.join(', ') + '.');
+  const overlay = await browser.newPage({ viewport: { width: 260, height: 190 }, reducedMotion: 'reduce' });
+  await overlay.addInitScript(() => {
+    window.ov = { onUpdate: (update) => update({ text: 'Nova PX · Mensaje de prueba del juego' }) };
+  });
+  await overlay.goto(renderer('overlay.html'));
+  const notice = overlay.getByRole('status');
+  if (!await notice.isVisible() || !(await notice.textContent()).includes('Mensaje de prueba')) errors.push('La ventana flotante no mostró el aviso.');
   await browser.close();
   const uniq = [...new Set(errors)];
   if (uniq.length) { console.error('Prueba de arranque: FALLÓ\n - ' + uniq.join('\n - ')); process.exit(1); }
-  console.log(`Prueba de arranque: OK (${tabs.length} pestañas recorridas, sin errores).`);
+  console.log(`Prueba de arranque: OK (${tabs.length} pestañas, ${dialogs.total} diálogos a 940×620 y ventana flotante).`);
 })();
