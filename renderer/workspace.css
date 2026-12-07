@@ -120,7 +120,16 @@
   border-color: #ffffff28;
   background: #181320 url("images/nova-client-cover.jpg") 68% 54% / cover no-repeat;
 }
-#page-home .launchpad .lp-hero::before { content: none; }
+/* Logotipo NOVA PX en blanco sobre la estrella, por encima del oscurecido y por debajo del texto. */
+#page-home .launchpad .lp-hero::before {
+  content: "";
+  inset: 0;
+  z-index: 0;
+  opacity: 1;
+  filter: drop-shadow(0 0 18px #b48cff8c) drop-shadow(0 6px 10px #0d061ccc);
+  background: url("images/nova-px-logo-blanco.png") right 5% top 13% / min(44%, 520px) auto no-repeat;
+  pointer-events: none;
+}
 #page-home .launchpad .lp-hero::after {
   background: linear-gradient(90deg, #16101ef7 12%, #16101ed4 46%, #16101e2b 100%),
     linear-gradient(0deg, #16101ed8, transparent 55%);
