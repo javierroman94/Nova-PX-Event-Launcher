@@ -58,11 +58,14 @@ function artForVersion(mc, depth = 0) {
   return best ? artForVersion(best.id, 1) : '';
 }
 
-// Imagen de portada de una instancia: la suya o la de su versión de Minecraft (también en perfiles Nova).
+// Portada propia de los perfiles Nova (logo de Nova PX sobre el cielo de Nova Client).
+const NOVA_COVER = 'images/nova-px-portada.jpg';
+// Imagen de portada de una instancia: la suya, la de Nova PX en perfiles Nova o la de su versión de Minecraft.
 function packCover(p) {
   if (!p) return '';
   if (p.icon) return p.icon;
   if (p.emoji) return '';
+  if (p.preset === 'nova') return NOVA_COVER;
   const art = artForVersion(p.mcVersion);
   if (!art) loadVersionArt();
   return art || '';
@@ -71,8 +74,9 @@ function packCover(p) {
 // Icono de una instancia: imagen del modpack, emoji elegido por el jugador, portada de su versión o la inicial del nombre.
 function packIcon(p, cls = 'mod-icon') {
   if (!p.icon && p.emoji) return el('div', `${cls} mod-icon-empty`, p.emoji);
+  if (!p.icon && p.preset === 'nova') return iconEl(NOVA_COVER, p.title, `${cls} mod-icon-art`);
   if (!p.icon) {
-    // Todos los perfiles (también los Nova) usan la portada vanilla de su versión de Minecraft.
+    // Los perfiles sin imagen propia usan la portada vanilla de su versión de Minecraft.
     const art = artForVersion(p.mcVersion);
     if (art) {
       const img = iconEl(art, p.title, `${cls} mod-icon-art`);

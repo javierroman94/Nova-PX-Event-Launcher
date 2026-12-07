@@ -118,13 +118,35 @@
   align-items: end;
   border-radius: var(--workspace-radius);
   border-color: #ffffff28;
-  background: #181320 url("images/nova-client-cover.jpg") 68% 54% / cover no-repeat;
+  /* Fondo de marca dibujado con CSS: degradado, rejilla de píxeles y unas estrellas. */
+  background: radial-gradient(circle at 78% 22%, #ffffff 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 62% 12%, #e9dcff 0 1px, transparent 2px),
+    radial-gradient(circle at 90% 58%, #d6c4ff 0 1px, transparent 2px),
+    radial-gradient(circle at 44% 30%, #cbb8ff 0 1px, transparent 2px),
+    radial-gradient(circle at 70% 78%, #ffffff 0 1px, transparent 2px),
+    radial-gradient(ellipse at 80% 18%, #8b5cf680, transparent 45%),
+    radial-gradient(ellipse at 100% 100%, #22d3ee33, transparent 50%),
+    linear-gradient(#ffffff08 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, #ffffff08 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(135deg, #140f24 0%, #241645 52%, #34205f 100%);
 }
-#page-home .launchpad .lp-hero::before { content: none; }
-#page-home .launchpad .lp-hero::after {
-  background: linear-gradient(90deg, #16101ef7 12%, #16101ed4 46%, #16101e2b 100%),
-    linear-gradient(0deg, #16101ed8, transparent 55%);
+/* Logotipo NOVA PX en blanco sobre la estrella, por encima del oscurecido y por debajo del texto. */
+/* Banner de Nova PX arriba (tercio superior) y la partida en la franja oscura de abajo. */
+#page-home .launchpad .lp-hero { min-height: 0; background: #16101e; }
+#page-home .launchpad .lp-hero::before {
+  content: "";
+  inset: 0 0 auto 0;
+  height: auto;
+  aspect-ratio: 3 / 1;
+  z-index: 0;
+  opacity: 1;
+  filter: none;
+  background: #fff url("images/banner-nova-px.jpg") center / cover no-repeat;
+  -webkit-mask-image: linear-gradient(#000 78%, transparent);
+  mask-image: linear-gradient(#000 78%, transparent);
+  pointer-events: none;
 }
+#page-home .launchpad .lp-hero::after { content: none; }
 #page-home .launchpad .lp-hero .lp-main {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -132,6 +154,7 @@
   gap: clamp(13px, 2vw, 24px);
   width: 100%;
   padding: clamp(19px, 3vw, 35px);
+  padding-top: calc(33.333% - 8px); /* el porcentaje es del ancho: deja libre el banner 3:1 */
   align-items: center;
 }
 #page-home .launchpad .lp-pack-art {
@@ -165,11 +188,12 @@
 .home-shortcuts button:hover { background: var(--raised); border-color: var(--accent); }
 .home-shortcuts button span { color: var(--muted); }
 #page-home .continue h2, #page-home .home-news h2, #page-home .links-hero h2, #page-home .srv-card h2 { margin: 0 0 10px; color: var(--text); font-size: 18px; font-weight: 730; letter-spacing: -.02em; }
-#page-home .tp-shelf { grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr)); gap: 9px; }
+#page-home .continue-list.tp-shelf { grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 10px; }
+#page-home .tp-shelf > .tp-card.tp-first { grid-column: auto; }
 #page-home .tp-card {
   min-height: 110px;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 32px;
+  grid-template-columns: 58px minmax(0, 1fr) 32px;
   grid-template-rows: auto auto;
   grid-template-areas: "art data more" "art data play";
   align-items: center;
@@ -179,7 +203,10 @@
   border-radius: 10px;
   overflow: visible;
 }
-#page-home .tp-card .tp-cover { position: static; grid-area: art; border-radius: 8px; width: 44px; height: 44px; font-size: 20px; transform: none; }
+#page-home .tp-card .tp-cover { position: static; grid-area: art; border-radius: 9px; width: 58px; height: 58px; font-size: 22px; transform: none; object-fit: cover; }
+#page-home .tp-card { min-height: 92px; }
+#page-home .tp-body { display: grid; gap: 3px; }
+#page-home .tp-meta, #page-home .tp-time { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #page-home .tp-shade { display: none; }
 #page-home .tp-body { grid-area: data; padding: 0; }
 #page-home .tp-title { color: var(--text); font-size: 14px; }
@@ -549,4 +576,28 @@ dialog .bm-row:hover { background: var(--workspace-panel); }
   #page-modpacks .mp-detail-actions { margin-left: 0; width: 100%; }
   #page-modpacks .mp-grid[data-view="list"] .mp-card { grid-template-columns: 62px minmax(0, 1fr); }
   #page-modpacks .mp-grid[data-view="list"] .mp-card-actions { grid-column: 1 / -1; border-top: 1px solid var(--line); }
+}
+
+/* Tarjeta del evento sin imagen propia: fondo de Nova PX en lugar de un hueco vacío. */
+#page-home .home-side .home-cover:not(:has(#hc-img:not([hidden]))) {
+  min-height: 176px;
+  background: radial-gradient(circle at 78% 22%, #ffffff 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 62% 12%, #e9dcff 0 1px, transparent 2px),
+    radial-gradient(circle at 90% 58%, #d6c4ff 0 1px, transparent 2px),
+    radial-gradient(circle at 44% 30%, #cbb8ff 0 1px, transparent 2px),
+    radial-gradient(circle at 70% 78%, #ffffff 0 1px, transparent 2px),
+    radial-gradient(ellipse at 80% 18%, #8b5cf680, transparent 45%),
+    radial-gradient(ellipse at 100% 100%, #22d3ee33, transparent 50%),
+    linear-gradient(#ffffff08 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, #ffffff08 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(135deg, #140f24 0%, #241645 52%, #34205f 100%);
+}
+
+/* Estados vacíos dentro de una cuadrícula: ocupan toda la fila, centrados, en vez de una sola celda. */
+:is(.shots-grid, .continue-list, .mp-grid) > .empty-state {
+  grid-column: 1 / -1;
+  min-height: 220px;
+  border: 1px dashed var(--line);
+  border-radius: var(--workspace-radius, 14px);
+  background: #ffffff05;
 }
