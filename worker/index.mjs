@@ -142,7 +142,7 @@ const MAX_PARTY = 8;
 const INVITE_MS = 30 * 60 * 1000;
 const STATUSES = new Set(['online', 'away', 'dnd', 'invisible']);
 const PET_GAMES = new Set(['stars', 'whack', 'memory', 'runner', 'orbit', 'skyrace', 'dunk', 'connect']);
-const OPS = new Set(['sync', 'leave', 'request', 'accept', 'remove', 'send', 'poll', 'status', 'block', 'unblock', 'invite', 'dismiss', 'party', 'challenge', 'verify', 'signup', 'signups', 'played', 'petrecord', 'petrecords', 'group', 'cosmetic', 'linkcode', 'linkclaim', 'unlinkall']);
+const OPS = new Set(['sync', 'leave', 'request', 'accept', 'remove', 'send', 'poll', 'status', 'block', 'unblock', 'invite', 'dismiss', 'party', 'challenge', 'verify', 'signup', 'signups', 'played', 'petrecord', 'petrecords', 'petrecordhome', 'petrecordshome', 'group', 'cosmetic', 'linkcode', 'linkclaim', 'unlinkall']);
 function cleanPetScores(value) {
   const out = {};
   if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
@@ -686,28 +686,30 @@ export class Presence {
 
     if (op === 'leave') { me.seen = 0; await this.save(me); if (me.st !== 'invisible') this.pushFriends(me, { t: 'presence', nick: me.n, on: false }); return json({ ok: true }); }
 
-    if (op === 'petrecord') {
+    if (op === 'petrecord' || op === 'petrecordhome') {
       const game = String(b.game || '');
       const score = Number(b.score);
       if (!PET_GAMES.has(game) || !Number.isSafeInteger(score) || score < 0 || score > 40) return json({ error: 'bad_record' }, 400);
       if (this.limited('pr:' + low(me.n), 40, 10 * 60000)) return json({ error: 'slow' }, 429);
-      const records = cleanPetScores(me.px);
+      const field = op === 'petrecordhome' ? 'houseRecords' : 'px';
+      const records = cleanPetScores(me[field]);
       const previous = records[game] ? records[game].score : -1;
       const improved = score > previous;
       if (improved) {
         records[game] = { score, at: now };
-        me.px = records;
+        me[field] = records;
         await this.save(me);
         this.pushFriends(me, { t: 'petrecord', nick: me.n });
       }
       return json({ ok: true, improved, best: Math.max(0, previous, score) });
     }
-    if (op === 'petrecords') {
+    if (op === 'petrecords' || op === 'petrecordshome') {
       if (this.limited('prs:' + low(me.n), 30, 60000)) return json({ error: 'slow' }, 429);
-      const players = [{ nick: me.n, me: true, records: cleanPetScores(me.px) }];
+      const field = op === 'petrecordshome' ? 'houseRecords' : 'px';
+      const players = [{ nick: me.n, me: true, records: cleanPetScores(me[field]) }];
       for (const nick of me.f) {
         const friend = await this.user(nick);
-        players.push({ nick: friend.n, me: false, records: cleanPetScores(friend.px) });
+        players.push({ nick: friend.n, me: false, records: cleanPetScores(friend[field]) });
       }
       return json({ players });
     }

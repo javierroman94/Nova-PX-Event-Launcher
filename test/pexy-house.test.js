@@ -36,20 +36,24 @@ for (const a of ['cap', 'hat', 'crown', 'bow', 'glasses', 'scarf']) assert.ok(sr
 for (const d of ['sudadera', 'rosa', 'menta', 'sol']) assert.ok(src3d.includes(d + ": '#"), 'sudadera 3D ' + d);
 assert.match(src3d, /reduced\(\)/, 'el 3D respeta el movimiento reducido');
 
-// Arte: un único objeto ART con todas las rutas y una extensión que se cambia en un solo sitio.
+// Arte local: dibujos SVG y fondos ilustrados.
 assert.match(js, /const EXT = '\.svg';/);
 assert.match(js, /const ART = \{/);
 const dir = path.join(root, 'renderer', 'images', 'pexy');
 const need = [
   ...['sonriendo', 'feliz', 'comiendo', 'durmiendo', 'banandose', 'triste', 'hambre', 'saludando', 'sentado', 'espaldas'].map((n) => 'panda-' + n),
-  ...['sala', 'cocina', 'bano', 'dormitorio', 'juegos', 'armario'].map((n) => 'habitacion-' + n),
   ...['feliz', 'comida', 'bano', 'dormir', 'tienda', 'juegos', 'armario', 'moneda'].map((n) => 'boton-' + n)
 ];
 for (const n of need) {
   assert.ok(fs.existsSync(path.join(dir, n + '.svg')), 'falta ' + n + '.svg');
   assert.ok(js.includes("'" + n + "'"), n + ' debe estar en ART');
 }
-for (const f of fs.readdirSync(dir)) {
+for (const f of ['sala-ilustrada.jpg', 'cocina-ilustrada.jpg', 'bano-ilustrado.jpg', 'dormitorio-ilustrado.jpg', 'juegos-ilustrado.jpg', 'armario-ilustrado.jpg']) {
+  const image = fs.readFileSync(path.join(dir, f));
+  assert.strictEqual(image.readUInt16BE(0), 0xffd8, f + ': JPEG válido');
+  assert.ok(js.includes("'" + f + "'"), f + ' debe estar en ART');
+}
+for (const f of fs.readdirSync(dir).filter((name) => name.endsWith('.svg'))) {
   const svg = fs.readFileSync(path.join(dir, f), 'utf8');
   assert.ok(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"'), f + ': SVG válido');
   assert.ok(!/<script|on[a-z]+=|href=/i.test(svg), f + ': sin scripts, eventos ni enlaces');
@@ -73,7 +77,7 @@ assert.match(js, /friendsPetRecords/);
 assert.match(js, /friendsPetRecord\(id, n\)/);
 for (const id of ['pxy-open-records', 'pxy-records-panel', 'pxy-record-game', 'pxy-coins', 'pxy-daily-progress', 'pxy-shop-list', 'pxy-difficulty', 'pxy-name-input'])
   assert.ok(js.includes(id), 'falta #' + id);
-assert.match(js, /const KEY = 'px\.pet\.life'/);
+assert.match(js, /const KEY = 'px\.pet\.house'/);
 assert.match(js, /const earned = Math\.floor\(n \/ 2\);/, 'una partida sin puntos no da monedas');
 assert.match(js, /if \(n > 0\) state\.daily\.games/, 'la misión diaria solo cuenta partidas con puntos');
 assert.match(js, /if \(n > 0 && window\.api && typeof window\.api\.friendsPetRecord === 'function'\)/, 'no se envían récords de 0 puntos');
@@ -84,10 +88,13 @@ assert.match(css, /prefers-reduced-motion/);
 assert.match(css, /:root\.no-fx/);
 assert.ok(!/style="/.test(js), 'sin estilos en línea (la CSP los bloquea)');
 
-// Migración: se ejecuta load() con un guardado antiguo y se comprueba que no se pierde nada.
-function cargar(guardado) {
+// Las adopciones se guardan en la casa nueva. Su cargador sanea los datos.
+function cargar(guardado, anterior) {
   const src = js.slice(js.indexOf('  const KEY'), js.indexOf('  let state = load();'));
-  const store = { 'px.pet.life': guardado == null ? null : JSON.stringify(guardado) };
+  const store = {
+    'px.pet.house': guardado == null ? null : JSON.stringify(guardado),
+    'px.pet.life': anterior == null ? null : JSON.stringify(anterior)
+  };
   const ctx = { localStorage: { getItem: (k) => store[k] ?? null }, Date, Math, JSON, Number, Array, Object, Set, String, Option: function () {} };
   vm.createContext(ctx);
   vm.runInContext(src + '\nthis.load = load;', ctx);
@@ -99,6 +106,9 @@ const m = cargar(viejo);
 assert.strictEqual(m.name, 'Bambú');
 assert.strictEqual(m.named, true, 'quien ya puso nombre no lo vuelve a escribir');
 assert.strictEqual(m.coins, 123);
+assert.strictEqual(m.species, '');
+assert.strictEqual(cargar({ ...viejo, species: 'dog' }).species, 'dog');
+assert.strictEqual(cargar({ ...viejo, species: 'cat' }).species, 'cat');
 assert.strictEqual(m.xp, 420);
 assert.strictEqual(m.design, 'rosa');
 assert.strictEqual(m.decor, 'aurora');
@@ -108,8 +118,12 @@ assert.strictEqual(m.acc, 'hat', 'acc se mantiene para los minijuegos');
 assert.deepStrictEqual([...m.unlocked].sort(), ['aurora', 'bow', 'glasses', 'hat']);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(m.gameBest)), { stars: 31, runner: 12 });
 assert.ok(m.pantry.manzana > 0, 'despensa inicial');
-const nuevo = cargar(null);
+const nuevo = cargar(null, viejo);
 assert.strictEqual(nuevo.named, false, 'la primera vez pide nombre');
+assert.strictEqual(nuevo.species, '');
+assert.strictEqual(nuevo.xp, 0, 'la casa nueva empieza en nivel 1 incluso con una partida anterior de Pexy');
+assert.strictEqual(nuevo.coins, 0);
+assert.strictEqual(Object.keys(nuevo.gameBest).length, 0);
 const raro = cargar({ coins: -5, xp: 'x', acc: 'hack', unlocked: ['hack'], wear: { head: 'crown' }, pantry: { pizza: 1e9, veneno: 3 }, rewards: [3, 4, 99, 'x'], name: '<b>Muuuuuuy largo nombre</b>' });
 assert.strictEqual(raro.coins, 0);
 assert.strictEqual(raro.wear.head, '', 'no se viste algo no desbloqueado');
@@ -118,11 +132,13 @@ assert.ok(!('veneno' in raro.pantry));
 assert.deepStrictEqual(JSON.parse(JSON.stringify(raro.rewards)), [3]);
 assert.ok(raro.name.length <= 16 && !/[<>]/.test(raro.name), 'nombre saneado');
 
-// Récords en el servidor (sin cambios).
+// Los récords de la casa usan sus propias operaciones en el Worker.
 assert.match(worker, /'petrecord', 'petrecords'/);
 assert.match(worker, /cleanPetScores/);
 assert.match(ipc, /friends:petRecord/);
 assert.match(ipc, /friends:petRecords/);
+assert.match(ipc, /call\('petrecordhome'/);
+assert.match(ipc, /call\('petrecordshome'/);
 assert.match(preload, /friendsPetRecords/);
 assert.match(preload, /friendsPetRecord/);
 assert.match(fs.readFileSync(path.join(root, 'renderer', 'pet-games.js'), 'utf8'), /const difficulty = \(opts\) =>/);

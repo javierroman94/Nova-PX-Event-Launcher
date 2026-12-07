@@ -46,6 +46,13 @@ const assert = require('assert');
   assert.ok(!JSON.stringify(tabla).includes('Xenon'));
   // Bobby no es amigo de Carla: no ve sus récords.
   assert.ok(!(await call('petrecords', B)).players.some((p) => p.nick === 'Carla'));
+  // La casa nueva arranca sin marcas antiguas, incluso entre amigos.
+  const nueva = await call('petrecordshome', A);
+  assert.ok(nueva.players.every((p) => Object.keys(p.records).length === 0));
+  assert.strictEqual((await call('petrecordhome', { ...B, game: 'stars', score: 5 })).best, 5);
+  const recordOf = (table, nick) => table.players.find((p) => p.nick === nick).records.stars.score;
+  assert.strictEqual(recordOf(await call('petrecordshome', A), 'Bobby'), 5);
+  assert.strictEqual(recordOf(await call('petrecords', A), 'Bobby'), 20);
 
   // Eliminar o bloquear a un amigo corta el acceso en los dos sentidos.
   await call('remove', { ...A, to: 'Bobby' });
