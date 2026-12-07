@@ -35,6 +35,18 @@ for (const p of ['sonriendo', 'feliz', 'comiendo', 'durmiendo', 'banandose', 'tr
 for (const a of ['cap', 'hat', 'crown', 'bow', 'glasses', 'scarf']) assert.ok(src3d.includes('    ' + a + '() {'), 'accesorio 3D ' + a);
 for (const d of ['sudadera', 'rosa', 'menta', 'sol']) assert.ok(src3d.includes(d + ": '#"), 'sudadera 3D ' + d);
 assert.match(src3d, /reduced\(\)/, 'el 3D respeta el movimiento reducido');
+// Estilo Minecraft: bloques con texturas de píxeles sin suavizar, tres especies y poses de enojo, mareo y vuelo.
+assert.match(src3d, /THREE\.NearestFilter/, 'texturas pixeladas');
+for (const sp of ['panda', 'dog', 'cat']) assert.ok(src3d.includes('  ' + sp + ': {'), 'especie 3D ' + sp);
+for (const p of ['enojado', 'mareado', 'volando']) assert.ok(src3d.includes('  ' + p + ':'), 'pose 3D ' + p);
+// Pexy se puede adoptar; se enoja si lo tocan mucho, cuenta chistes y se puede lanzar con el ratón.
+assert.match(js, /data-species="panda"/);
+assert.match(js, /function annoyed\(\)/);
+assert.match(js, /const JOKES = \[/);
+assert.match(js, /function startGrab\(\)/);
+assert.match(js, /requestAnimationFrame\(fly\)/);
+assert.match(css, /\.pxy-stage #pxy-pet\.pxy-thrown \{ transform: translateX\(-50%\) translate\(var\(--tx/);
+assert.match(css, /\.pxy-stage #pxy-pet:active \{ transform: translateX\(-50%\); \}/, 'al pulsar no pierde el centrado');
 
 // Arte local: dibujos SVG y fondos ilustrados.
 assert.match(js, /const EXT = '\.svg';/);
@@ -109,6 +121,8 @@ assert.strictEqual(m.coins, 123);
 assert.strictEqual(m.species, '');
 assert.strictEqual(cargar({ ...viejo, species: 'dog' }).species, 'dog');
 assert.strictEqual(cargar({ ...viejo, species: 'cat' }).species, 'cat');
+assert.strictEqual(cargar({ ...viejo, species: 'panda' }).species, 'panda');
+assert.strictEqual(cargar({ ...viejo, species: 'dragon' }).species, '');
 assert.strictEqual(m.xp, 420);
 assert.strictEqual(m.design, 'rosa');
 assert.strictEqual(m.decor, 'aurora');

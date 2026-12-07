@@ -112,7 +112,7 @@
       s.best = whole(s.best, 1e4);
       s.name = cleanName(s.name);
       s.named = !!s.name;
-      s.species = ['dog', 'cat'].includes(s.species) ? s.species : '';
+      s.species = ['panda', 'dog', 'cat'].includes(s.species) ? s.species : '';
       s.design = DESIGNS.some((d) => d.id === s.design) ? s.design : 'sudadera';
       s.gameBest = s.gameBest && typeof s.gameBest === 'object' && !Array.isArray(s.gameBest) ? s.gameBest : {};
       s.unlocked = Array.isArray(s.unlocked)
@@ -213,7 +213,7 @@
       '<section class="pxy-panel pxy-panel-wide" id="pxy-panel-path" hidden aria-label="Camino de niveles"><header><h3>Camino de niveles</h3><button type="button" class="pxy-close" aria-label="Cerrar">✕</button></header><p class="pxy-panel-note" id="pxy-path-xp">0 XP</p><ol class="pxy-path" id="pxy-path-list"></ol></section>' +
       '<section class="pxy-panel" id="pxy-records-panel" hidden aria-label="Récords de amigos"><header><h3>Récords de amigos</h3><button type="button" class="pxy-close" aria-label="Cerrar">✕</button></header><div class="pxy-records-tools"><select id="pxy-record-game" aria-label="Minijuego"></select><button type="button" id="pxy-refresh-records">Actualizar</button></div><div class="pxy-records-list" id="pxy-records-list" aria-live="polite">Abre la clasificación para consultar los récords.</div></section>' +
       '<section class="pxy-panel pxy-name-panel" id="pxy-panel-name" hidden aria-label="Adopta una mascota"><h3>Adopta una mascota</h3>' +
-        '<div class="pxy-species" role="group" aria-label="Elige tu mascota"><button type="button" data-species="dog" aria-pressed="false"><span aria-hidden="true">🐶</span>Perro</button><button type="button" data-species="cat" aria-pressed="false"><span aria-hidden="true">🐱</span>Gato</button></div>' +
+        '<div class="pxy-species" role="group" aria-label="Elige tu mascota"><button type="button" data-species="panda" aria-pressed="false"><span aria-hidden="true">🐼</span>Pexy</button><button type="button" data-species="dog" aria-pressed="false"><span aria-hidden="true">🐶</span>Perro</button><button type="button" data-species="cat" aria-pressed="false"><span aria-hidden="true">🐱</span>Gato</button></div>' +
         '<input id="pxy-name-input" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Nombre de tu mascota" aria-label="Nombre de tu mascota"><small>No uses tu nombre real</small><button type="button" class="pxy-primary" id="pxy-name-ok" disabled>Aceptar</button></section>' +
     '</div>';
 
@@ -287,14 +287,15 @@
       return;
     }
     const img = $('pxy-panda-img');
-    img.hidden = !!species;
+    const drawn = !species || species === 'panda'; // Pexy tiene su dibujo; perro y gato usan emoji
+    img.hidden = !drawn;
     const fallback = $('pxy-pet-fallback');
-    fallback.hidden = !species;
+    fallback.hidden = drawn;
     fallback.textContent = species === 'dog' ? '🐶' : species === 'cat' ? '🐱' : '';
     const src = ART.panda[p] || ART.panda.sonriendo;
     if (img.getAttribute('src') !== src) img.src = src;
     img.dataset.design = state.design;
-    const hideAcc = !!species || p === 'espaldas' || p === 'durmiendo' || p === 'banandose';
+    const hideAcc = !drawn || p === 'espaldas' || p === 'durmiendo' || p === 'banandose';
     for (const slot of ['head', 'eyes', 'neck']) {
       const el = $('pxy-acc-' + slot), id = state.wear[slot], a = ACCESSORIES.find((x) => x.id === id);
       el.hidden = !a || hideAcc;
@@ -321,10 +322,35 @@
     say.t = setTimeout(() => el.classList.remove('show'), 3200);
   }
   const PETS = ['¡Jiji, me haces cosquillas!', '¡Me encantan los mimos!', '¡Eres mi mejor amigo!', '¡Otra vez, otra vez!', '¡Hola! ¿Jugamos?'];
+  const ANGRY = ['¡Oye! ¡Ya basta!', '¡Grrr! ¡Déjame en paz un ratito!', '¡Hmpf! Ahora no te hablo.'];
+  const JOKES = [
+    '¿Qué le dijo un creeper a otro? ¡Qué explosivo te ves hoy!',
+    '¿Por qué el esqueleto no fue a la fiesta? ¡Porque no tenía cuerpo para bailar!',
+    '¿Sabes qué come un enderman? ¡Bloques de pizza!',
+    'Me comí un bloque de tierra. Mentira… ¿o no?',
+    '¿Qué hace una vaca en Minecraft? ¡Mu-ltiplica la leche!'
+  ];
+  const DIZZY = ['¡Wiii! Todo da vueltas…', '¡Otra vez! ¡Eso fue genial!', 'Uf… veo estrellitas.'];
+  const HURT = ['¡Auch! ¡Con cuidado!', '¡Oye, no soy una pelota!'];
 
   // ---------- Acciones ----------
+  // Si lo tocan muchas veces seguidas se enoja un ratito.
+  let pokes = [];
+  function annoyed() {
+    const now = Date.now();
+    pokes = pokes.filter((t) => now - t < 4000);
+    pokes.push(now);
+    if (pokes.length < 5) return false;
+    pokes = [];
+    state.love = clamp(state.love - 3);
+    react('enojado', 2400, 'angry');
+    say(ANGRY[Math.floor(Math.random() * ANGRY.length)]);
+    save();
+    return true;
+  }
   function petPanda(zone, stroke = false) {
     if (sleeping) { say('Zzz… está durmiendo.'); return; }
+    if (!stroke && annoyed()) return;
     state.love = clamp(state.love + 6);
     state.xp += 2;
     if (stroke) {
@@ -1001,29 +1027,161 @@
     if (p3d) return p3d.hit(e.clientX, e.clientY);
     return withinPandaButton(e) ? 'panda' : null;
   }
-  let petGesture = null;
+  // Gestos: tocar = caricia o cosquillas; arrastrar dentro = mimos; mantener pulsado o sacarlo del sitio = agarrarlo y lanzarlo.
+  const GRAB_MS = 280;
+  let petGesture = null, flight = null, grabTimer = 0;
+  const scene = $('pxy-scene');
+  function setOffset(x, y, rot) {
+    pandaButton.style.setProperty('--tx', x.toFixed(1) + 'px');
+    pandaButton.style.setProperty('--ty', y.toFixed(1) + 'px');
+    pandaButton.style.setProperty('--rot', rot.toFixed(1) + 'deg');
+  }
+  // Límites del vuelo (en px respecto a su sitio de descanso) para no salirse del cuarto.
+  function flightBox() {
+    const st = scene.getBoundingClientRect(), r = pandaButton.getBoundingClientRect();
+    const x = flight ? flight.x : 0, y = flight ? flight.y : 0;
+    const restL = r.left - x, restT = r.top - y;
+    return { minX: st.left - restL - r.width * 0.25, maxX: st.right - restL - r.width * 0.75, minY: st.top - restT, maxY: 0 };
+  }
+  function startGrab() {
+    if (!petGesture || petGesture.grab || sleeping || !canThrow()) return;
+    clearTimeout(grabTimer);
+    petGesture.grab = true;
+    cancelAnimationFrame(flight?.raf || 0);
+    flight = { x: flight?.x || 0, y: flight?.y || 0, vx: 0, vy: 0, raf: 0, hits: 0, last: performance.now() };
+    petGesture.ox = petGesture.x - flight.x;
+    petGesture.oy = petGesture.y - flight.y;
+    pandaButton.classList.add('pxy-thrown', 'pxy-grabbed');
+    mood = 'volando'; moodEnd = Date.now() + 60000;
+    if (p3d) p3d.set({ flying: true });
+    drawPanda();
+    say('¡Eh! ¿A dónde me llevas?');
+  }
+  function canThrow() {
+    return !reduced() && !page.querySelector('.pxy-panel:not([hidden])') && !scene.classList.contains('pxy-in-wardrobe') && !scene.classList.contains('pxy-on-toilet');
+  }
+  function land() {
+    cancelAnimationFrame(flight.raf);
+    pandaButton.classList.remove('pxy-grabbed');
+    if (p3d) p3d.set({ flying: false });
+    const hard = flight.hits >= 2;
+    // Vuelve caminando a su sitio.
+    const from = { x: flight.x, y: flight.y }, t0 = performance.now();
+    const back = (now) => {
+      const k = Math.min(1, (now - t0) / 650), e = 1 - (1 - k) * (1 - k);
+      flight.x = from.x * (1 - e); flight.y = from.y * (1 - e);
+      setOffset(flight.x, flight.y, 0);
+      if (k < 1) { flight.raf = requestAnimationFrame(back); return; }
+      flight = null;
+      pandaButton.classList.remove('pxy-thrown');
+      setOffset(0, 0, 0);
+    };
+    flight.raf = requestAnimationFrame(back);
+    state.xp += 2;
+    if (hard) {
+      state.love = clamp(state.love - 2);
+      react('enojado', 2000, 'angry');
+      say(HURT[Math.floor(Math.random() * HURT.length)]);
+    } else {
+      state.love = clamp(state.love + 3);
+      react('mareado', 2000, 'wobble');
+      say(DIZZY[Math.floor(Math.random() * DIZZY.length)]);
+    }
+    save();
+  }
+  function fly(now) {
+    const dt = Math.min(0.033, (now - flight.last) / 1000);
+    flight.last = now;
+    const box = flightBox();
+    flight.vy += 2600 * dt; // gravedad
+    flight.x += flight.vx * dt;
+    flight.y += flight.vy * dt;
+    const bump = () => { flight.hits++; };
+    if (flight.x < box.minX) { flight.x = box.minX; flight.vx = Math.abs(flight.vx) * 0.55; bump(); }
+    if (flight.x > box.maxX) { flight.x = box.maxX; flight.vx = -Math.abs(flight.vx) * 0.55; bump(); }
+    if (flight.y < box.minY) { flight.y = box.minY; flight.vy = Math.abs(flight.vy) * 0.4; bump(); }
+    if (flight.y > box.maxY) {
+      flight.y = box.maxY;
+      if (Math.abs(flight.vy) > 260) { flight.vy = -flight.vy * 0.42; if (Math.abs(flight.vy) > 500) bump(); }
+      else flight.vy = 0;
+      flight.vx *= 0.8;
+    }
+    const rot = Math.max(-40, Math.min(40, flight.vx * 0.03));
+    setOffset(flight.x, flight.y, flight.y >= box.maxY ? 0 : rot);
+    if (flight.y >= box.maxY && flight.vy === 0 && Math.abs(flight.vx) < 30) { land(); return; }
+    flight.raf = requestAnimationFrame(fly);
+  }
   pandaButton.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || e.button !== 0) return;
+    if (!e.isPrimary || e.button !== 0 || flight) return;
     const zone = petZone(e);
     if (!zone) return;
-    petGesture = { id: e.pointerId, zone, x: e.clientX, y: e.clientY, stroke: false };
+    petGesture = { id: e.pointerId, zone, x: e.clientX, y: e.clientY, stroke: false, grab: false, samples: [] };
     pandaButton.setPointerCapture(e.pointerId);
+    clearTimeout(grabTimer);
+    grabTimer = setTimeout(() => { if (petGesture && !petGesture.stroke) startGrab(); }, GRAB_MS);
   });
   pandaButton.addEventListener('pointermove', (e) => {
-    if (petGesture?.id !== e.pointerId || petGesture.stroke) return;
+    if (petGesture?.id !== e.pointerId) return;
+    if (petGesture.grab) {
+      const box = flightBox();
+      flight.x = Math.max(box.minX, Math.min(box.maxX, e.clientX - petGesture.ox));
+      flight.y = Math.max(box.minY, Math.min(box.maxY, e.clientY - petGesture.oy));
+      petGesture.samples.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+      if (petGesture.samples.length > 6) petGesture.samples.shift();
+      setOffset(flight.x, flight.y, 0);
+      return;
+    }
     const bounds = pandaButton.getBoundingClientRect();
+    if (!withinPandaButton(e, bounds)) { startGrab(); return; }
+    if (petGesture.stroke) return;
     const moved = Math.hypot(e.clientX - petGesture.x, e.clientY - petGesture.y);
-    if (moved >= bounds.width * 0.07 && withinPandaButton(e, bounds)) petGesture.stroke = true;
+    if (moved >= bounds.width * 0.07) { petGesture.stroke = true; clearTimeout(grabTimer); }
   });
   pandaButton.addEventListener('pointerup', (e) => {
     if (petGesture?.id !== e.pointerId) return;
-    const { zone, stroke } = petGesture;
+    clearTimeout(grabTimer);
+    const g = petGesture;
     petGesture = null;
-    if (stroke || petZone(e)) petPanda(zone, stroke);
+    if (g.grab) {
+      // Velocidad del lanzamiento: lo que se movió el puntero en el último instante.
+      const a = g.samples[0], z = g.samples[g.samples.length - 1];
+      const dt = a && z ? Math.max(16, z.t - a.t) / 1000 : 1;
+      flight.vx = a && z ? Math.max(-3000, Math.min(3000, (z.x - a.x) / dt)) : 0;
+      flight.vy = a && z ? Math.max(-3000, Math.min(3000, (z.y - a.y) / dt)) : 0;
+      flight.last = performance.now();
+      pandaButton.classList.remove('pxy-grabbed');
+      if (Math.hypot(flight.vx, flight.vy) > 500) say('¡Wiiiii!');
+      flight.raf = requestAnimationFrame(fly);
+      return;
+    }
+    if (g.stroke || petZone(e)) petPanda(g.zone, g.stroke);
   });
   pandaButton.addEventListener('lostpointercapture', (e) => {
-    if (petGesture?.id === e.pointerId) petGesture = null;
+    if (petGesture?.id !== e.pointerId) return;
+    clearTimeout(grabTimer);
+    const g = petGesture;
+    petGesture = null;
+    if (g.grab && flight) { flight.vx = 0; flight.vy = 0; flight.last = performance.now(); flight.raf = requestAnimationFrame(fly); }
   });
+
+  // Bromas: de vez en cuando cuenta un chiste o te asusta («¡Bu!»).
+  function prank() {
+    if (!page.isConnected || page.offsetParent === null || document.hidden) return;
+    if (sleeping || flight || petGesture || Date.now() < moodEnd || page.querySelector('.pxy-panel:not([hidden])')) return;
+    if (Math.random() < 0.6) {
+      react('feliz', 2600, 'giggle');
+      say(JOKES[Math.floor(Math.random() * JOKES.length)]);
+      return;
+    }
+    react('espaldas', 1600);
+    say('…');
+    setTimeout(() => {
+      if (sleeping || flight || mood !== 'espaldas') return;
+      react('saludando', 1800, 'hop');
+      say('¡Bu! ¡Te asusté! Jajaja');
+    }, 1600);
+  }
+  (function schedulePrank() { setTimeout(() => { prank(); schedulePrank(); }, 45000 + Math.random() * 45000); }());
   pandaButton.addEventListener('click', (e) => {
     if (e.detail === 0) petPanda();
   });

@@ -627,3 +627,10 @@
 }
 :root:is(.no-fx, .reduce-motion) :is(.pxy-showering .pxy-water, .pxy-flushing .pxy-toilet-bowl i, .pxy-soaping .pxy-soap-bar, .pxy-bubbles.pxy-rinse i) { animation: none !important; }
 :root:is(.no-fx, .reduce-motion) .pxy-stage[data-room="bathroom"] .pxy-panda { transition: none; }
+
+/* Agarrar y lanzar a la mascota: el script mueve --tx, --ty y --rot. Con #pxy-pet para ganar a
+   «button:active { transform: translateY(1px) }» de styles.css, que al pulsar le quitaba el centrado. */
+.pxy-stage #pxy-pet:active { transform: translateX(-50%); }
+.pxy-stage #pxy-pet.pxy-thrown { transform: translateX(-50%) translate(var(--tx, 0px), var(--ty, 0px)) rotate(var(--rot, 0deg)); transition: none; z-index: 6; }
+.pxy-stage #pxy-pet.pxy-grabbed { cursor: grabbing; }
+.pxy-stage #pxy-pet.pxy-grabbed .pxy-3d-canvas { filter: drop-shadow(0 18px 18px #0005); }
