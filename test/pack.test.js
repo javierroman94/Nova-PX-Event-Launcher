@@ -303,6 +303,20 @@ function makeKeyStore() {
     assert.deepStrictEqual(fs.readFileSync(path.join(modsDir, 'b.jar')), extra);
   });
 
+  await test('syncMods borra el nombre anterior si solo cambia la capitalización', async () => {
+    const gameDir = tmp();
+    const modsDir = path.join(gameDir, 'mods');
+    const stateFile = path.join(gameDir, '.managed-mods.json');
+    const v1 = Buffer.from('E1');
+    const v2 = Buffer.from('E2');
+    await pi.syncMods({ modsDir, stateFile, mods: [{ url: 'https://x.com/Example.jar', sha1: sha1(v1) }], download: async () => v1 });
+    await pi.syncMods({ modsDir, stateFile, mods: [{ url: 'https://x.com/example.jar', sha1: sha1(v2) }], download: async () => v2 });
+    const files = fs.readdirSync(modsDir).filter((f) => f.endsWith('.jar'));
+    assert.deepStrictEqual(files.map((f) => f.toLowerCase()), ['example.jar'], 'no quedan dos copias del mismo mod');
+    assert.deepStrictEqual(fs.readFileSync(path.join(modsDir, files[0])), v2);
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(stateFile)), ['example.jar']);
+  });
+
   await test('syncMods prefiere SHA-256 y mantiene compatibilidad con SHA-1', async () => {
     const dir = tmp();
     const modsDir = path.join(dir, 'mods');
