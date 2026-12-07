@@ -592,3 +592,12 @@ dialog .bm-row:hover { background: var(--workspace-panel); }
     linear-gradient(90deg, #ffffff08 1px, transparent 1px) 0 0 / 22px 22px,
     linear-gradient(135deg, #140f24 0%, #241645 52%, #34205f 100%);
 }
+
+/* Estados vacíos dentro de una cuadrícula: ocupan toda la fila, centrados, en vez de una sola celda. */
+:is(.shots-grid, .continue-list, .mp-grid) > .empty-state {
+  grid-column: 1 / -1;
+  min-height: 220px;
+  border: 1px dashed var(--line);
+  border-radius: var(--workspace-radius, 14px);
+  background: #ffffff05;
+}

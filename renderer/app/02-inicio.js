@@ -108,7 +108,7 @@ async function renderHero() {
     else hero.style.removeProperty('--hero-image');
     const chips = $('hero-chips');
     chips.replaceChildren();
-    if (eventActive) chips.append(el('span', 'chip', `Minecraft ${m.minecraftVersion}`));
+    if (eventActive && m.minecraftVersion) chips.append(el('span', 'chip', `Minecraft ${m.minecraftVersion}`));
     const loader = String((m.loader && m.loader.type) || 'vanilla').toLowerCase();
     const loaderNames = { vanilla: 'Vanilla', fabric: 'Fabric', forge: 'Forge' };
     if (eventActive) chips.append(el('span', 'chip', loaderNames[loader] || loader));
