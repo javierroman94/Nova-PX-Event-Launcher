@@ -2,6 +2,11 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.12
+- La casa de mascotas se renueva: ahora adoptas un perro o un gato en 3D, le pones nombre y lo cuidas en habitaciones ilustradas (sala, cocina, baño, dormitorio, juegos y armario).
+- Reacciona según dónde lo toques, tiene lámpara en el dormitorio y un mercado con categorías y saldo a la vista.
+- La casa nueva empieza desde el nivel 1, con cero monedas y experiencia, y con su propia tabla de récords entre amigos. La partida anterior no se borra.
+
 ## 1.2.11
 - Biblioteca de modpacks con búsqueda, filtros, perfiles fijados y vistas de lista y cuadrícula. El catálogo y la ficha de cada instancia también se renovaron.
 - Interfaz del launcher renovada, incluidas las ventanas flotantes y los accesos de la barra superior.

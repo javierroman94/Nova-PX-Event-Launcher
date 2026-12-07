@@ -207,3 +207,423 @@
 .pxy-buy small { color: #8a80a8; font-weight: 800; }
 
 .pxy-in-wardrobe #pxy-panel-wardrobe { left: auto; right: 84px; transform: translateY(-50%); width: min(470px, calc(52% - 84px)); }
+
+.pxy-needs {
+  width: min(520px, calc(100% - 32px));
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  border: 2px solid #fff9;
+  border-radius: 26px;
+  background: #fff5e9f5;
+  box-shadow: 0 6px 0 #39254b35, 0 12px 28px #22163255;
+}
+.pxy-needs .pxy-need {
+  width: 100%;
+  height: 66px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  justify-items: start;
+  gap: 3px;
+  padding: 5px 8px 8px;
+  border: 2px solid transparent;
+  border-radius: 17px;
+  background: var(--pxy-tile, #ffe0a3);
+  color: #2b2140;
+  box-shadow: inset 0 -3px 0 #39254b22;
+  transition: transform .16s, box-shadow .16s;
+}
+.pxy-needs .pxy-need[data-need]::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  inset-inline: 8px;
+  height: 3px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--c) calc(var(--v) * 1%), #39254b25 0);
+}
+.pxy-needs .pxy-need:hover { transform: translateY(-3px); }
+.pxy-needs .pxy-need.active { border-color: var(--c); box-shadow: inset 0 0 0 2px #fff, inset 0 -4px 0 #39254b22; transform: translateY(-4px); }
+.pxy-needs .pxy-need.low .pxy-need-v { color: #95183c; }
+.pxy-need[data-need="love"] { --pxy-tile: #ffd1df; --c: #b02764; }
+.pxy-need[data-need="hunger"] { --pxy-tile: #ffd9ab; --c: #98600b; }
+.pxy-need[data-need="hygiene"] { --pxy-tile: #c6f5ee; --c: #13776e; }
+.pxy-need[data-need="energy"] { --pxy-tile: #dfd4ff; --c: #6743ac; }
+.pxy-needs .pxy-need.low { --c: #b21d47; }
+.pxy-needs .pxy-need img { grid-area: 1 / 1; width: 26px; height: 26px; filter: brightness(0); opacity: .78; }
+.pxy-need-label { grid-column: 1 / -1; font-size: 12px; font-weight: 750; }
+.pxy-needs .pxy-need-v {
+  grid-area: 1 / 2;
+  position: static;
+  transform: none;
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+.pxy-stage button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.pxy-panda { touch-action: none; cursor: grab; }
+.pxy-panda:active { cursor: grabbing; }
+.pxy-panel button:focus-visible { outline-color: var(--pxy-a); }
+.pxy-round.active { outline: 2px solid #c4a5ff; outline-offset: 3px; }
+
+@media (max-height: 680px) {
+  .pxy-stage { height: max(490px, calc(var(--main-h, 82vh) - 66px)); }
+}
+
+/* Room labels use the palette of each illustrated scene. */
+.pxy-stage {
+  --pxy-a: #7150be;
+  --pxy-wall-light: #fff0bc;
+}
+.pxy-stage[data-room="kitchen"] { --pxy-wall-light: #ffebae; }
+.pxy-stage[data-room="bathroom"] { --pxy-wall-light: #d3fff8; }
+.pxy-stage[data-room="bedroom"] { --pxy-wall-light: #ead0ff; }
+.pxy-stage[data-room="games"] { --pxy-wall-light: #ffd8f0; }
+.pxy-stage.pxy-in-wardrobe { --pxy-wall-light: #ffe4cf; }
+.pxy-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to top, #1b112e72, transparent 34%);
+}
+.pxy-room-label {
+  top: 23px;
+  padding: 8px 20px;
+  border: 2px solid #fff;
+  border-radius: 24px;
+  background: var(--pxy-wall-light);
+  color: #33234c;
+  box-shadow: 0 4px 0 #39254b30;
+}
+.pxy-pill { border: 2px solid #fff; background: #fff9e9; box-shadow: 0 4px 0 #39254b30; }
+.pxy-ring { border: 2px solid #fff; background: #f2e9ff; box-shadow: 0 5px 0 #39254b30; }
+.pxy-side { gap: 9px; }
+.pxy-round {
+  border-radius: 18px;
+  border: 2px solid #fff;
+  background: linear-gradient(155deg, #a17ae8, #6740b3);
+  box-shadow: 0 4px 0 #442675a6, 0 8px 14px #20153530;
+}
+.pxy-round:hover, .pxy-action:hover { translate: 0 -2px; }
+.pxy-actions .pxy-action {
+  border: 2px solid #fff;
+  border-radius: 18px;
+  background: #fff5d7;
+  box-shadow: 0 4px 0 #70443155;
+}
+.pxy-stage:has(.pxy-panel:not([hidden]))::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #22163283;
+  pointer-events: none;
+}
+.pxy-stage.pxy-in-wardrobe:has(#pxy-panel-wardrobe:not([hidden]))::after {
+  background: linear-gradient(to left, #22163283, transparent 64%);
+}
+.pxy-panel {
+  border: 3px solid #fff;
+  background-color: #fff8eb;
+  box-shadow: 0 7px 0 #27173572, 0 20px 48px #20153568;
+}
+.pxy-panel header {
+  border-radius: 16px;
+  padding: 8px;
+  background: #ebe0ff;
+}
+.pxy-close { background: #633fa9; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pxy-needs .pxy-need { transition: none; }
+}
+
+.pxy-stage { border-radius: 24px; box-shadow: inset 0 0 0 2px #ffffff48, 0 10px 34px #0f10275c; }
+.pxy-side { width: 116px; }
+.pxy-side .pxy-round {
+  --pxy-shortcut: #e7d2fc;
+  width: 100%;
+  height: 62px;
+  grid-template-columns: 27px 1fr;
+  gap: 6px;
+  padding: 6px 8px;
+  background: linear-gradient(165deg, #fff9, transparent), var(--pxy-shortcut);
+  box-shadow: 0 4px 0 #46285370, 0 8px 18px #241e3b28;
+  color: #322348;
+}
+.pxy-side .pxy-round[data-room="games"] { --pxy-shortcut: #b4efe1; }
+.pxy-side .pxy-round[data-panel="daily"] { --pxy-shortcut: #ffcbd9; }
+.pxy-side #pxy-open-records { --pxy-shortcut: #ffdf9e; }
+.pxy-side .pxy-round img { width: 26px; height: 26px; filter: brightness(0) saturate(100%); opacity: .76; }
+.pxy-side .pxy-round b { font-size: 22px; }
+.pxy-side .pxy-round span { font: 800 11px/1.25 var(--font, system-ui); text-align: left; }
+.pxy-side .pxy-round i { background: #af2066; }
+.pxy-market-balance {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 14px;
+  background: #fff5d4;
+  color: #50361b;
+  font-weight: 800;
+}
+.pxy-market-balance img { width: 23px; height: 23px; }
+#pxy-panel-market { width: min(720px, calc(100% - 36px)); }
+#pxy-panel-market header h3 { text-align: left; padding-inline-start: 8px; }
+#pxy-market-categories button {
+  border: 2px solid #e5d9f3;
+  background: #fff;
+  color: #482f68;
+}
+#pxy-market-categories button.active {
+  border-color: #6540a8;
+  background: #6540a8;
+  color: #fff;
+}
+#pxy-panel-market .pxy-item {
+  border-radius: 20px;
+  border-color: #fff;
+  background: linear-gradient(160deg, #fff, #fff5e7);
+  box-shadow: 0 3px 0 #6b4e3030;
+}
+#pxy-panel-market .pxy-item img { filter: drop-shadow(0 6px 3px #49321f25); }
+#pxy-panel-market .pxy-item:disabled { opacity: .72; }
+.pxy-game { background: linear-gradient(155deg, #fff, #ecdefb); border-color: #fff; box-shadow: 0 3px 0 #5d378233; }
+.pxy-game:nth-child(3n + 2) { background: linear-gradient(155deg, #fff, #c8f2e6); }
+.pxy-game:nth-child(3n) { background: linear-gradient(155deg, #fff, #ffe3bb); }
+.pxy-game span { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 18px; background: #fff9; }
+.pxy-panel .pxy-item.active { border-color: var(--pxy-a); box-shadow: 0 3px 0 #5d378233; }
+
+@media (max-width: 1000px), (max-height: 680px) {
+  .pxy-side { width: 52px; }
+  .pxy-side .pxy-round { height: 48px; display: grid; grid-template-columns: 1fr; padding: 0; }
+  .pxy-side .pxy-round span { display: none; }
+}
+
+/* The foreground props frame the same live panda used in the rest of the house. */
+.pxy-table {
+  width: min(620px, 72%);
+  gap: clamp(7px, 1.7vw, 18px);
+  padding: 11px 14px 19px;
+  border: 2px solid #ffb965;
+  border-bottom: 9px solid #813925;
+  background:
+    repeating-linear-gradient(112deg, #fff0 0 52px, #ffe1aa33 53px 58px),
+    linear-gradient(#ff9f62, #ce5a3e);
+  box-shadow: 0 12px 0 #612a24aa, 0 22px 28px #45222261;
+}
+.pxy-table .pxy-plate { width: clamp(60px, 9vw, 108px); }
+.pxy-table .pxy-food { width: clamp(59px, 7vw, 86px); }
+.pxy-panda.pxy-target .pxy-3d-canvas { filter: drop-shadow(0 0 12px #ffd86b); }
+.pxy-stage[data-room="kitchen"] .pxy-panda.pxy-3d { bottom: 174px; width: min(39vh, 335px); }
+.pxy-stage[data-room="kitchen"]:has(.pxy-3d) .pxy-speech { bottom: calc(174px + min(39vh, 335px) * 1.05); }
+.pxy-bed, .pxy-blanket { display: none; pointer-events: none; }
+.pxy-stage[data-room="bedroom"] .pxy-bed {
+  position: absolute;
+  z-index: 1;
+  display: block;
+  width: min(470px, 52%);
+  height: 216px;
+  bottom: 112px;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 10px solid #704471;
+  border-radius: 58px 58px 24px 24px;
+  background: linear-gradient(90deg, #8d5b81, #be8199 50%, #8d5b81);
+  box-shadow: inset 0 0 0 3px #e5aabd8a, 0 15px 22px #43273775;
+}
+.pxy-bed span {
+  position: absolute;
+  inset: auto 5% 8px;
+  height: 66%;
+  border-radius: 34px 34px 20px 20px;
+  background: linear-gradient(#fdf2df 0 32%, #f1d6e7 33% 42%, #b783ce 43%);
+  box-shadow: inset 0 -14px 0 #7c5491;
+}
+.pxy-stage[data-room="bedroom"] .pxy-panda { bottom: 122px; }
+.pxy-stage[data-room="bedroom"].pxy-night .pxy-panda { bottom: 120px; width: min(36vh, 310px); }
+.pxy-stage[data-room="bedroom"].pxy-night .pxy-speech { bottom: calc(120px + min(36vh, 310px)); }
+.pxy-stage.pxy-night .pxy-blanket {
+  display: block;
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 110px;
+  width: min(432px, 49%);
+  height: clamp(88px, 15vh, 122px);
+  transform: translateX(-50%);
+  border: 3px solid #9e83c3;
+  border-radius: 38px 38px 22px 22px;
+  background: repeating-linear-gradient(110deg, #ffffff16 0 12px, transparent 12px 40px), linear-gradient(#7962aa, #3d315e);
+  box-shadow: inset 0 -10px 0 #35294e64;
+}
+.pxy-lamp {
+  position: absolute;
+  z-index: 4;
+  left: calc(50% + min(22%, 218px) + 10px);
+  bottom: 127px;
+  width: clamp(59px, 9vw, 92px);
+  height: 116px;
+  padding: 0;
+  border: 0;
+  border-radius: 26px;
+  background: none;
+  cursor: pointer;
+}
+.pxy-lamp span {
+  position: absolute;
+  inset: auto 20% 8px;
+  height: 10%;
+  border-radius: 50%;
+  background: #be7999;
+  box-shadow: 0 5px 8px #43273775;
+}
+.pxy-lamp span::before {
+  content: '';
+  position: absolute;
+  height: 56px;
+  width: 20%;
+  bottom: 70%;
+  left: 40%;
+  background: linear-gradient(90deg, #9e6489, #efb8c9);
+}
+.pxy-lamp::after {
+  content: '';
+  position: absolute;
+  inset: 8px 4px auto;
+  height: 54px;
+  border-radius: 18px 18px 30px 30px;
+  background: linear-gradient(#fff2b7, #ffb36b);
+  box-shadow: 0 0 26px 4px #ffcd8490, inset 0 -7px 0 #d9806444;
+}
+.pxy-night .pxy-lamp::after { background: linear-gradient(#a995bd, #675681); box-shadow: none; }
+.pxy-lamp:hover::after { filter: brightness(1.16); }
+
+/* The furniture in front of the room art stays live so Pexy can move behind it. */
+.pxy-stage[data-room="bedroom"] .pxy-dark {
+  background: radial-gradient(ellipse at 50% 52%, #25214d62, #100f2dc2);
+}
+.pxy-table {
+  border: 0;
+  border-top: 2px solid #fff3cb;
+  border-bottom: 11px solid #7b4c35;
+  background:
+    repeating-linear-gradient(to right, #fbcc7a2b 0 28px, transparent 28px 56px),
+    repeating-linear-gradient(to bottom, #fbcc7a2b 0 25px, transparent 25px 50px),
+    linear-gradient(#df8259, #b85c40);
+  box-shadow: 0 5px 0 #402d2caa, 0 23px 32px #20192571;
+}
+.pxy-table .pxy-plate { box-shadow: inset 0 -4px 0 #cdd5e3, 0 7px 10px #542f2b5c; }
+.pxy-stage[data-room="bedroom"] .pxy-bed {
+  border-color: #684e70;
+  background:
+    repeating-linear-gradient(90deg, #66466438 0 3px, transparent 3px 53px, #f0bfc940 53px 55px),
+    linear-gradient(130deg, #dfb0c3, #926b9f 70%);
+  box-shadow: inset 0 0 0 2px #f1cadb99, 0 15px 35px #21192b68;
+}
+.pxy-bed span {
+  background: linear-gradient(168deg, #fff7e6, #e6cedf 42%, #8b79aa 45%, #bca4d3);
+  box-shadow: inset 0 -14px 0 #58457480;
+}
+.pxy-stage.pxy-night .pxy-blanket {
+  border-color: #a895cc;
+  background:
+    radial-gradient(ellipse at 51% -8%, #c0afe5a6, transparent 65%),
+    repeating-linear-gradient(45deg, transparent 0 24px, #d5cce73b 25px 27px, transparent 28px 52px),
+    repeating-linear-gradient(-45deg, transparent 0 24px, #d5cce73b 25px 27px, transparent 28px 52px),
+    linear-gradient(#8e76b9, #4d3b74);
+  box-shadow: inset 0 4px 0 #cbb7da66, inset 0 -12px 0 #31274155, 0 9px 16px #1b173e6b;
+}
+.pxy-lamp::after {
+  background:
+    repeating-linear-gradient(90deg, #b8793e20 0 1px, #fff6ca29 2px 4px),
+    linear-gradient(#fff4cf, #db8e53);
+}
+
+.pxy-stage:has(#pxy-panel-games:not([hidden])) :is(.pxy-panda, .pxy-speech) { left: 27%; }
+.pxy-stage:has(#pxy-panel-games:not([hidden]))::after {
+  background: linear-gradient(to left, #22163283, transparent 67%);
+}
+.pxy-stage[data-room="games"] #pxy-panel-games {
+  left: auto;
+  right: clamp(18px, 5%, 68px);
+  transform: translateY(-50%);
+  width: min(520px, 51%);
+  max-height: calc(100% - 155px);
+}
+.pxy-stage[data-room="games"] .pxy-games {
+  grid-template-columns: repeat(auto-fit, minmax(min(142px, 100%), 1fr));
+}
+.pxy-stage[data-room="bathroom"] .pxy-actions { left: 22px; right: auto; }
+
+.pxy-species { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; }
+.pxy-species button {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  padding: 12px;
+  border: 2px solid #eadcf7;
+  border-radius: 18px;
+  background: #fff;
+  color: #342244;
+  font: 800 15px var(--font, system-ui);
+  cursor: pointer;
+}
+.pxy-species button[aria-pressed="true"] { border-color: #784abb; background: #f3e6ff; }
+.pxy-species button span { font-size: 32px; }
+.pxy-primary:disabled { opacity: .55; cursor: default; }
+.pxy-name-pill[hidden] { display: none; }
+.pxy-pet-fallback:not([hidden]) { display: grid; place-items: center; height: 100%; font-size: clamp(120px, 23vh, 250px); }
+.pxy-stage:has(#pxy-panel-name:not([hidden])) :is(.pxy-panda, .pxy-speech) { left: 30%; }
+.pxy-stage:has(#pxy-panel-name:not([hidden]))::after { background: linear-gradient(to left, #22163283, transparent 64%); }
+#pxy-panel-name { left: auto; right: clamp(16px, 7%, 84px); transform: translateY(-50%); width: min(380px, 44%); }
+
+/* Dormitorio: de día la cama no tapa a la mascota; aparece al apagar la luz, con la manta encima. */
+.pxy-stage[data-room="bedroom"]:not(.pxy-night) .pxy-bed { display: none; }
+/* Armario: la mascota un poco más pequeña y a la izquierda para que el panel no la tape. */
+.pxy-stage.pxy-in-wardrobe .pxy-panda.pxy-3d { left: 26%; width: min(44vh, 360px); }
+.pxy-stage.pxy-in-wardrobe .pxy-speech { left: 26%; }
+
+/* ---------- Baño: ducha, váter y jabón ---------- */
+.pxy-shower, .pxy-toilet, .pxy-soap-bar { display: none; pointer-events: none; }
+.pxy-stage[data-room="bathroom"] :is(.pxy-shower, .pxy-toilet) { display: block; }
+/* Ducha: alcachofa sobre la mascota y agua que cae al ducharse. */
+.pxy-shower { position: absolute; z-index: 4; left: 50%; top: 15%; width: min(260px, 30%); height: calc(100% - 15% - 112px); transform: translateX(-50%); }
+.pxy-shower-head { position: absolute; left: 50%; top: 0; width: 96px; height: 34px; transform: translateX(-50%); border-radius: 48px 48px 14px 14px; background: linear-gradient(#e9eef5, #9aa8ba); box-shadow: inset 0 -6px 0 #7d8ba066, 0 6px 12px #1d243a44; }
+.pxy-shower-head::before { content: ''; position: absolute; left: 50%; bottom: 100%; width: 12px; height: 60px; transform: translateX(-50%); background: linear-gradient(90deg, #8c99ab, #dbe3ec, #8c99ab); border-radius: 6px 6px 0 0; }
+.pxy-water { position: absolute; inset: 34px 8% 0; opacity: 0; transition: opacity .25s ease; border-radius: 0 0 40% 40%;
+  background:
+    repeating-linear-gradient(100deg, transparent 0 14px, #d9f3ffcc 14px 16px, transparent 16px 30px),
+    repeating-linear-gradient(80deg, transparent 0 22px, #b9e6ffaa 22px 24px, transparent 24px 40px);
+  background-size: 100% 120px; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.pxy-showering .pxy-water { opacity: .9; animation: pxy-rain .45s linear infinite; }
+@keyframes pxy-rain { from { background-position: 0 0, 0 0; } to { background-position: 0 120px, 0 120px; } }
+.pxy-bubbles.pxy-rinse i { animation: pxy-rinse .9s ease-in forwards; animation-delay: calc(var(--d) * .25); }
+@keyframes pxy-rinse { to { transform: translateY(160px) scale(.4); opacity: 0; } }
+/* Váter a la derecha de la mascota; al usarlo, la mascota se acerca y se sienta. */
+.pxy-toilet { position: absolute; z-index: 1; right: 15%; bottom: 112px; width: clamp(92px, 11vw, 132px); aspect-ratio: 1 / 1.25; }
+.pxy-toilet-tank { position: absolute; left: 14%; right: 14%; top: 0; height: 42%; border-radius: 14px 14px 6px 6px; background: linear-gradient(#ffffff, #dfe6ee); box-shadow: inset 0 -5px 0 #c3ccd8, 0 4px 10px #2a304433; }
+.pxy-toilet-tank::after { content: ''; position: absolute; right: 16%; top: 22%; width: 18%; height: 10%; border-radius: 4px; background: #b6c1cf; }
+.pxy-toilet-bowl { position: absolute; left: 0; right: 0; top: 38%; bottom: 0; border-radius: 18px 18px 44% 44%; background: linear-gradient(#ffffff, #d7dfe9); box-shadow: inset 0 8px 0 #eef3f8, 0 8px 14px #2a304440; overflow: hidden; }
+.pxy-toilet-bowl i { position: absolute; left: 18%; right: 18%; top: 10%; height: 30%; border-radius: 50%; background: radial-gradient(#9fdcff, #5fb6e6); opacity: .85; }
+.pxy-flushing .pxy-toilet-bowl i { animation: pxy-flush 1.1s ease-in-out; }
+@keyframes pxy-flush { 50% { transform: rotate(240deg) scale(.6); background: radial-gradient(#d4f2ff, #3f9fd6); } }
+.pxy-stage[data-room="bathroom"] .pxy-panda { transition: left .6s ease, transform .6s ease; }
+.pxy-stage[data-room="bathroom"].pxy-on-toilet .pxy-panda { left: 72%; }
+.pxy-stage[data-room="bathroom"].pxy-on-toilet .pxy-speech { left: 72%; }
+.pxy-stage[data-room="bathroom"].pxy-on-toilet .pxy-shower { opacity: .35; }
+/* Jabón: una pastilla que frota a la mascota. */
+.pxy-stage[data-room="bathroom"].pxy-soaping .pxy-soap-bar { display: block; position: absolute; z-index: 5; left: 50%; bottom: 46%; width: 64px; height: 38px; border-radius: 16px; background: linear-gradient(135deg, #ffd6ea, #f39cc4); box-shadow: inset 0 -5px 0 #d97aa766, 0 5px 10px #5a2a4433; animation: pxy-scrub 1.3s ease-in-out; }
+@keyframes pxy-scrub { 0% { transform: translate(-140%, 30px) rotate(-12deg); } 25% { transform: translate(10%, -10px) rotate(10deg); } 50% { transform: translate(-110%, -40px) rotate(-8deg); } 75% { transform: translate(20%, 10px) rotate(12deg); } 100% { transform: translate(-50%, 0) rotate(0); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pxy-showering .pxy-water, .pxy-flushing .pxy-toilet-bowl i, .pxy-soaping .pxy-soap-bar, .pxy-bubbles.pxy-rinse i { animation: none !important; }
+  .pxy-stage[data-room="bathroom"] .pxy-panda { transition: none; }
+}
+:root:is(.no-fx, .reduce-motion) :is(.pxy-showering .pxy-water, .pxy-flushing .pxy-toilet-bowl i, .pxy-soaping .pxy-soap-bar, .pxy-bubbles.pxy-rinse i) { animation: none !important; }
+:root:is(.no-fx, .reduce-motion) .pxy-stage[data-room="bathroom"] .pxy-panda { transition: none; }

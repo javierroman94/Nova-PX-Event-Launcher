@@ -21,6 +21,7 @@ try { ({ chromium } = require('playwright')); } catch {
   };
   await page.addInitScript(() => {
     localStorage.setItem('px.pet.born', '1');
+    localStorage.setItem('px.pet.life', JSON.stringify({ name: 'Pexy anterior', xp: 420, coins: 123, gameBest: { stars: 30 } }));
     const base = {
       getConfig: { version: '1.0.0', launcherName: 'Nova PX - Event Launcher', events: [], mods: [], server: { name: 'Servidor', host: 'play.example.com' }, links: {} },
       getSettings: { intro: false, welcomed: true, onboarded: true, theme: 'nova', season: 'off' },
@@ -85,6 +86,96 @@ try { ({ chromium } = require('playwright')); } catch {
   for (const t of tabs) {
     await page.click(`.tab-btn[data-tab="${t}"]`, { timeout: 3000 }).catch(() => errors.push(`No se pudo abrir la pestaña ${t}.`));
     await page.waitForTimeout(250);
+    if (t === 'pexy-house') {
+      const house = page.locator('#page-pexy-house');
+      const name = house.locator('#pxy-name-input');
+      const pet = house.locator('#pxy-pet');
+      if (await name.isVisible()) {
+        const dog = house.locator('.pxy-species [data-species="dog"]');
+        await dog.press('Enter');
+        if (await pet.getAttribute('data-species') !== 'dog') errors.push('La adopción no carga el perro.');
+        await capture('nova-mascotas-perro');
+        await house.locator('.pxy-species [data-species="cat"]').press('Enter');
+        if (await pet.getAttribute('data-species') !== 'cat') errors.push('La adopción no cambia al gato.');
+        await capture('nova-mascotas-gato');
+        await name.fill('Moka');
+        await name.press('Enter');
+        const adopted = await page.evaluate(() => JSON.parse(localStorage.getItem('px.pet.house')));
+        if (adopted?.species !== 'cat' || adopted?.name !== 'Moka') errors.push('La adopción no guarda la especie y el nombre.');
+        if (adopted?.coins !== 0 || adopted?.xp !== 0 || Object.keys(adopted?.gameBest || {}).length) {
+          errors.push(`La adopción debe empezar de cero (${adopted?.coins} monedas, ${adopted?.xp} XP).`);
+        }
+      }
+      await capture('nova-pexy');
+      const love = house.locator('#pxy-love-v');
+      const before = Number.parseInt(await love.textContent(), 10);
+      await pet.scrollIntoViewIfNeeded();
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const body = await pet.boundingBox();
+      await page.mouse.move(body.x + body.width * 0.45, body.y + body.height * 0.60);
+      await page.mouse.down();
+      await page.mouse.move(body.x + body.width * 0.57, body.y + body.height * 0.60, { steps: 5 });
+      await page.mouse.up();
+      const after = Number.parseInt(await love.textContent(), 10);
+      const reaction = await house.locator('#pxy-speech').textContent();
+      if (after !== Math.min(100, before + 6) || !/Me encantan los mimos/.test(reaction)) {
+        errors.push(`Pexy no reconoce una caricia como una sola interacción (${before}% → ${after}%, ${reaction}).`);
+      }
+      await pet.press('Enter');
+      if (Number.parseInt(await love.textContent(), 10) !== Math.min(100, after + 6)) errors.push('Pexy no responde al teclado.');
+      const food = house.locator('[data-need="hunger"]');
+      await food.focus();
+      await page.keyboard.press('Enter');
+      if (await food.getAttribute('aria-current') !== 'location') errors.push('Pexy no indica la habitación activa.');
+      const firstMeal = house.locator('.pxy-food').first();
+      await firstMeal.focus();
+      await page.keyboard.press('Enter');
+      if (!await house.locator('.pxy-food:focus').count()) errors.push('Pexy pierde el foco al darle comida.');
+      await capture('nova-pexy-cocina');
+      const bamboo = house.locator('.pxy-food[data-food="bambu"]');
+      const bambooCount = Number.parseInt(await bamboo.textContent(), 10);
+      const snack = await bamboo.boundingBox();
+      const kitchenBody = await pet.boundingBox();
+      await page.mouse.move(snack.x + snack.width / 2, snack.y + snack.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(kitchenBody.x + kitchenBody.width / 2, kitchenBody.y + kitchenBody.height * 0.45, { steps: 8 });
+      await page.mouse.up();
+      if (Number.parseInt(await bamboo.textContent(), 10) !== bambooCount - 1) errors.push('Pexy no come al arrastrar el bambú desde la mesa.');
+      const market = house.locator('.pxy-needs [data-panel="market"]');
+      await market.focus();
+      await page.keyboard.press('Enter');
+      const shop = house.locator('#pxy-panel-market');
+      await shop.waitFor();
+      const drinks = shop.getByRole('button', { name: 'Bebidas', exact: true });
+      await drinks.press('Enter');
+      if (await drinks.getAttribute('aria-pressed') !== 'true' || !await shop.getByRole('button', { name: 'Leche', exact: true }).count()) {
+        errors.push('El mercado de Pexy no cambia de categoría.');
+      }
+      await capture('nova-pexy-mercado');
+      await page.keyboard.press('Escape');
+      if (await market.evaluate((button) => button !== document.activeElement)) errors.push('Pexy no devuelve el foco al cerrar el mercado.');
+      await house.locator('[data-need="energy"]').press('Enter');
+      const lamp = house.locator('#pxy-lamp');
+      await lamp.press('Enter');
+      if (await lamp.getAttribute('aria-label') !== 'Encender la luz' || await pet.getAttribute('data-pose') !== 'durmiendo') {
+        errors.push('La lámpara del dormitorio no pone a dormir a Pexy.');
+      }
+      await capture('nova-pexy-dormitorio');
+      await lamp.press('Enter');
+      if (await pet.getAttribute('data-pose') === 'durmiendo') errors.push('La lámpara no despierta a Pexy.');
+      await house.locator('[data-need="hygiene"]').press('Enter');
+      await house.getByRole('button', { name: 'Jabón', exact: true }).press('Enter');
+      if (!await house.locator('#pxy-bubbles i').count()) errors.push('El jabón de Pexy no crea burbujas.');
+      await capture('nova-pexy-bano');
+      await house.locator('.pxy-side [data-room="games"]').press('Enter');
+      await house.locator('#pxy-panel-games').waitFor();
+      await capture('nova-pexy-juegos');
+      await page.keyboard.press('Escape');
+      await house.locator('.pxy-side [data-panel="wardrobe"]').press('Enter');
+      await house.locator('#pxy-panel-wardrobe').waitFor();
+      await capture('nova-pexy-armario');
+      await page.keyboard.press('Escape');
+    }
     if (t === 'modpacks') {
       const library = page.locator('#mp-view-library');
       const card = library.locator('[data-pack="cumbres"]');
