@@ -2,6 +2,12 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.13
+- Inicio con portada de Nova PX y un menú lateral ordenado en Jugar, Tu perfil, Comunidad y Sistema.
+- Pexy vuelve a la casa de mascotas: puedes adoptarlo junto al perro y el gato.
+- Las mascotas ahora tienen estilo Minecraft, hechas de bloques y píxeles.
+- Cuentan chistes, te asustan, se enojan si las molestas y puedes agarrarlas y lanzarlas con el mouse.
+
 ## 1.2.12
 - La casa de mascotas se renueva: ahora adoptas un perro o un gato en 3D, le pones nombre y lo cuidas en habitaciones ilustradas (sala, cocina, baño, dormitorio, juegos y armario).
 - Reacciona según dónde lo toques, tiene lámpara en el dormitorio y un mercado con categorías y saldo a la vista.
