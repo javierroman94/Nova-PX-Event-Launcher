@@ -118,7 +118,17 @@
   align-items: end;
   border-radius: var(--workspace-radius);
   border-color: #ffffff28;
-  background: #181320 url("images/nova-client-cover.jpg") 68% 54% / cover no-repeat;
+  /* Fondo de marca dibujado con CSS: degradado, rejilla de píxeles y unas estrellas. */
+  background: radial-gradient(circle at 78% 22%, #ffffff 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 62% 12%, #e9dcff 0 1px, transparent 2px),
+    radial-gradient(circle at 90% 58%, #d6c4ff 0 1px, transparent 2px),
+    radial-gradient(circle at 44% 30%, #cbb8ff 0 1px, transparent 2px),
+    radial-gradient(circle at 70% 78%, #ffffff 0 1px, transparent 2px),
+    radial-gradient(ellipse at 80% 18%, #8b5cf680, transparent 45%),
+    radial-gradient(ellipse at 100% 100%, #22d3ee33, transparent 50%),
+    linear-gradient(#ffffff08 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, #ffffff08 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(135deg, #140f24 0%, #241645 52%, #34205f 100%);
 }
 /* Logotipo NOVA PX en blanco sobre la estrella, por encima del oscurecido y por debajo del texto. */
 #page-home .launchpad .lp-hero::before {
@@ -567,5 +577,14 @@ dialog .bm-row:hover { background: var(--workspace-panel); }
 /* Tarjeta del evento sin imagen propia: fondo de Nova PX en lugar de un hueco vacío. */
 #page-home .home-side .home-cover:not(:has(#hc-img:not([hidden]))) {
   min-height: 176px;
-  background: #181320 url("images/nova-client-cover.jpg") 60% 40% / cover no-repeat;
+  background: radial-gradient(circle at 78% 22%, #ffffff 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 62% 12%, #e9dcff 0 1px, transparent 2px),
+    radial-gradient(circle at 90% 58%, #d6c4ff 0 1px, transparent 2px),
+    radial-gradient(circle at 44% 30%, #cbb8ff 0 1px, transparent 2px),
+    radial-gradient(circle at 70% 78%, #ffffff 0 1px, transparent 2px),
+    radial-gradient(ellipse at 80% 18%, #8b5cf680, transparent 45%),
+    radial-gradient(ellipse at 100% 100%, #22d3ee33, transparent 50%),
+    linear-gradient(#ffffff08 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, #ffffff08 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(135deg, #140f24 0%, #241645 52%, #34205f 100%);
 }
