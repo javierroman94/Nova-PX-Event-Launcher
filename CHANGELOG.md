@@ -2,6 +2,11 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.14
+- Los cuartos de la casa de mascotas ahora están hechos de bloques en 3D pixelado, al estilo Minecraft.
+- Nueva comida en pixel art: manzana, sandía, filete, pollo asado, pan, pastel, galleta, tarta de calabaza, manzana dorada y más. Lo que ya tenías en la despensa pasa a su equivalente nuevo.
+- La mesa de la cocina, la cama, la lámpara, la ducha y el váter también tienen forma de bloque.
+
 ## 1.2.13
 - Inicio con portada de Nova PX y un menú lateral ordenado en Jugar, Tu perfil, Comunidad y Sistema.
 - Pexy vuelve a la casa de mascotas: puedes adoptarlo junto al perro y el gato.
