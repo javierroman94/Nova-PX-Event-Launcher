@@ -165,11 +165,12 @@
 .home-shortcuts button:hover { background: var(--raised); border-color: var(--accent); }
 .home-shortcuts button span { color: var(--muted); }
 #page-home .continue h2, #page-home .home-news h2, #page-home .links-hero h2, #page-home .srv-card h2 { margin: 0 0 10px; color: var(--text); font-size: 18px; font-weight: 730; letter-spacing: -.02em; }
-#page-home .tp-shelf { grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr)); gap: 9px; }
+#page-home .continue-list.tp-shelf { grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 10px; }
+#page-home .tp-shelf > .tp-card.tp-first { grid-column: auto; }
 #page-home .tp-card {
   min-height: 110px;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 32px;
+  grid-template-columns: 58px minmax(0, 1fr) 32px;
   grid-template-rows: auto auto;
   grid-template-areas: "art data more" "art data play";
   align-items: center;
@@ -179,7 +180,10 @@
   border-radius: 10px;
   overflow: visible;
 }
-#page-home .tp-card .tp-cover { position: static; grid-area: art; border-radius: 8px; width: 44px; height: 44px; font-size: 20px; transform: none; }
+#page-home .tp-card .tp-cover { position: static; grid-area: art; border-radius: 9px; width: 58px; height: 58px; font-size: 22px; transform: none; object-fit: cover; }
+#page-home .tp-card { min-height: 92px; }
+#page-home .tp-body { display: grid; gap: 3px; }
+#page-home .tp-meta, #page-home .tp-time { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #page-home .tp-shade { display: none; }
 #page-home .tp-body { grid-area: data; padding: 0; }
 #page-home .tp-title { color: var(--text); font-size: 14px; }
@@ -549,4 +553,10 @@ dialog .bm-row:hover { background: var(--workspace-panel); }
   #page-modpacks .mp-detail-actions { margin-left: 0; width: 100%; }
   #page-modpacks .mp-grid[data-view="list"] .mp-card { grid-template-columns: 62px minmax(0, 1fr); }
   #page-modpacks .mp-grid[data-view="list"] .mp-card-actions { grid-column: 1 / -1; border-top: 1px solid var(--line); }
+}
+
+/* Tarjeta del evento sin imagen propia: fondo de Nova PX en lugar de un hueco vacío. */
+#page-home .home-side .home-cover:not(:has(#hc-img:not([hidden]))) {
+  min-height: 176px;
+  background: #181320 url("images/nova-client-cover.jpg") 60% 40% / cover no-repeat;
 }

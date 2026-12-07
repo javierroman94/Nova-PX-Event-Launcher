@@ -225,7 +225,8 @@
   navBtn.type = 'button';
   navBtn.className = 'tab-btn pxy-nav';
   navBtn.dataset.tab = 'pexy-house';
-  navBtn.innerHTML = '<span class="pxy-nav-ico" aria-hidden="true">🐾</span><span class="nav-label">Mascotas</span>';
+  // Huella con trazo, igual que el resto de iconos del menú.
+  navBtn.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16" rx="4.6" ry="3.8"/><circle cx="6" cy="10.5" r="1.9"/><circle cx="9.5" cy="6.2" r="1.9"/><circle cx="14.5" cy="6.2" r="1.9"/><circle cx="18" cy="10.5" r="1.9"/></svg><span class="nav-label">Mascotas</span>';
   const group = Array.from(nav.querySelectorAll('.nav-group')).find((n) => n.textContent.trim() === 'Jugar');
   (group || nav.firstChild).after(navBtn);
 
