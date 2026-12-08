@@ -601,3 +601,8 @@ dialog .bm-row:hover { background: var(--workspace-panel); }
   border-radius: var(--workspace-radius, 14px);
   background: #ffffff05;
 }
+
+/* Perfil compartido con cambios nuevos */
+.share-update { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.share-update[hidden] { display: none; }
+.share-update strong { display: block; }

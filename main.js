@@ -3739,7 +3739,7 @@ ipcMain.handle('event:checkPassword', async (_e, password) => {
 const extras = require('./lib/main/ipc-extras')({
   ipcMain, fs, path, app, shell, dialog, clipboard: require('electron').clipboard, ClipboardItem: require('electron').ClipboardItem, nativeImage, GAME_DIR, USAGE_URL,
   readModpacks, writeModpacks, packRoot, instanceDir, instanceId, loadData, readSettings, send, pushLog,
-  apiRequest, downloadBuffer, cachedSha1, content, planAllUpdates, assertEditable, getMainWindow: () => mainWindow, packEntryFrom
+  apiRequest, downloadBuffer, cachedSha1, content, planAllUpdates, assertEditable, getMainWindow: () => mainWindow, packEntryFrom, safeStorage
 });
 
 // Loader Nova: lista fija de mods, "Actualizar Nova" y gráficos según la PC (lib/main/ipc-nova.js).
