@@ -2848,6 +2848,25 @@ function typeOf(t) {
   content.typeInfo(t);
   return t;
 }
+// Carpeta de un mundo de la instancia: el nombre tiene que ser uno de sus mundos tal cual (nada de rutas).
+function worldDir(root, world) {
+  // Sin recorrer todos los mundos (calcular su tamaño bloquearía la ventana con partidas grandes).
+  const name = cleanStr(world, 200);
+  const saves = path.join(root, 'saves');
+  if (!name || name.startsWith('.') || name !== path.basename(name) || /[\\/\0]/.test(name)) throw new Error('Elige un mundo de esta instancia.');
+  const dir = path.join(saves, name);
+  if (path.dirname(dir) !== saves) throw new Error('Ese mundo no es válido.');
+  let st = null;
+  try { st = fs.lstatSync(dir); } catch { /* no existe */ }
+  if (!st || !st.isDirectory()) throw new Error('Elige un mundo de esta instancia.');
+  return dir;
+}
+// Dónde va un tipo de contenido: la instancia o, para datapacks, el mundo elegido.
+function contentRoot(p) {
+  const { entry, root } = packRoot(p.id);
+  const type = typeOf(p.type);
+  return { entry, type, instRoot: root, root: content.TYPES[type].perWorld ? worldDir(root, p.world) : root };
+}
 // Añadir archivos nuevos es seguro con el juego abierto (no toca los que ya están cargados); quitar, desactivar o actualizar no.
 function assertEditable({ adding = false } = {}) {
   if (launching && !adding) throw new Error('Cierra Minecraft antes de cambiar el contenido del modpack. Si se quedó colgado, usa «Cerrar Minecraft» en la pantalla de juego.');
@@ -2856,7 +2875,7 @@ function assertEditable({ adding = false } = {}) {
 ipcMain.handle('instance:content', async (_e, id) => {
   const { root } = packRoot(id);
   const items = [];
-  for (const type of Object.keys(content.TYPES)) {
+  for (const type of content.INSTANCE_TYPES) {
     for (const it of content.listContent(root, type)) {
       items.push({ ...it, hash: await cachedSha1(path.join(content.contentDir(root, type), it.file)) });
     }
@@ -2876,19 +2895,23 @@ ipcMain.handle('instance:content', async (_e, id) => {
 
 ipcMain.handle('instance:toggle', (_e, p = {}) => {
   assertEditable();
-  const { root } = packRoot(p.id);
-  return content.toggleContent(root, typeOf(p.type), cleanStr(p.file, 200));
+  const { root, type } = contentRoot(p);
+  return content.toggleContent(root, type, cleanStr(p.file, 200));
 });
 ipcMain.handle('instance:remove', (_e, p = {}) => {
   assertEditable();
-  const { root } = packRoot(p.id);
-  if (isBase(root, typeOf(p.type), cleanStr(p.file, 200))) throw new Error('Eso viene con el modpack y está protegido. Instala contenido extra aparte si quieres cambiar algo.');
-  content.removeContent(root, typeOf(p.type), cleanStr(p.file, 200));
+  const { root, type } = contentRoot(p);
+  if (!content.TYPES[type].perWorld && isBase(root, type, cleanStr(p.file, 200))) throw new Error('Eso viene con el modpack y está protegido. Instala contenido extra aparte si quieres cambiar algo.');
+  content.removeContent(root, type, cleanStr(p.file, 200));
+});
+// Datapacks de un mundo: { items: [{ file, enabled, size, mtime }] }.
+ipcMain.handle('instance:datapacks', (_e, p = {}) => {
+  const { root } = contentRoot({ ...p, type: 'datapack' });
+  return { items: content.listContent(root, 'datapack').sort((a, b) => a.file.localeCompare(b.file)) };
 });
 ipcMain.handle('instance:addLocal', async (_e, p = {}) => {
   assertEditable({ adding: true });
-  const { root } = packRoot(p.id);
-  const type = typeOf(p.type);
+  const { root, type } = contentRoot(p);
   const info = content.typeInfo(type);
   const res = await dialog.showOpenDialog(mainWindow, {
     title: `Elige archivos ${info.ext} para ${info.label.toLowerCase()}`,
@@ -2908,16 +2931,17 @@ ipcMain.handle('instance:addLocal', async (_e, p = {}) => {
   return { added, errors, running: launching };
 });
 
-function searchTarget(p) {
-  const { entry, root } = packRoot(p.id);
+function searchTarget(p, { needWorld = true } = {}) {
+  const { entry, root: instRoot } = packRoot(p.id);
   const type = typeOf(p.type);
   if (type === 'mod' && (!entry.loader || entry.loader.type === 'vanilla')) {
     throw new Error('Este modpack es Vanilla (sin Fabric, Forge ni NeoForge), así que no admite mods.');
   }
+  const root = content.TYPES[type].perWorld && needWorld ? worldDir(instRoot, p.world) : instRoot;
   return { entry, root, type, loader: entry.loader && entry.loader.type };
 }
 ipcMain.handle('instance:search', async (_e, p = {}) => {
-  const t = searchTarget(p);
+  const t = searchTarget(p, { needWorld: false });
   return content.searchContent(apiRequest, { type: t.type, mc: t.entry.mcVersion, loader: t.loader, query: cleanStr(p.query, 80), offset: p.offset });
 });
 // Explorar contenido suelto (mods, texturas, shaders) sin elegir aún la instancia.

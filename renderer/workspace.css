@@ -595,6 +595,11 @@ dialog .bm-row:hover { background: var(--workspace-panel); }
   background: #ffffff05;
 }
 
+/* Datapacks: selector de mundo */
+.mp-add-world { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.mp-add-world select, .mp-pick-world { min-width: 160px; max-width: 220px; }
+#mp-add-dp { margin-bottom: 10px; }
+
 /* Navegación con mando: el elemento elegido se ve bien aunque el tema no marque el foco. */
 :root.pad-nav :focus { outline: 3px solid var(--accent) !important; outline-offset: 3px !important; }
 

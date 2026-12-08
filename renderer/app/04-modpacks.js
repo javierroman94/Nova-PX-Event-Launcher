@@ -4,7 +4,7 @@
 const mp = { view: 'library', provider: 'modrinth', query: '', offset: 0, total: 0, enabled: { modrinth: true }, installed: [], current: null, seq: 0, busy: false, pack: null, filter: 'all', items: [], addType: 'mod', addSeq: 0 };
 const compact = new Intl.NumberFormat('es', { notation: 'compact' });
 const LOADER_NAMES = { fabric: 'Fabric', forge: 'Forge', vanilla: 'Vanilla', neoforge: 'NeoForge', quilt: 'Quilt' };
-const TYPE_NAMES = { mod: 'Mod', shader: 'Shader', resourcepack: 'Textura' };
+const TYPE_NAMES = { mod: 'Mod', shader: 'Shader', resourcepack: 'Textura', datapack: 'Datapack' };
 const packMeta = (p) => `Minecraft ${p.mcVersion} · ${LOADER_NAMES[p.loader && p.loader.type] || 'Vanilla'}${p.version ? ' · ' + p.version : ''}`;
 
 function iconEl(src, name, cls = 'mod-icon') {
@@ -1457,6 +1457,7 @@ function openAddModal() {
   $('mp-add-search').value = '';
   mp.addType = $('mp-add-type').value;
   document.querySelectorAll('[data-add-type]').forEach((b) => b.classList.toggle('active', b.dataset.addType === mp.addType));
+  showWorldPicker();
   if (!$('mp-add-modal').open) $('mp-add-modal').showModal();
   searchContent();
 }
@@ -1468,6 +1469,7 @@ document.querySelectorAll('[data-add-type]').forEach((b) =>
   b.addEventListener('click', () => {
     mp.addType = b.dataset.addType;
     document.querySelectorAll('[data-add-type]').forEach((x) => x.classList.toggle('active', x === b));
+    showWorldPicker();
     searchContent();
   })
 );
@@ -1475,6 +1477,51 @@ $('mp-add-search').addEventListener('input', () => {
   clearTimeout(addTimer);
   addTimer = setTimeout(searchContent, 350);
 });
+
+// Datapacks: van dentro de un mundo, así que primero se elige cuál.
+async function showWorldPicker() {
+  const isDp = mp.addType === 'datapack';
+  $('mp-add-world-row').hidden = !isDp;
+  $('mp-add-dp').hidden = !isDp;
+  if (!isDp) return;
+  const sel = $('mp-add-world');
+  const prev = sel.value;
+  let worlds = [];
+  try { worlds = await window.api.instanceWorlds(mp.pack.id); } catch { /* sin mundos */ }
+  sel.replaceChildren(...worlds.map((w) => { const o = el('option', '', w.name); o.value = w.name; return o; }));
+  if (worlds.some((w) => w.name === prev)) sel.value = prev;
+  sel.disabled = !worlds.length;
+  paintDatapacks();
+}
+let dpSeq = 0;
+async function paintDatapacks() {
+  const seq = ++dpSeq; // si cambias de mundo mientras carga, solo se pinta la última respuesta
+  const box = $('mp-add-dp');
+  box.replaceChildren();
+  const world = $('mp-add-world').value;
+  if (!world) { box.append(el('p', 'muted', 'Esta instancia aún no tiene mundos. Juega una vez, crea un mundo y vuelve aquí.')); return; }
+  let items = [];
+  try { ({ items } = await window.api.instanceDatapacks({ id: mp.pack.id, world })); } catch (e) { if (seq === dpSeq) box.append(el('p', 'muted', cleanError(e))); return; }
+  if (seq !== dpSeq) return;
+  if (!items.length) { box.append(el('p', 'muted', `«${world}» no tiene datapacks todavía.`)); return; }
+  items.forEach((it) => {
+    const row = el('div', 'mod-card');
+    const body = el('div', 'mod-body');
+    body.append(el('strong', '', it.file.replace(/\.disabled$/i, '')), el('span', 'muted', it.enabled ? 'Activo' : 'Desactivado'));
+    const tog = el('button', '', it.enabled ? 'Desactivar' : 'Activar'); tog.type = 'button';
+    tog.addEventListener('click', async () => {
+      try { await window.api.instanceToggle({ id: mp.pack.id, type: 'datapack', world, file: it.file }); paintDatapacks(); } catch (e) { $('mp-add-status').textContent = cleanError(e); }
+    });
+    const del = el('button', 'danger', 'Quitar'); del.type = 'button';
+    del.addEventListener('click', async () => {
+      if (!await askConfirm(`¿Quitar ${it.file} de «${world}»?`, 'Quitar')) return;
+      try { await window.api.instanceRemove({ id: mp.pack.id, type: 'datapack', world, file: it.file }); paintDatapacks(); } catch (e) { $('mp-add-status').textContent = cleanError(e); }
+    });
+    row.append(body, tog, del);
+    box.append(row);
+  });
+}
+$('mp-add-world').addEventListener('change', paintDatapacks);
 
 async function searchContent() {
   const seq = ++mp.addSeq;
@@ -1499,7 +1546,10 @@ async function searchContent() {
         btn.disabled = true;
         btn.textContent = 'Instalando…';
         try {
-          const res = await window.api.instanceInstall({ id: mp.pack.id, type: mp.addType, projectId: it.id });
+          const world = mp.addType === 'datapack' ? $('mp-add-world').value : undefined;
+          if (mp.addType === 'datapack' && !world) throw new Error('Primero crea un mundo en esta instancia.');
+          const res = await window.api.instanceInstall({ id: mp.pack.id, type: mp.addType, projectId: it.id, world });
+          if (world) paintDatapacks();
           btn.textContent = res.installed.length ? 'Instalado' : 'Ya lo tenías';
           if (res.installed.length > 1) toast(`${res.installed.length} archivos instalados (con sus dependencias)`);
           else if (res.installed.length) toast(`${it.title} instalado`);
