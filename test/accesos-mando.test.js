@@ -41,5 +41,7 @@ assert.strictEqual(nearest(down, 1, 0, list).id, 'right', 'prefiere lo alineado'
 const mando = read('renderer/mando.js');
 assert.ok(mando.includes("if (!document.hidden && document.hasFocus())"), 'solo con la ventana a la vista');
 assert.ok(mando.includes("document.querySelectorAll('dialog[open]')"), 'el foco no sale de una ventana abierta');
+assert.ok(mando.includes("if (d.dispatchEvent(new Event('cancel', { cancelable: true }))) d.close();"), 'B pasa por cancel');
+assert.ok(!mando.includes('r.top < innerHeight'), 'incluye lo que está fuera de la vista');
 assert.ok(read('renderer/index.html').includes('<script src="mando.js"></script>'));
 console.log('accesos-mando.test OK');

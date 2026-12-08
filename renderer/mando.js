@@ -9,10 +9,11 @@
   let nextAt = 0;
   let toldOnce = false;
 
+  // Se cuentan también los que están fuera de la vista (más abajo en una lista larga): al elegirlos se hace scroll.
   const visible = (el) => {
     if (el.disabled || el.closest('[hidden], [inert]')) return false;
     const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth && getComputedStyle(el).visibility !== 'hidden';
+    return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
   };
   // Dentro de una ventana abierta (diálogo o Ajustes) el foco no sale de ella.
   function scope() {
@@ -55,7 +56,12 @@
   const key = (k) => document.activeElement && document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
   function back() {
     const dialogs = [...document.querySelectorAll('dialog[open]')];
-    if (dialogs.length) { dialogs[dialogs.length - 1].close(); return; }
+    // Igual que Escape: primero el evento «cancel» (algunos diálogos resuelven su respuesta ahí) y luego se cierra.
+    if (dialogs.length) {
+      const d = dialogs[dialogs.length - 1];
+      if (d.dispatchEvent(new Event('cancel', { cancelable: true }))) d.close();
+      return;
+    }
     const settings = document.querySelector('#page-settings.open');
     if (settings) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return; }
     key('Escape');
