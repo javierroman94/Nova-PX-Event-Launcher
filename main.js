@@ -108,6 +108,19 @@ function openImportFile(file) {
   else pendingImportFile = file;
 }
 
+// Acceso directo de una instancia en el escritorio: abre el launcher con --jugar=<id> y la juega.
+// El id se vuelve a comprobar en la interfaz contra las instancias instaladas; aquí solo se acepta su formato.
+const PLAY_ARG = /^--jugar=([a-z0-9][a-z0-9._-]{0,59})$/i;
+function playFromArgv(argv) {
+  for (const a of (argv || []).slice(1)) { const m = PLAY_ARG.exec(String(a)); if (m) return m[1]; }
+  return null;
+}
+let pendingPlay = playFromArgv(process.argv);
+function openPlay(id) {
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading()) send('shortcut:play', { id });
+  else pendingPlay = id;
+}
+
 // Solo una copia del launcher a la vez (cada copia gasta memoria).
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -117,6 +130,8 @@ if (!gotLock) {
     showWindow();
     const f = novapxFromArgv(argv);
     if (f) openImportFile(f);
+    const play = playFromArgv(argv);
+    if (play) openPlay(play);
   });
 }
 
@@ -517,6 +532,7 @@ function createWindow(opts = {}) {
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'), windowShownBefore ? { query: { resume: '1' } } : undefined);
   windowShownBefore = true;
   mainWindow.webContents.on('did-finish-load', () => {
+    if (pendingPlay) { send('shortcut:play', { id: pendingPlay }); pendingPlay = null; }
     if (pendingImportFile) {
       send('import:open', { path: pendingImportFile });
       pendingImportFile = null;
@@ -1107,6 +1123,30 @@ ipcMain.handle('modpacks:create', async (_e, p = {}) => {
 });
 
 // Cambia nombre, icono, notas, ajustes propios y (solo en las propias) versión de Minecraft y loader.
+// Acceso directo en el escritorio para jugar una instancia con un doble clic (Windows y Linux).
+ipcMain.handle('shortcut:create', (_e, id) => {
+  const { entry } = packRoot(id);
+  if (!/^[a-z0-9][a-z0-9._-]{0,59}$/i.test(entry.id)) throw new Error('Esa instancia no admite acceso directo.');
+  const name = cleanStr(entry.title, 60).replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim() || 'Minecraft';
+  const desktop = app.getPath('desktop');
+  // En desarrollo (electron .) hay que pasar la carpeta de la app antes del argumento.
+  const args = [...(process.defaultApp ? [app.getAppPath()] : []), `--jugar=${entry.id}`];
+  if (process.platform === 'win32') {
+    const file = path.join(desktop, `${name} - Nova PX.lnk`);
+    const ok = shell.writeShortcutLink(file, 'create', { target: process.execPath, args: args.map((a) => `"${a}"`).join(' '), description: `Jugar ${name} con Nova PX`, icon: process.execPath, iconIndex: 0 });
+    if (!ok) throw new Error('Windows no dejó crear el acceso directo.');
+    return { file: path.basename(file) };
+  }
+  if (process.platform === 'linux') {
+    const exe = process.env.APPIMAGE || process.execPath;
+    const q = (v) => `"${String(v).replace(/(["\\`$])/g, '\\$1')}"`;
+    const file = path.join(desktop, `nova-px-${entry.id}.desktop`);
+    fs.writeFileSync(file, ['[Desktop Entry]', 'Type=Application', `Name=${name} (Nova PX)`, `Exec=${[exe, ...args].map(q).join(' ')}`, `Icon=${ICON}`, 'Terminal=false', 'Categories=Game;', ''].join('\n'), { mode: 0o755 });
+    return { file: path.basename(file) };
+  }
+  throw new Error('En Mac todavía no se pueden crear accesos directos desde el launcher.');
+});
+
 ipcMain.handle('modpacks:update', (_e, p = {}) => {
   const list = readModpacks();
   const entry = list.find((x) => x.id === cleanStr(p.id, 60));

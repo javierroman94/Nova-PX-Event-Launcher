@@ -176,6 +176,7 @@ function packMenu(p, detail) {
     'sep',
     { icon: '⧉', label: 'Duplicar…', onClick: () => duplicatePack(p) },
     { icon: '⬆', label: 'Exportar .novapx', onClick: () => exportPack(p) },
+    { icon: '🖥', label: 'Acceso directo en el escritorio', onClick: () => window.api.shortcutCreate(p.id).then((r) => toast(`Acceso directo creado en el escritorio: ${r.file}`, 'success')).catch((e) => toast(cleanError(e), 'error')) },
     detail ? null : { icon: pinned ? '📌' : '📍', label: pinned ? 'Quitar de fijados' : 'Fijar arriba', onClick: () => { if (pinned) libPins.delete(p.id); else libPins.add(p.id); prefSave('novapx-lib-pins', libPins); renderLibrary(); } },
     detail ? null : { label: libHidden.has(p.id) ? 'Volver a mostrar' : 'Ocultar de la biblioteca', onClick: () => {
       if (libHidden.has(p.id)) libHidden.delete(p.id);
@@ -1409,6 +1410,15 @@ $('mp-view-library').addEventListener('drop', (e) => {
   if (!f) return;
   const p = window.api.pathForFile(f);
   if (p) doImport({ path: p });
+});
+// Acceso directo del escritorio (--jugar=<id>): se juega esa instancia si sigue instalada.
+window.api.onShortcutPlay(async (d) => {
+  const id = d && String(d.id || '');
+  for (let i = 0; i < 40 && !(mp.installed || []).length; i++) await new Promise((r) => setTimeout(r, 250));
+  try { if (!(mp.installed || []).length) await loadInstalled(); } catch {}
+  const p = (mp.installed || []).find((x) => x.id === id);
+  if (!p) { toast('Esa instancia ya no está instalada. Borra el acceso directo del escritorio.', 'error'); return; }
+  playPack(p.id);
 });
 // Doble clic en un .novapx desde el Explorador.
 window.api.onImportOpen(async (d) => {

@@ -229,6 +229,8 @@ contextBridge.exposeInMainWorld('api', {
   modpackExport: (p) => ipcRenderer.invoke('modpacks:export', p),
   pathForFile: (f) => webUtils.getPathForFile(f),
   onImportOpen: (cb) => ipcRenderer.on('import:open', (_e, d) => cb(d)),
+  onShortcutPlay: (cb) => ipcRenderer.on('shortcut:play', (_e, d) => cb(d)),
+  shortcutCreate: (id) => ipcRenderer.invoke('shortcut:create', id),
   onModpackProgress: (cb) => ipcRenderer.on('modpack:progress', (_e, d) => cb(d)),
   installUpdate: () => ipcRenderer.invoke('update:install'),
 

@@ -601,3 +601,6 @@ dialog .bm-row:hover { background: var(--workspace-panel); }
   border-radius: var(--workspace-radius, 14px);
   background: #ffffff05;
 }
+
+/* Navegación con mando: el elemento elegido se ve bien aunque el tema no marque el foco. */
+:root.pad-nav :focus { outline: 3px solid var(--accent) !important; outline-offset: 3px !important; }
