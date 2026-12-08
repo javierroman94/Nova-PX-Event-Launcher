@@ -2698,6 +2698,8 @@ ipcMain.handle('modpacks:import', async (_e, p = {}) => {
   if (!path.isAbsolute(src) || !fs.existsSync(src)) throw new Error('No encuentro ese archivo.');
   // Un archivo con mods o programas dentro (no descargados de Modrinth o CurseForge) pide confirmación antes.
   if (p.confirmed !== true && fs.statSync(src).isFile()) {
+    // El mismo límite que el importador, antes de leer nada (un archivo enorme no entra en memoria).
+    if (fs.statSync(src).size > 1.5 * 1024 ** 3) throw new Error('Ese archivo es demasiado grande para importarlo.');
     let report = null;
     try { report = riesgoModpack.revisarZip(readZip(fs.readFileSync(src))); } catch {}
     if (report && report.total) return { needsConfirm: true, path: src, message: riesgoModpack.aviso(report), total: report.total };

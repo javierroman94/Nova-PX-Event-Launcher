@@ -45,6 +45,7 @@ assert.match(msg, /solo si confías/);
 assert.match(riesgo.aviso({ bundled: ['a/uno.exe'], total: 1 }), /1 archivo de código/);
 // main.js pregunta antes de instalar, y solo para archivos (no para carpetas de otros launchers)
 assert.ok(main.includes("if (p.confirmed !== true && fs.statSync(src).isFile()) {"), 'confirmación en modpacks:import');
+assert.ok(/isFile\(\)\) \{\n\s*\/\/[^\n]*\n\s*if \(fs\.statSync\(src\)\.size > 1\.5 \* 1024 \*\* 3\) throw/.test(main), 'límite de tamaño antes de leer el archivo');
 assert.ok(main.includes("return { needsConfirm: true, path: src, message: riesgoModpack.aviso(report), total: report.total };"));
 const mpjs = read('renderer/app/04-modpacks.js');
 assert.ok(mpjs.includes("if (!await askConfirm(entry.message, 'Importar igualmente', 'Cancelar'))"), 'el renderer pide confirmación');
@@ -64,6 +65,12 @@ assert.ok(out.includes('127.0.0.1'), 'localhost no es un dato personal');
 assert.ok(out.includes('Versión 1.21.4 con Fabric 0.16.10'), 'no toca versiones');
 assert.ok(out.includes('Jugador'), 'cambia el nick');
 assert.strictEqual(priv.tapar('nick: a.b', { nick: 'a.b' }), 'nick: a.b', 'un nick inválido no se usa como expresión regular');
+// Usuario con espacios e IPv6 abreviadas, entre corchetes o con zona (revisión de Codex en el PR #73)
+const out2 = priv.tapar('C:\\Users\\Jane Smith\\AppData y /home/ana maria/x y /Users/Bob Lee/Library\n[2001:db8::1234]:25565 fe80::12ab:cdff:fe12:3456%4 ::1 y 2001:db8:0:0:0:0:2:1');
+for (const bad of ['Jane', 'Smith', 'ana maria', 'Bob Lee', '2001:db8', 'fe80', '12ab', '::1']) assert.ok(!out2.includes(bad), `se ve «${bad}» en ${out2}`);
+assert.ok(out2.includes('C:\\Users\\•••\\AppData'), out2);
+const horas = priv.tapar('[12:34:56] [Render thread/INFO]: Foo::bar y Clase::metodo a las 08:00:00');
+assert.strictEqual(horas, '[12:34:56] [Render thread/INFO]: Foo::bar y Clase::metodo a las 08:00:00', 'horas y referencias de métodos Java quedan igual');
 const consola = read('renderer/app/06-consola-ajustes.js');
 assert.strictEqual((consola.match(/sinDatos\(/g) || []).length, 3, 'copiar, reporte y guardar pasan por sinDatos');
 assert.ok(html.includes('<script src="privacidad-log.js"></script>'));
