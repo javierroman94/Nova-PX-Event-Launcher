@@ -18,6 +18,10 @@ assert.match(dl, /window\.Downloads = \{[^}]*\bclear\b/, '«Preparando…» se q
 const ui = leer('renderer', 'app', '12-nova-ui.js');
 assert.match(ui, /D\.progress\(TASK,/, '«Preparando…» se copia al botón de descargas');
 assert.match(ui, /np\.click\(\)/, 'pulsar la tarea reabre el panel de juego');
+// Sin barra de progreso (perfil ya instalado o jugando) el panel sigue alcanzable: entrada tranquila y pastilla de estado.
+assert.match(ui, /const on = !!np && !np\.hidden;/, 'la entrada existe mientras #np esté visible, con o sin porcentaje');
+assert.match(ui, /reopen, !withPct\)/);
+assert.match(ui, /pill\.addEventListener\('click'/, 'la pastilla «Jugando» reabre el panel');
 
 // Prueba de comportamiento: el botón muestra el menor porcentaje y vuelve a su estado sin tareas.
 const vm = require('vm');
@@ -34,6 +38,11 @@ assert.strictEqual(nodes['top-dl'].style.props['--p'], '40%');
 D.clear('a');
 assert.strictEqual(nodes['top-dl-text'].textContent, '75%');
 D.done('b', true);
+// Una tarea tranquila sale en la lista, pero no rellena el botón.
+D.progress('j', 'Jugando', '', -1, () => {}, true);
+assert.ok(!nodes['top-dl'].classList.set.has('busy'));
+assert.strictEqual(D.active(), 1);
+D.clear('j');
 assert.ok(!nodes['top-dl'].classList.set.has('busy'));
 assert.strictEqual(nodes['top-dl-text'].hidden, true);
 console.log('barra-descargas: ok');

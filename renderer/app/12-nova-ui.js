@@ -35,25 +35,40 @@
   }
   window.pexyToast = pexyToast;
 
-  /* ---------- lo que se prepara para jugar ---------- */
-  // Ya no hay barra inferior (ni teclas 1-9): el avance de «Preparando…» del panel de Inicio (#np, que no se dibuja)
-  // se ve en el botón de descargas de arriba, junto con el resto de descargas. Pulsarlo en la lista reabre el panel de juego.
+  /* ---------- lo que se prepara o se está jugando ---------- */
+  // Ya no hay barra inferior (ni teclas 1-9). El panel de Inicio (#np) no se dibuja, pero mientras está visible
+  // («Preparando…» o «Jugando ahora») aparece en la lista de descargas, y pulsarlo reabre el panel de juego. Solo
+  // rellena el botón de descargas si hay un porcentaje; sin él queda como entrada «tranquila» de la lista.
+  // La pastilla de estado de arriba también reabre el panel.
   const np = $('np');
   const TASK = 'juego';
   let shown = false;
+  const reopen = () => { if (window.Downloads) window.Downloads.toggle(false); if (np && !np.hidden) np.click(); };
   function syncProgress() {
     const D = window.Downloads;
+    const pill = $('run-pill');
+    const on = !!np && !np.hidden;
+    if (pill) {
+      pill.classList.toggle('run-open', on);
+      if (on) { pill.setAttribute('role', 'button'); pill.tabIndex = 0; pill.title = 'Abrir el panel del juego'; }
+      else { pill.removeAttribute('role'); pill.removeAttribute('tabindex'); pill.title = 'Estado del juego'; }
+    }
     if (!D || !np) return;
-    const src = $('np-progress');
-    const preparing = !np.hidden && src && !src.hidden;
-    if (preparing) {
+    if (on) {
       shown = true;
-      const pct = Number(src.value);
-      D.progress(TASK, ($('np-title') && $('np-title').textContent) || 'Preparando', ($('np-status') && $('np-status').textContent) || '', Number.isFinite(pct) ? pct : -1, () => { D.toggle(false); np.click(); });
+      const src = $('np-progress');
+      const withPct = src && !src.hidden;
+      const pct = withPct ? Number(src.value) : -1;
+      D.progress(TASK, ($('np-title') && $('np-title').textContent) || 'Minecraft', ($('np-status') && $('np-status').textContent) || '', Number.isFinite(pct) ? pct : -1, reopen, !withPct);
     } else if (shown) {
       shown = false;
       D.clear(TASK);
     }
+  }
+  const pill = $('run-pill');
+  if (pill) {
+    pill.addEventListener('click', () => { if (pill.classList.contains('run-open')) reopen(); });
+    pill.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && pill.classList.contains('run-open')) { e.preventDefault(); reopen(); } });
   }
   if (np) new MutationObserver(syncProgress).observe(np, { attributes: true, childList: true, subtree: true, characterData: true });
   syncProgress();

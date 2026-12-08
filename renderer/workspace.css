@@ -622,3 +622,5 @@ body.auth-gate .login-split { max-width: none; min-height: min(640px, calc(100dv
 .nick-hint[data-state="bad"] { color: #ff8a9a; }
 #offline-nick[aria-invalid="true"] { border-color: #ff8a9a; }
 @media (max-width: 760px) { body.auth-gate .login-split { grid-template-columns: 1fr; min-height: 0; } .login-art { padding-bottom: 20px; } }
+.run-pill.run-open { cursor: pointer; }
+.run-pill.run-open:hover, .run-pill.run-open:focus-visible { border-color: var(--accent); color: var(--text); }

@@ -170,8 +170,7 @@ function setNavMore(open, remember) {
 function moveIndicator() {
   const active = document.querySelector('.tab-btn.active');
   const ind = $('tab-ind');
-  if (active && active.closest('#nav-more') && $('nav-more').hidden) setNavMore(true, false);
-  if (!active) {
+  if (!active || !active.offsetParent) {
     ind.style.height = '0px';
     return;
   }
@@ -302,6 +301,8 @@ function goTo(tab) {
     b.classList.toggle('active', selected);
     if (selected) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
+    // Al entrar en una sección de «Más» el grupo se abre; después se puede volver a plegar.
+    if (selected && b.closest('#nav-more')) setNavMore(true, false);
   });
   // Al entrar a Modpacks desde otra pestaña se ve la biblioteca (no la última instancia abierta).
   if (tab === 'modpacks' && !$('page-modpacks').classList.contains('active')) { mp.pack = null; showView('library'); }

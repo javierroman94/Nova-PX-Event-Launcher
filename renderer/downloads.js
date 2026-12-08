@@ -29,14 +29,15 @@
   function paintButton() {
     const b = $('top-dl'), t = $('top-dl-text');
     if (!b || !t) return;
-    if (!tasks.size) {
+    const busy = [...tasks.values()].filter((x) => !x.quiet);
+    if (!busy.length) {
       b.classList.remove('busy');
       t.hidden = true;
       b.style.removeProperty('--p');
       b.setAttribute('aria-label', 'Descargas');
       return;
     }
-    const known = [...tasks.values()].filter((x) => x.pct >= 0).map((x) => x.pct);
+    const known = busy.filter((x) => x.pct >= 0).map((x) => x.pct);
     const pct = known.length ? Math.round(Math.min(...known)) : -1;
     b.classList.add('busy');
     b.style.setProperty('--p', `${Math.max(0, pct)}%`);
@@ -68,7 +69,7 @@
       const bar = mk('progress');
       bar.max = 100;
       if (t.pct >= 0) bar.value = t.pct; else bar.removeAttribute('value');
-      row.append(bar);
+      if (!t.quiet) row.append(bar);
       panel.append(row);
     }
 
@@ -88,10 +89,10 @@
   function repaint() { paintButton(); paintPanel(); }
 
   // Avance de una tarea. pct < 0 = no se sabe cuánto falta.
-  // open (opcional): qué hacer al pulsar la tarea en la lista.
-  function progress(id, title, text, pct, open) {
+  // open (opcional): qué hacer al pulsar la tarea en la lista. quiet: sale en la lista pero no rellena el botón.
+  function progress(id, title, text, pct, open, quiet) {
     const prev = tasks.get(id);
-    tasks.set(id, { title: title || (prev && prev.title) || 'Descarga', text: clean(text), pct: Number.isFinite(pct) ? Math.max(-1, Math.min(100, pct)) : -1, started: prev ? prev.started : Date.now(), open: typeof open === 'function' ? open : (prev && prev.open) || null });
+    tasks.set(id, { title: title || (prev && prev.title) || 'Descarga', text: clean(text), pct: Number.isFinite(pct) ? Math.max(-1, Math.min(100, pct)) : -1, started: prev ? prev.started : Date.now(), open: typeof open === 'function' ? open : (prev && prev.open) || null, quiet: quiet === true });
     repaint();
   }
 
