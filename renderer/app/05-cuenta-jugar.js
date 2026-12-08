@@ -231,6 +231,25 @@ function setSession(info) {
 
 $('player-action').addEventListener('click', () => goTo('account'));
 
+// Revisa el nick mientras se escribe, con las mismas reglas que comprueba el proceso principal al entrar.
+const NICK_OK = /^[A-Za-z0-9_]{3,16}$/;
+function checkNick() {
+  const v = $('offline-nick').value.trim();
+  const hint = $('offline-nick-hint');
+  let text = 'De 3 a 16 caracteres.';
+  let state = '';
+  if (v && /[^A-Za-z0-9_]/.test(v)) { text = 'Solo letras sin tildes, números y guion bajo.'; state = 'bad'; }
+  else if (v && v.length < 3) { text = `Te faltan ${3 - v.length} ${3 - v.length === 1 ? 'carácter' : 'caracteres'}.`; state = 'bad'; }
+  else if (NICK_OK.test(v)) { text = 'Nick válido.'; state = 'ok'; }
+  hint.textContent = text;
+  hint.dataset.state = state;
+  $('offline-nick').setAttribute('aria-invalid', String(state === 'bad'));
+  $('login-offline').disabled = !NICK_OK.test(v);
+}
+$('offline-nick').addEventListener('input', checkNick);
+$('offline-nick').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('login-offline').disabled) $('login-offline').click(); });
+checkNick();
+
 $('login-offline').addEventListener('click', async () => {
   try {
     const nick = $('offline-nick').value;

@@ -14,9 +14,13 @@ assert.match(fs.readFileSync(path.join(root, 'renderer', 'workspace.css'), 'utf8
 // El banner de Nova PX (logotipo sobre blanco) va arriba del héroe de Inicio.
 assert.ok(fs.existsSync(path.join(root, 'renderer', 'images', 'banner-nova-px.jpg')), 'falta el banner');
 assert.match(fs.readFileSync(path.join(root, 'renderer', 'workspace.css'), 'utf8'), /url\("images\/banner-nova-px\.jpg"\)/);
-// Menú lateral por grupos: Jugar, Tu perfil, Comunidad y Sistema; Mascotas va después de Skins.
+// Menú lateral por grupos: Jugar, Tú y tus amigos, «Más» (lo que se usa menos) y Sistema.
 const html = fs.readFileSync(path.join(root, 'renderer', 'index.html'), 'utf8');
-const orden = [...html.matchAll(/nav-group">([^<]+)<|data-tab="([a-z]+)"/g)].slice(0, 22).map((m) => m[1] || m[2]).join(' ');
-assert.match(orden, /^Jugar home versions modpacks servers Recientes Tu perfil skins shots stats Comunidad friends event events team Sistema settings console whatsnew admin/, orden);
-assert.match(fs.readFileSync(path.join(root, 'renderer', 'pexy-house.js'), 'utf8'), /skinsBtn\.after\(navBtn\)/);
+const orden = [...html.matchAll(/nav-group">([^<]+)<|data-tab="([a-z]+)"|id="(nav-more)"/g)].slice(0, 21).map((m) => m[1] || m[2] || m[3]).join(' ');
+assert.match(orden, /^Jugar home modpacks servers event Recientes Tú y tus amigos friends skins nav-more versions shots stats events team console whatsnew Sistema settings admin/, orden);
+// «Más» se abre al navegar a una de sus secciones, no en cada repintado del indicador (si no, no se podría plegar).
+const base = fs.readFileSync(path.join(root, 'renderer', 'app', '01-base.js'), 'utf8');
+const mi = base.slice(base.indexOf('function moveIndicator()'), base.indexOf('const PAGE_TITLES'));
+assert.doesNotMatch(mi, /setNavMore/, 'moveIndicator no reabre «Más»');
+assert.match(base, /if \(selected && b\.closest\('#nav-more'\)\) setNavMore\(true, false\);/, 'goTo abre «Más»');
 console.log('portada-nova.test OK');

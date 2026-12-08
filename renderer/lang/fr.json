@@ -453,6 +453,13 @@
     "Acceso directo en el escritorio": "Raccourci sur le bureau",
     "Mando conectado: cruceta para moverte, A para pulsar y B para volver.": "Manette connectée : croix pour se déplacer, A pour valider et B pour revenir.",
     "Esa instancia ya no está instalada. Borra el acceso directo del escritorio.": "Cette instance n’est plus installée. Supprime le raccourci du bureau.",
+    "Más": "Plus",
+    "Más secciones": "Plus de sections",
+    "Tú y tus amigos": "Toi et tes amis",
+    "De 3 a 16 caracteres.": "De 3 à 16 caractères.",
+    "Solo letras sin tildes, números y guion bajo.": "Seulement des lettres sans accents, des chiffres et le tiret bas.",
+    "Nick válido.": "Pseudo valide.",
+    "Descargas en curso": "Téléchargements en cours",
     "Cosecha": "Récolte",
     "Carnes y guisos": "Viandes et ragoûts",
     "Panadería": "Boulangerie",
@@ -509,6 +516,18 @@
     "¡Listo! ¡Qué alivio!": "C'est fait ! Quel soulagement !"
   },
   "patterns": [
+    {
+      "match": "^Te faltan 1 carácter\\.$",
+      "to": "Il manque 1 caractère."
+    },
+    {
+      "match": "^Te faltan (\\d+) caracteres\\.$",
+      "to": "Il manque $1 caractères."
+    },
+    {
+      "match": "^Descargas, (\\d+)%$",
+      "to": "Téléchargements, $1 %"
+    },
     {
       "match": "^Tu equipo tiene (\\d+) GB en total\\. Deja al menos 2 GB libres para el sistema\\.$",
       "to": "Votre ordinateur a $1 Go au total. Laissez au moins 2 Go libres pour le système."

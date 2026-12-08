@@ -38,6 +38,7 @@
   fillSettingsForm({ ...settings, ramGb: Math.min(settings.ramGb, maxRam) });
   setTimeout(() => maybeWelcome(settings, sys), 1200);
   $('offline-nick').value = settings.lastNick || '';
+  $('offline-nick').dispatchEvent(new Event('input'));
 
   window.NovaTheme.init(settings);
   await initRemote();

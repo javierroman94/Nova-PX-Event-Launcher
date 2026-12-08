@@ -226,9 +226,7 @@
         '<input id="pxy-name-input" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Nombre de tu mascota" aria-label="Nombre de tu mascota"><small>No uses tu nombre real</small><button type="button" class="pxy-primary" id="pxy-name-ok" disabled>Aceptar</button></section>' +
     '</div>';
 
-  const novabar = document.getElementById('novabar');
-  if (novabar && novabar.parentNode === main) main.insertBefore(page, novabar);
-  else main.append(page);
+  main.append(page);
 
   const navBtn = document.createElement('button');
   navBtn.type = 'button';
@@ -236,9 +234,9 @@
   navBtn.dataset.tab = 'pexy-house';
   // Huella con trazo, igual que el resto de iconos del menú.
   navBtn.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16" rx="4.6" ry="3.8"/><circle cx="6" cy="10.5" r="1.9"/><circle cx="9.5" cy="6.2" r="1.9"/><circle cx="14.5" cy="6.2" r="1.9"/><circle cx="18" cy="10.5" r="1.9"/></svg><span class="nav-label">Mascotas</span>';
-  // Mascotas va en «Tu perfil», justo después de Skins.
-  const skinsBtn = nav.querySelector('.tab-btn[data-tab="skins"]');
-  if (skinsBtn) skinsBtn.after(navBtn);
+  // Mascotas va en «Más», justo después de Versiones.
+  const versionsBtn = nav.querySelector('#nav-more .tab-btn[data-tab="versions"]');
+  if (versionsBtn) versionsBtn.after(navBtn);
   else nav.append(navBtn);
 
   const $ = (id) => document.getElementById(id);
