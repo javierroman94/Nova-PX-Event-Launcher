@@ -455,6 +455,13 @@
     "Si cambias los mods de este perfil, publica los cambios en el mismo código: quienes lo importaron verán «Actualizar» en su perfil.": "このプロフィールのMODを変えたら、同じコードに変更を公開しよう。取り込んだ人のプロフィールに「更新」が出ます。",
     "⬆ Publicar cambios": "⬆ 変更を公開",
     "Publicando…": "公開中…",
+    "Más": "その他",
+    "Más secciones": "その他のセクション",
+    "Tú y tus amigos": "あなたとフレンド",
+    "De 3 a 16 caracteres.": "3〜16文字。",
+    "Solo letras sin tildes, números y guion bajo.": "アクセントなしの英字、数字、アンダースコアのみ。",
+    "Nick válido.": "使えるニックネームです。",
+    "Descargas en curso": "ダウンロード中",
     "Cosecha": "収穫",
     "Carnes y guisos": "肉とシチュー",
     "Panadería": "パン屋",
@@ -511,6 +518,18 @@
     "¡Listo! ¡Qué alivio!": "すっきり！ほっとした！"
   },
   "patterns": [
+    {
+      "match": "^Te faltan 1 carácter\\.$",
+      "to": "あと1文字必要です。"
+    },
+    {
+      "match": "^Te faltan (\\d+) caracteres\\.$",
+      "to": "あと$1文字必要です。"
+    },
+    {
+      "match": "^Descargas, (\\d+)%$",
+      "to": "ダウンロード $1%"
+    },
     {
       "match": "^Tu equipo tiene (\\d+) GB en total\\. Deja al menos 2 GB libres para el sistema\\.$",
       "to": "お使いのコンピューターのメモリは合計$1GBです。システム用に少なくとも2GBを空けておいてください。"

@@ -28,7 +28,6 @@ const refreshSoon = () => { clearTimeout(fr.timer); fr.timer = setTimeout(friend
 function paintAllFriends() {
   const r = fr.data;
   if (window.paintHomeFriends && r) window.paintHomeFriends(r);
-  if (window.novaBarFriends) window.novaBarFriends(r);
   paintBadge();
   if ($('page-friends').classList.contains('active')) paintFriendsPage();
 }

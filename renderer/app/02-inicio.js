@@ -329,7 +329,6 @@ async function renderContinue() {
       card.append(shade, body, play, more);
       box.append(card);
     });
-  if (window.novaBarRefresh) window.novaBarRefresh();
   if (!packs.length) {
     const hint = el('div', 'continue-card empty');
     hint.append(el('span', 'muted', 'Tus modpacks instalados aparecerán aquí.'));

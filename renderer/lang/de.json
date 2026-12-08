@@ -455,6 +455,13 @@
     "Si cambias los mods de este perfil, publica los cambios en el mismo código: quienes lo importaron verán «Actualizar» en su perfil.": "Wenn du die Mods dieses Profils änderst, veröffentliche die Änderungen im selben Code: Wer es importiert hat, sieht „Aktualisieren“ im Profil.",
     "⬆ Publicar cambios": "⬆ Änderungen veröffentlichen",
     "Publicando…": "Wird veröffentlicht…",
+    "Más": "Mehr",
+    "Más secciones": "Weitere Bereiche",
+    "Tú y tus amigos": "Du und deine Freunde",
+    "De 3 a 16 caracteres.": "3 bis 16 Zeichen.",
+    "Solo letras sin tildes, números y guion bajo.": "Nur Buchstaben ohne Akzente, Zahlen und Unterstriche.",
+    "Nick válido.": "Gültiger Nickname.",
+    "Descargas en curso": "Laufende Downloads",
     "Cosecha": "Ernte",
     "Carnes y guisos": "Fleisch und Eintöpfe",
     "Panadería": "Bäckerei",
@@ -511,6 +518,18 @@
     "¡Listo! ¡Qué alivio!": "Fertig! Was für eine Erleichterung!"
   },
   "patterns": [
+    {
+      "match": "^Te faltan 1 carácter\\.$",
+      "to": "Noch 1 Zeichen."
+    },
+    {
+      "match": "^Te faltan (\\d+) caracteres\\.$",
+      "to": "Noch $1 Zeichen."
+    },
+    {
+      "match": "^Descargas, (\\d+)%$",
+      "to": "Downloads, $1 %"
+    },
     {
       "match": "^Tu equipo tiene (\\d+) GB en total\\. Deja al menos 2 GB libres para el sistema\\.$",
       "to": "Dein Computer hat insgesamt $1 GB. Lass mindestens 2 GB für das System frei."
