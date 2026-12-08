@@ -152,21 +152,15 @@
               <div class="lp-chips" id="lp-chips"></div>
               <div class="lp-actions">
                 <button id="lp-play" type="button" class="lp-play"><b>Jugar</b></button>
-                <button type="button" class="lp-library ghost" data-tab="modpacks">Ver biblioteca</button>
+                <button type="button" id="lp-manage" class="lp-library ghost">Gestionar</button>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <nav class="home-shortcuts" aria-label="Accesos directos">
-        <button class="ghost" type="button" data-tab="versions">Versiones <span aria-hidden="true">↗</span></button>
-        <button class="ghost" type="button" data-tab="skins">Skins y capas <span aria-hidden="true">↗</span></button>
-        <button class="ghost" type="button" data-tab="settings">Ajustes <span aria-hidden="true">↗</span></button>
-      </nav>
-
       <section aria-labelledby="continue-title" class="continue">
-        <h2 id="continue-title">Tus partidas</h2>
+        <div class="continue-head"><h2 id="continue-title">Vuelve a donde lo dejaste</h2><button type="button" class="ghost continue-all" data-tab="modpacks">Ver biblioteca</button></div>
         <div id="continue-list" class="continue-list tp-shelf"></div>
       </section>
 
@@ -354,7 +348,11 @@
             <select id="vr-src" aria-label="Tipo de perfil"></select>
             <input id="vr-q" type="search" aria-label="Buscar versión" placeholder="Buscar por versión o actualización…" autocomplete="off" />
             <select id="vr-sort" aria-label="Orden"><option value="new">Más nuevas primero</option><option value="old">Más antiguas primero</option></select>
-            <label class="vr-switch" id="vr-tests-label" title="Snapshots, pre-releases y release candidates (solo Vanilla)"><input id="vr-tests" type="checkbox" /><span>Mostrar versiones de prueba</span></label>
+            <div class="seg vr-kind" id="vr-tests-label" role="group" aria-label="Tipo de versión" title="Las de prueba son snapshots, pre-releases y release candidates (solo Vanilla)">
+              <button type="button" data-vr-kind="release" aria-pressed="true" class="active">Lanzamientos</button>
+              <button type="button" data-vr-kind="tests" aria-pressed="false">Con versiones de prueba</button>
+              <input id="vr-tests" type="checkbox" hidden />
+            </div>
             <button id="vr-new" type="button" class="primary">＋ Nuevo perfil</button>
           </div>
           <div class="vr-catalog-head">

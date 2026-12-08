@@ -721,6 +721,14 @@
     "¡Hola! ¿Qué hacemos hoy?": "Hi! What shall we do today?",
     "¡Jiji, me haces cosquillas!": "Hehe, that tickles!",
     "¡Me encantan los mimos!": "I love cuddles!",
+    "Gestionar": "Manage",
+    "Vuelve a donde lo dejaste": "Pick up where you left off",
+    "Crear o instalar un modpack": "Create or install a modpack",
+    "Lanzamientos": "Releases",
+    "Con versiones de prueba": "With test versions",
+    "Tipo de versión": "Version type",
+    "Instalada": "Installed",
+    "Las de prueba son snapshots, pre-releases y release candidates (solo Vanilla)": "Test versions are snapshots, pre-releases and release candidates (Vanilla only)",
     "Datapacks": "Datapacks",
     "Mundo": "World",
     "Activo": "Active",
@@ -824,6 +832,10 @@
     "¡Listo! ¡Qué alivio!": "All done! What a relief!"
   },
   "patterns": [
+    {
+      "match": "^Seguir jugando · (.+)$",
+      "to": "Keep playing · $1"
+    },
     {
       "match": "^Te faltan 1 carácter\\.$",
       "to": "1 more character needed."

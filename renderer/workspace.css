@@ -669,3 +669,14 @@ body.auth-gate .login-split { max-width: none; min-height: min(640px, calc(100dv
 @media (max-width: 760px) { body.auth-gate .login-split { grid-template-columns: 1fr; min-height: 0; } .login-art { padding-bottom: 20px; } }
 .run-pill.run-open { cursor: pointer; }
 .run-pill.run-open:hover, .run-pill.run-open:focus-visible { border-color: var(--accent); color: var(--text); }
+
+/* ---------- Rediseño, etapa 2 ---------- */
+#page-home .continue-head { display: flex; align-items: center; gap: 12px; }
+#page-home .continue-head h2 { flex: 1; }
+#page-home .continue-all { padding: 6px 12px; font-size: 13px; }
+#page-modpacks .mp-add-tile { display: grid; place-content: center; justify-items: center; gap: 8px; min-height: 180px; padding: 16px; border: 1px dashed var(--line); border-radius: var(--workspace-radius, 14px); background: transparent; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+#page-modpacks .mp-add-tile:hover, #page-modpacks .mp-add-tile:focus-visible { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+#page-modpacks .mp-add-plus { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 22px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+#page-versions .vr-kind button { white-space: nowrap; }
+#page-versions .vr-card-art { position: relative; }
+#page-versions .vr-card-tag { position: absolute; top: 8px; left: 8px; z-index: 2; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; color: #06222c; background: var(--accent); }

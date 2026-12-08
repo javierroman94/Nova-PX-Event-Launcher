@@ -450,6 +450,14 @@
     "¡Hola! ¿Qué hacemos hoy?": "Привет! Что будем делать?",
     "¡Jiji, me haces cosquillas!": "Хи-хи, щекотно!",
     "¡Me encantan los mimos!": "Обожаю обнимашки!",
+    "Gestionar": "Управление",
+    "Vuelve a donde lo dejaste": "Продолжи с того места",
+    "Crear o instalar un modpack": "Создать или установить модпак",
+    "Lanzamientos": "Релизы",
+    "Con versiones de prueba": "С тестовыми версиями",
+    "Tipo de versión": "Тип версии",
+    "Instalada": "Установлена",
+    "Las de prueba son snapshots, pre-releases y release candidates (solo Vanilla)": "Тестовые — это снапшоты, пре-релизы и релиз-кандидаты (только Vanilla)",
     "Datapacks": "Датапаки",
     "Mundo": "Мир",
     "Activo": "Включён",
@@ -555,6 +563,10 @@
     "¡Listo! ¡Qué alivio!": "Готово! Какое облегчение!"
   },
   "patterns": [
+    {
+      "match": "^Seguir jugando · (.+)$",
+      "to": "Продолжить игру · $1"
+    },
     {
       "match": "^Te faltan 1 carácter\\.$",
       "to": "Нужен ещё 1 символ."
