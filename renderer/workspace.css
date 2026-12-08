@@ -601,3 +601,8 @@ dialog .bm-row:hover { background: var(--workspace-panel); }
   border-radius: var(--workspace-radius, 14px);
   background: #ffffff05;
 }
+
+/* Datapacks: selector de mundo */
+.mp-add-world { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.mp-add-world select, .mp-pick-world { min-width: 160px; max-width: 220px; }
+#mp-add-dp { margin-bottom: 10px; }

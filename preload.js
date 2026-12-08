@@ -134,6 +134,7 @@ contextBridge.exposeInMainWorld('api', {
   instanceContent: (id) => ipcRenderer.invoke('instance:content', id),
   instanceToggle: (p) => ipcRenderer.invoke('instance:toggle', p),
   instanceRemove: (p) => ipcRenderer.invoke('instance:remove', p),
+  instanceDatapacks: (p) => ipcRenderer.invoke('instance:datapacks', p),
   instanceAddLocal: (p) => ipcRenderer.invoke('instance:addLocal', p),
   instanceSearch: (p) => ipcRenderer.invoke('instance:search', p),
   socialStatus: () => ipcRenderer.invoke('social:status'),

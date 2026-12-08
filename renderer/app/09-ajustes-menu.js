@@ -624,7 +624,7 @@ $('mp-provider').addEventListener('change', () => {
 });
 
 /* --- Explorar mods, texturas y shaders (como la app de Modrinth) --- */
-const D_NAMES = { mod: 'mods', resourcepack: 'texturas', shader: 'shaders' };
+const D_NAMES = { mod: 'mods', resourcepack: 'texturas', shader: 'shaders', datapack: 'datapacks' };
 document.querySelectorAll('#mp-d-types button').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('#mp-d-types button').forEach((x) => x.classList.toggle('active', x === b));
   mp.dType = b.dataset.dt;
@@ -677,7 +677,9 @@ function openPicker(it) {
   const list = $('mp-pick-list');
   list.replaceChildren();
   const cands = mp.installed.filter((p) => mp.dType !== 'mod' || (p.loader && p.loader.type && p.loader.type !== 'vanilla'));
-  $('mp-pick-info').textContent = cands.length ? 'Elige la instancia. Se instala la última versión compatible con su Minecraft.' : 'No tienes instancias compatibles. Crea una en Biblioteca con "+ Nuevo perfil".';
+  const isDp = mp.dType === 'datapack';
+  $('mp-pick-info').textContent = !cands.length ? 'No tienes instancias compatibles. Crea una en Biblioteca con "+ Nuevo perfil".'
+    : isDp ? 'Elige la instancia y el mundo. Se instala la última versión compatible con su Minecraft.' : 'Elige la instancia. Se instala la última versión compatible con su Minecraft.';
   cands.forEach((p) => {
     const row = el('div', 'mod-card');
     row.append(packIcon(p, 'mod-icon'));
@@ -685,13 +687,24 @@ function openPicker(it) {
     body.append(el('strong', '', p.title), el('span', 'muted', `Minecraft ${p.mcVersion} · ${LOADER_NAMES[p.loader && p.loader.type] || 'Vanilla'}`));
     const btn = el('button', 'primary', 'Instalar');
     btn.type = 'button';
+    let worldSel = null;
+    if (isDp) {
+      worldSel = el('select', 'mp-pick-world');
+      worldSel.setAttribute('aria-label', `Mundo de ${p.title}`);
+      btn.disabled = true;
+      window.api.instanceWorlds(p.id).then((ws) => {
+        worldSel.replaceChildren(...ws.map((w) => { const o = el('option', '', w.name); o.value = w.name; return o; }));
+        if (ws.length) btn.disabled = false;
+        else { const o = el('option', '', 'Sin mundos'); o.value = ''; worldSel.append(o); worldSel.disabled = true; }
+      }).catch(() => { worldSel.disabled = true; });
+    }
     btn.addEventListener('click', async () => {
       if (mp.busy) return;
       mp.busy = true;
       btn.disabled = true;
       btn.textContent = 'Instalando…';
       try {
-        const res = await window.api.instanceInstall({ id: p.id, type: mp.dType, projectId: it.id });
+        const res = await window.api.instanceInstall({ id: p.id, type: mp.dType, projectId: it.id, world: worldSel ? worldSel.value : undefined });
         btn.textContent = res.installed.length ? 'Instalado' : 'Ya lo tenías';
         if (res.installed.length) toast(`${it.title} instalado en ${p.title}`);
         if (res.installed.length && res.running && window.runningHint) window.runningHint(mp.dType);
@@ -701,7 +714,7 @@ function openPicker(it) {
         $('mp-pick-status').textContent = cleanError(e);
       } finally { mp.busy = false; busyHide(); }
     });
-    row.append(body, btn);
+    row.append(body, ...(worldSel ? [worldSel] : []), btn);
     list.append(row);
   });
   if (!$('mp-pick-modal').open) $('mp-pick-modal').showModal();
