@@ -235,7 +235,7 @@ try { ({ chromium } = require('playwright')); } catch {
       if (!await page.locator('#page-settings :focus').count()) errors.push('El foco salió de Ajustes.');
       await capture('nova-ajustes');
       await page.locator('#page-settings .set-item[data-sec="Apariencia"]').click();
-      if (await page.locator('#theme-seg .theme-card').count() !== 8) errors.push('La galería debe tener ocho temas.');
+      if (await page.locator('#theme-seg .theme-card').count() !== 9) errors.push('La galería debe tener nueve temas (con Alto contraste).');
       await capture('nova-galeria-temas');
       await page.keyboard.press('Escape');
       await page.waitForTimeout(150);
