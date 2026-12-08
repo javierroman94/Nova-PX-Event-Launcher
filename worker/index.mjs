@@ -5,7 +5,7 @@
 // Opcional: binding "LIMITER" (Rate Limiting de Cloudflare). Sin él se usa el límite en memoria de worker/limit.mjs.
 
 import { createLimiter } from './limit.mjs';
-import { createPack, getPack } from './pack.mjs';
+import { createPack, getPack, updatePack } from './pack.mjs';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NICK = /^[A-Za-z0-9_]{0,16}$/;
@@ -976,6 +976,8 @@ export default {
     if (request.method === 'POST' && url.pathname.startsWith('/presence/') && OPS.has(url.pathname.slice(10))) { if (!(await allow(request, env, 'presence', 120, 60000))) return tooMany(); return presence(request, env, url.pathname.slice(10)); }
     // Códigos para compartir modpacks: crear tiene límite estricto (cada uno es una escritura en KV), leer es más libre.
     if (request.method === 'POST' && url.pathname === '/pack') { if (!(await allow(request, env, 'packpost', 6, 60 * 60 * 1000))) return tooMany(); return createPack(request, env); }
+    // Publicar cambios en un código: lo hace solo quien lo creó (llave de edición). 20 por hora y por IP.
+    if (request.method === 'PUT' && url.pathname.startsWith('/pack/')) { if (!(await allow(request, env, 'packput', 20, 60 * 60 * 1000))) return tooMany(); return updatePack(url.pathname.slice(6), request, env); }
     if (request.method === 'GET' && url.pathname.startsWith('/pack/')) { if (!(await allow(request, env, 'packget', 40, 60000))) return tooMany(); return getPack(url.pathname.slice(6), env); }
     if (request.method === 'POST' && url.pathname === '/ads/track') {
       if (!(await allow(request, env, 'ads', 20, 60000))) return tooMany();

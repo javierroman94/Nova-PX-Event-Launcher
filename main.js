@@ -66,6 +66,7 @@ const streamer = require('./lib/streamer');
 const packLock = require('./lib/lock');
 const importers = require('./lib/importers');
 const { readZip } = require('./lib/zip');
+const riesgoModpack = require('./lib/riesgo-modpack');
 const { installJava, findJavaBinary } = require('./lib/javaRuntime');
 
 const config = JSON.parse(
@@ -150,6 +151,23 @@ async function refreshRemote() {
 }
 ipcMain.handle('remote:get', () => remoteCfg);
 
+// Tamaño de la interfaz (Ajustes → Apariencia): zoom de la ventana. Al agrandarla también sube el tamaño mínimo,
+// para que el diseño tenga el mismo espacio que a 100 %, sin pasar del área útil de la pantalla.
+const UI_SCALES = [0.9, 1, 1.1, 1.25];
+function applyUiScale(win, scale) {
+  if (!win || win.isDestroyed()) return;
+  const z = UI_SCALES.includes(Number(scale)) ? Number(scale) : 1;
+  try { win.webContents.setZoomFactor(z); } catch {}
+  try {
+    const { screen } = require('electron');
+    const area = screen.getDisplayMatching(win.getBounds()).workAreaSize;
+    const w = Math.min(Math.round(940 * Math.max(1, z)), area.width), h = Math.min(Math.round(620 * Math.max(1, z)), area.height);
+    win.setMinimumSize(w, h);
+    const [cw, ch] = win.getSize();
+    if (!win.isMaximized() && !win.isFullScreen() && (cw < w || ch < h)) win.setSize(Math.max(cw, w), Math.max(ch, h));
+  } catch {}
+}
+
 function defaultSettings() {
   return {
     lastNick: '',
@@ -168,6 +186,7 @@ function defaultSettings() {
     design: 2,
     lang: 'auto',
     season: 'auto',
+    uiScale: 1,
     bgDim: 55,
     bgBlur: 6,
     effects: true,
@@ -232,6 +251,7 @@ function cleanSettings(s) {
     bgDim: num(s.bgDim, 0, 90, d.bgDim),
     bgBlur: num(s.bgBlur, 0, 24, d.bgBlur),
     effects: s.effects !== false,
+    uiScale: UI_SCALES.includes(Number(s.uiScale)) ? Number(s.uiScale) : 1,
     discordRpc: s.discordRpc !== false,
     notifyEvents: s.notifyEvents !== false,
     shareUsage: s.shareUsage !== false,
@@ -533,6 +553,7 @@ function createWindow(opts = {}) {
   windowShownBefore = true;
   mainWindow.webContents.on('did-finish-load', () => {
     if (pendingPlay) { send('shortcut:play', { id: pendingPlay }); pendingPlay = null; }
+    applyUiScale(mainWindow, readSettings().uiScale);
     if (pendingImportFile) {
       send('import:open', { path: pendingImportFile });
       pendingImportFile = null;
@@ -1514,7 +1535,21 @@ ipcMain.handle('instance:updatesUndoInfo', (_e, id) => reparar.lastBackup(packRo
 ipcMain.handle('instance:updatesUndo', (_e, id) => {
   assertEditable();
   if (launching) throw new Error('Cierra Minecraft antes de deshacer la actualización.');
-  return reparar.undoLast(packRoot(id).root);
+  const { entry, root } = packRoot(id);
+  const r = reparar.undoLast(root);
+  // Si venía de «Aplicar cambios» de un código, el perfil vuelve a la revisión de antes.
+  const sh = r.meta && r.meta.share;
+  if (sh && Array.isArray(sh.shareFiles)) {
+    writeModpacks(readModpacks().map((x) => (x.id === entry.id ? {
+      ...x,
+      shareRev: Number.isSafeInteger(sh.shareRev) && sh.shareRev > 0 ? sh.shareRev : 1,
+      shareFiles: sh.shareFiles.slice(0, 2000),
+      ...(typeof sh.title === 'string' && sh.title ? { title: sh.title.slice(0, 80) } : {}),
+      ...(typeof sh.mcVersion === 'string' && /^[0-9][0-9a-zA-Z.\-]{0,20}$/.test(sh.mcVersion) ? { mcVersion: sh.mcVersion } : {}),
+      ...(sh.loader && typeof sh.loader === 'object' ? { loader: { type: String(sh.loader.type || 'vanilla').slice(0, 20), version: String(sh.loader.version || '').slice(0, 40) } } : {})
+    } : x)));
+  }
+  return { restored: r.restored };
 });
 
 // Reparar perfil: vuelve a bajar lo que falta o está dañado del modpack, aparta los .jar rotos y revisa Minecraft.
@@ -2715,6 +2750,14 @@ ipcMain.handle('modpacks:import', async (_e, p = {}) => {
     src = res.filePaths[0];
   }
   if (!path.isAbsolute(src) || !fs.existsSync(src)) throw new Error('No encuentro ese archivo.');
+  // Un archivo con mods o programas dentro (no descargados de Modrinth o CurseForge) pide confirmación antes.
+  if (p.confirmed !== true && fs.statSync(src).isFile()) {
+    // El mismo límite que el importador, antes de leer nada (un archivo enorme no entra en memoria).
+    if (fs.statSync(src).size > 1.5 * 1024 ** 3) throw new Error('Ese archivo es demasiado grande para importarlo.');
+    let report = null;
+    try { report = riesgoModpack.revisarZip(readZip(fs.readFileSync(src))); } catch {}
+    if (report && report.total) return { needsConfirm: true, path: src, message: riesgoModpack.aviso(report), total: report.total };
+  }
   installingPack = true;
   try {
     const entry = await importFromPath(src);
@@ -3021,6 +3064,7 @@ ipcMain.handle('lang:openFolder', async () => {
 ipcMain.handle('settings:save', (_e, s) => {
   const clean = cleanSettings({ ...readSettings(), ...s, playSeconds: readSettings().playSeconds });
   writeSettings(clean);
+  applyUiScale(mainWindow, clean.uiScale);
   downloadLimit = clean.downloadLimitMbps;
   applyDiscordSetting();
   applyAutostart();
@@ -3779,7 +3823,7 @@ ipcMain.handle('event:checkPassword', async (_e, password) => {
 const extras = require('./lib/main/ipc-extras')({
   ipcMain, fs, path, app, shell, dialog, clipboard: require('electron').clipboard, ClipboardItem: require('electron').ClipboardItem, nativeImage, GAME_DIR, USAGE_URL,
   readModpacks, writeModpacks, packRoot, instanceDir, instanceId, loadData, readSettings, send, pushLog,
-  apiRequest, downloadBuffer, cachedSha1, content, planAllUpdates, assertEditable, getMainWindow: () => mainWindow, packEntryFrom
+  apiRequest, downloadBuffer, cachedSha1, content, planAllUpdates, assertEditable, getMainWindow: () => mainWindow, packEntryFrom, safeStorage
 });
 
 // Loader Nova: lista fija de mods, "Actualizar Nova" y gráficos según la PC (lib/main/ipc-nova.js).
