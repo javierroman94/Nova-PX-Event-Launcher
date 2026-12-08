@@ -450,6 +450,14 @@
     "¡Hola! ¿Qué hacemos hoy?": "やあ！今日は何する？",
     "¡Jiji, me haces cosquillas!": "くすぐったいよ！",
     "¡Me encantan los mimos!": "なでなで大好き！",
+    "Gestionar": "管理",
+    "Vuelve a donde lo dejaste": "前回の続きから",
+    "Crear o instalar un modpack": "Modpackを作成・インストール",
+    "Lanzamientos": "正式版",
+    "Con versiones de prueba": "テスト版を含む",
+    "Tipo de versión": "バージョンの種類",
+    "Instalada": "インストール済み",
+    "Las de prueba son snapshots, pre-releases y release candidates (solo Vanilla)": "テスト版はスナップショット、プレリリース、リリース候補です（Vanillaのみ）",
     "Datapacks": "データパック",
     "Mundo": "ワールド",
     "Activo": "有効",
@@ -555,6 +563,10 @@
     "¡Listo! ¡Qué alivio!": "すっきり！ほっとした！"
   },
   "patterns": [
+    {
+      "match": "^Seguir jugando · (.+)$",
+      "to": "続けてプレイ · $1"
+    },
     {
       "match": "^Te faltan 1 carácter\\.$",
       "to": "あと1文字必要です。"

@@ -294,7 +294,11 @@ try { ({ chromium } = require('playwright')); } catch {
   if (!await page.getByRole('group', { name: 'Avisos' }).isVisible()) errors.push('No se abrió el centro de avisos.');
   await page.keyboard.press('Escape');
   await page.locator('.tab-btn[data-tab="home"]').click();
-  if (!await page.getByRole('navigation', { name: 'Accesos directos' }).isVisible()) errors.push('Los accesos de Inicio no son visibles.');
+  if (!await page.locator('#lp-manage').isVisible()) errors.push('El botón «Gestionar» de Inicio no es visible.');
+  if (!await page.getByRole('heading', { name: 'Vuelve a donde lo dejaste' }).isVisible()) errors.push('No se ve «Vuelve a donde lo dejaste» en Inicio.');
+  await page.locator('#lp-manage').click();
+  if (!await page.locator('#mp-view-detail').isVisible()) errors.push('«Gestionar» no abre la ficha de la instancia.');
+  await page.locator('.tab-btn[data-tab="home"]').click();
   if (await page.locator('.tab-btn[aria-current="page"]').getAttribute('data-tab') !== 'home') errors.push('La navegación no identifica la página activa.');
   await capture('nova-ventana-compacta');
   // Pexy está desactivado desde la 1.2.1: no debe quedar ni su botón ni su ventana ni su globo.

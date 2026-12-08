@@ -138,6 +138,9 @@
       a.style.setProperty('--h', String(hue(s.key)));
       putArt(a, s.exact ? art[s.exact] : seriesArt(s));
       a.append(el('span', 'vr-card-num', s.exact || s.key));
+      // Etiqueta «Instalada» si ya tienes un perfil de esa versión (o de esa serie).
+      const vers = s.exact ? [s.exact] : s.versions;
+      if (installed.some((p) => vers.includes(p.mcVersion))) a.append(el('span', 'vr-card-tag', 'Instalada'));
       const foot = el('div', 'vr-card-foot');
       foot.append(
         el('b', '', s.exact ? `Minecraft ${s.exact}` : NAMES[s.key]?.[0] || `Minecraft ${s.key}`),
@@ -365,6 +368,15 @@
     }));
     g('vr-ver').addEventListener('change', paintDetails);
     g('vr-src').addEventListener('change', () => { loader = g('vr-src').value; testVer = loader === 'vanilla' ? testVer : null; const vs = visibleSeries(); if (!testVer && !vs.some((s) => s.key === picked)) picked = vs[0]?.key || null; paintGrid(); paintSide(); });
+    // «Lanzamientos» / «Con versiones de prueba» manejan la casilla oculta #vr-tests.
+    const kinds = [...document.querySelectorAll('[data-vr-kind]')];
+    const paintKinds = () => kinds.forEach((b) => { const on = (b.dataset.vrKind === 'tests') === g('vr-tests').checked; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+    kinds.forEach((b) => b.addEventListener('click', () => {
+      const want = b.dataset.vrKind === 'tests';
+      if (g('vr-tests').checked !== want) { g('vr-tests').checked = want; g('vr-tests').dispatchEvent(new Event('change')); }
+      paintKinds();
+    }));
+    paintKinds();
     g('vr-tests').addEventListener('change', () => { showTests = g('vr-tests').checked; try { localStorage.setItem('vr-tests', showTests ? '1' : '0'); } catch {} if (!showTests) testVer = null; paintGrid(); paintSide(); });
     g('vr-q').addEventListener('input', paintGrid);
     g('vr-sort').addEventListener('change', paintGrid);

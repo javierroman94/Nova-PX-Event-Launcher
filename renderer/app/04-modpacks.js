@@ -211,7 +211,9 @@ function packCard(p) {
   open.addEventListener('click', () => openDetail(p));
   media.addEventListener('click', () => openDetail(p));
   title.append(open);
-  body.append(title, el('span', 'muted', `Minecraft ${p.mcVersion} · ${ago(p.lastPlayedAt)}`));
+  const T = window.NovaTiempo;
+  const played = T && p.play && p.play.total ? ` · ${T.texto(p.play.total)}` : '';
+  body.append(title, el('span', 'muted', `Minecraft ${p.mcVersion} · ${ago(p.lastPlayedAt)}${played}`));
   const srv = el('span', 'srv-pill');
   srv.hidden = true;
   body.append(srv);
@@ -280,6 +282,16 @@ async function renderLibrary(refresh = true) {
     items.forEach((p) => { const c = packCard(p); c.classList.toggle('pinned', libPins.has(p.id)); c.classList.toggle('is-hidden', libHidden.has(p.id)); grid.append(c); });
     host.append(grid);
   });
+  // Al final de la cuadrícula, sin filtros: una tarjeta para crear o instalar otro modpack.
+  const grids = host.querySelectorAll('.mp-grid');
+  const lastGrid = grids[grids.length - 1];
+  if (lastGrid && libView.layout !== 'list' && !q && f === 'all' && !loader) {
+    const add = el('button', 'mp-add-tile');
+    add.type = 'button';
+    add.append(el('span', 'mp-add-plus', '+'), el('span', '', 'Crear o instalar un modpack'));
+    add.addEventListener('click', () => $('mp-new-profile').click());
+    lastGrid.append(add);
+  }
 }
 // Estado vacío de la biblioteca: con acciones directas en vez de una línea de texto suelta.
 function libraryEmptyState(firstTime) {

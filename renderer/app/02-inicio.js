@@ -212,12 +212,15 @@ function iconTint(url) {
   });
 }
 let lpPackId = null;
+let lpPack = null;
 function renderLaunchpad(packs) {
   renderCover();
   const last = packs.slice().sort((x, y) => String(y.lastPlayedAt || y.installedAt || '').localeCompare(String(x.lastPlayedAt || x.installedAt || '')))[0];
   lpPackId = last ? last.id : null;
+  lpPack = last || null;
   $('lp-play').disabled = !last;
   $('lp-play').hidden = !last;
+  $('lp-manage').hidden = !last;
   // El arte es el del modpack reciente; el del evento solo se usa si todavía no hay ningún modpack.
   const img = $('lp-img');
   const artBox = $('lp-pack-art');
@@ -225,7 +228,9 @@ function renderLaunchpad(packs) {
   const hero = $('lp-hero');
   hero.classList.toggle('has-pack', !!last);
   if (last) {
-    $('lp-kicker').textContent = last.lastPlayedAt ? `Última partida · ${ago(last.lastPlayedAt)}` : 'Listo para jugar';
+    const T = window.NovaTiempo;
+    const total = T && last.play && last.play.total ? ` · ${T.texto(last.play.total)} en total` : '';
+    $('lp-kicker').textContent = last.lastPlayedAt ? `Seguir jugando · ${ago(last.lastPlayedAt)}${total}` : 'Listo para jugar';
     $('lp-pack-title').textContent = last.title;
     // El fondo ya no es el icono ampliado y borroso: es un degradado limpio con el color principal del icono.
     hero.style.removeProperty('--lp-bg');
@@ -281,6 +286,12 @@ $('hc-img').addEventListener('error', () => { $('hc-img').hidden = true; });
   try { new ResizeObserver(fit).observe(main); } catch { window.addEventListener('resize', fit); }
 })();
 $('lp-play').addEventListener('click', () => { if (lpPackId) playPack(lpPackId); });
+// «Gestionar» abre la ficha de la instancia que está arriba, no la biblioteca entera.
+$('lp-manage').addEventListener('click', () => {
+  if (!lpPack) return;
+  goTo('modpacks');
+  openDetail(lpPack);
+});
 $('lp-event').addEventListener('click', () => goTo('event'));
 
 async function renderContinue() {
@@ -293,13 +304,14 @@ async function renderContinue() {
   box.replaceChildren();
   renderRecent(packs);
   renderLaunchpad(packs);
-  // «Tus partidas»: portadas con el tiempo jugado (últimas dos semanas y total), como una estantería.
+  // «Vuelve a donde lo dejaste»: las demás partidas (la más reciente ya está arriba), con el tiempo jugado.
   const T = window.NovaTiempo;
-  packs
+  const shelf = packs
     .slice()
     .sort((x, y) => String(y.lastPlayedAt || y.installedAt || '').localeCompare(String(x.lastPlayedAt || x.installedAt || '')))
-    .slice(0, 6)
-    .forEach((p) => {
+    .slice(1, 7);
+  box.closest('.continue').hidden = !shelf.length && packs.length > 0;
+  shelf.forEach((p) => {
       const card = el('div', 'tp-card');
       card.append(packIcon(p, 'tp-cover'));
       const shade = el('div', 'tp-shade');
