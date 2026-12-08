@@ -1,12 +1,15 @@
 'use strict';
-// Barra rápida: un clic doble o Enter repetido no puede lanzar Minecraft dos veces.
+// Rediseño: ya no hay barra inferior con las teclas 1-9. Inicio ya tiene «Seguir jugando» y «Tus partidas».
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const ui = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app', '12-nova-ui.js'), 'utf8');
-assert.doesNotMatch(ui, /addEventListener\('dblclick'/, 'sin manejador de doble clic en las casillas');
-assert.match(ui, /Date\.now\(\) - startedAt < 5000\) return;/);
-// Las teclas no actúan mientras escribes ni con una ventana abierta.
-assert.match(ui, /INPUT\|TEXTAREA\|SELECT/);
-assert.match(ui, /#page-settings\.open/);
+const leer = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8');
+const html = leer('renderer', 'index.html');
+const ui = leer('renderer', 'app', '12-nova-ui.js');
+assert.doesNotMatch(html, /id="novabar"|id="nb-hot"/, 'sin barra inferior');
+assert.doesNotMatch(ui, /\[1-9\]/, 'las teclas 1-9 ya no eligen partida');
+assert.doesNotMatch(ui, /novabar|paintHotbar/);
+assert.doesNotMatch(leer('renderer', 'pexy-house.js'), /novabar/);
+// Los avisos con botón siguen aquí.
+assert.match(ui, /window\.pexyToast = pexyToast;/);
 console.log('barra-nova: ok');

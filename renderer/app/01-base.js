@@ -150,10 +150,27 @@ function cleanError(err) {
 }
 
 /* ---------- navegación ---------- */
+// «Más» agrupa las secciones que se usan menos. Se abre solo si la sección activa está dentro.
+function setNavMore(open, remember) {
+  const box = $('nav-more'), btn = $('nav-more-btn');
+  if (!box || !btn) return;
+  box.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+  if (remember) { try { localStorage.setItem('novapx-nav-more', open ? '1' : '0'); } catch {} }
+}
+(function navMore() {
+  const btn = $('nav-more-btn');
+  if (!btn) return;
+  let saved = false;
+  try { saved = localStorage.getItem('novapx-nav-more') === '1'; } catch {}
+  setNavMore(saved, false);
+  btn.addEventListener('click', () => { setNavMore($('nav-more').hidden, true); moveIndicator(); });
+})();
+
 function moveIndicator() {
   const active = document.querySelector('.tab-btn.active');
   const ind = $('tab-ind');
-  if (!active) {
+  if (!active || !active.offsetParent) {
     ind.style.height = '0px';
     return;
   }
@@ -284,6 +301,8 @@ function goTo(tab) {
     b.classList.toggle('active', selected);
     if (selected) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
+    // Al entrar en una sección de «Más» el grupo se abre; después se puede volver a plegar.
+    if (selected && b.closest('#nav-more')) setNavMore(true, false);
   });
   // Al entrar a Modpacks desde otra pestaña se ve la biblioteca (no la última instancia abierta).
   if (tab === 'modpacks' && !$('page-modpacks').classList.contains('active')) { mp.pack = null; showView('library'); }

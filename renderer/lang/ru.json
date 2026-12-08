@@ -450,6 +450,13 @@
     "¡Hola! ¿Qué hacemos hoy?": "Привет! Что будем делать?",
     "¡Jiji, me haces cosquillas!": "Хи-хи, щекотно!",
     "¡Me encantan los mimos!": "Обожаю обнимашки!",
+    "Más": "Ещё",
+    "Más secciones": "Другие разделы",
+    "Tú y tus amigos": "Ты и друзья",
+    "De 3 a 16 caracteres.": "От 3 до 16 символов.",
+    "Solo letras sin tildes, números y guion bajo.": "Только латинские буквы без диакритики, цифры и подчёркивание.",
+    "Nick válido.": "Ник подходит.",
+    "Descargas en curso": "Идут загрузки",
     "Cosecha": "Урожай",
     "Carnes y guisos": "Мясо и рагу",
     "Panadería": "Выпечка",
@@ -506,6 +513,18 @@
     "¡Listo! ¡Qué alivio!": "Готово! Какое облегчение!"
   },
   "patterns": [
+    {
+      "match": "^Te faltan 1 carácter\\.$",
+      "to": "Нужен ещё 1 символ."
+    },
+    {
+      "match": "^Te faltan (\\d+) caracteres\\.$",
+      "to": "Нужно ещё $1 символа."
+    },
+    {
+      "match": "^Descargas, (\\d+)%$",
+      "to": "Загрузки, $1%"
+    },
     {
       "match": "^Tu equipo tiene (\\d+) GB en total\\. Deja al menos 2 GB libres para el sistema\\.$",
       "to": "Всего в вашем компьютере $1 ГБ. Оставьте системе не менее 2 ГБ свободными."

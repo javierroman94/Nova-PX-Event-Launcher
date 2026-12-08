@@ -84,6 +84,8 @@ try { ({ chromium } = require('playwright')); } catch {
   await capture('nova-inicio');
   const tabs = await page.$$eval('.tab-btn[data-tab]', (bs) => bs.filter((b) => !b.hidden).map((b) => b.dataset.tab));
   for (const t of tabs) {
+    // Las secciones que se usan menos están dentro de «Más», que hay que abrir primero.
+    if (await page.locator(`#nav-more .tab-btn[data-tab="${t}"]`).count() && await page.locator('#nav-more').isHidden()) await page.click('#nav-more-btn');
     await page.click(`.tab-btn[data-tab="${t}"]`, { timeout: 3000 }).catch(() => errors.push(`No se pudo abrir la pestaña ${t}.`));
     await page.waitForTimeout(250);
     if (t === 'pexy-house') {

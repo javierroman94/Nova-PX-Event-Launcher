@@ -450,6 +450,13 @@
     "¡Hola! ¿Qué hacemos hoy?": "Salut ! On fait quoi aujourd'hui ?",
     "¡Jiji, me haces cosquillas!": "Hihi, ça chatouille !",
     "¡Me encantan los mimos!": "J'adore les câlins !",
+    "Más": "Plus",
+    "Más secciones": "Plus de sections",
+    "Tú y tus amigos": "Toi et tes amis",
+    "De 3 a 16 caracteres.": "De 3 à 16 caractères.",
+    "Solo letras sin tildes, números y guion bajo.": "Seulement des lettres sans accents, des chiffres et le tiret bas.",
+    "Nick válido.": "Pseudo valide.",
+    "Descargas en curso": "Téléchargements en cours",
     "Cosecha": "Récolte",
     "Carnes y guisos": "Viandes et ragoûts",
     "Panadería": "Boulangerie",
@@ -506,6 +513,18 @@
     "¡Listo! ¡Qué alivio!": "C'est fait ! Quel soulagement !"
   },
   "patterns": [
+    {
+      "match": "^Te faltan 1 carácter\\.$",
+      "to": "Il manque 1 caractère."
+    },
+    {
+      "match": "^Te faltan (\\d+) caracteres\\.$",
+      "to": "Il manque $1 caractères."
+    },
+    {
+      "match": "^Descargas, (\\d+)%$",
+      "to": "Téléchargements, $1 %"
+    },
     {
       "match": "^Tu equipo tiene (\\d+) GB en total\\. Deja al menos 2 GB libres para el sistema\\.$",
       "to": "Votre ordinateur a $1 Go au total. Laissez au moins 2 Go libres pour le système."
