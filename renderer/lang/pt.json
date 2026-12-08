@@ -461,6 +461,13 @@
     "Elige la instancia y el mundo. Se instala la última versión compatible con su Minecraft.": "Escolha a instância e o mundo. Instala-se a versão mais recente compatível com o Minecraft dela.",
     "Primero crea un mundo en esta instancia.": "Primeiro crie um mundo nesta instância.",
     "Elige un mundo de esta instancia.": "Escolha um mundo desta instância.",
+    "Más": "Mais",
+    "Más secciones": "Mais seções",
+    "Tú y tus amigos": "Você e seus amigos",
+    "De 3 a 16 caracteres.": "De 3 a 16 caracteres.",
+    "Solo letras sin tildes, números y guion bajo.": "Só letras sem acentos, números e sublinhado.",
+    "Nick válido.": "Nick válido.",
+    "Descargas en curso": "Downloads em andamento",
     "Cosecha": "Colheita",
     "Carnes y guisos": "Carnes e ensopados",
     "Panadería": "Padaria",
@@ -517,6 +524,18 @@
     "¡Listo! ¡Qué alivio!": "Pronto! Que alívio!"
   },
   "patterns": [
+    {
+      "match": "^Te faltan 1 carácter\\.$",
+      "to": "Falta 1 caractere."
+    },
+    {
+      "match": "^Te faltan (\\d+) caracteres\\.$",
+      "to": "Faltam $1 caracteres."
+    },
+    {
+      "match": "^Descargas, (\\d+)%$",
+      "to": "Downloads, $1%"
+    },
     {
       "match": "^Tu equipo tiene (\\d+) GB en total\\. Deja al menos 2 GB libres para el sistema\\.$",
       "to": "Seu computador tem $1 GB no total. Deixe pelo menos 2 GB livres para o sistema."

@@ -461,6 +461,13 @@
     "Elige la instancia y el mundo. Se instala la última versión compatible con su Minecraft.": "インスタンスとワールドを選んでください。そのMinecraftに対応する最新版を入れます。",
     "Primero crea un mundo en esta instancia.": "まずこのインスタンスでワールドを作ってください。",
     "Elige un mundo de esta instancia.": "このインスタンスのワールドを選んでください。",
+    "Más": "その他",
+    "Más secciones": "その他のセクション",
+    "Tú y tus amigos": "あなたとフレンド",
+    "De 3 a 16 caracteres.": "3〜16文字。",
+    "Solo letras sin tildes, números y guion bajo.": "アクセントなしの英字、数字、アンダースコアのみ。",
+    "Nick válido.": "使えるニックネームです。",
+    "Descargas en curso": "ダウンロード中",
     "Cosecha": "収穫",
     "Carnes y guisos": "肉とシチュー",
     "Panadería": "パン屋",
@@ -517,6 +524,18 @@
     "¡Listo! ¡Qué alivio!": "すっきり！ほっとした！"
   },
   "patterns": [
+    {
+      "match": "^Te faltan 1 carácter\\.$",
+      "to": "あと1文字必要です。"
+    },
+    {
+      "match": "^Te faltan (\\d+) caracteres\\.$",
+      "to": "あと$1文字必要です。"
+    },
+    {
+      "match": "^Descargas, (\\d+)%$",
+      "to": "ダウンロード $1%"
+    },
     {
       "match": "^Tu equipo tiene (\\d+) GB en total\\. Deja al menos 2 GB libres para el sistema\\.$",
       "to": "お使いのコンピューターのメモリは合計$1GBです。システム用に少なくとも2GBを空けておいてください。"
