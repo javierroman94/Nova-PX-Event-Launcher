@@ -230,6 +230,8 @@ contextBridge.exposeInMainWorld('api', {
   modpackExport: (p) => ipcRenderer.invoke('modpacks:export', p),
   pathForFile: (f) => webUtils.getPathForFile(f),
   onImportOpen: (cb) => ipcRenderer.on('import:open', (_e, d) => cb(d)),
+  onShortcutPlay: (cb) => ipcRenderer.on('shortcut:play', (_e, d) => cb(d)),
+  shortcutCreate: (id) => ipcRenderer.invoke('shortcut:create', id),
   onModpackProgress: (cb) => ipcRenderer.on('modpack:progress', (_e, d) => cb(d)),
   installUpdate: () => ipcRenderer.invoke('update:install'),
 
@@ -250,6 +252,9 @@ contextBridge.exposeInMainWorld('api', {
   shotsFolder: (src) => ipcRenderer.invoke('shots:folder', src),
   shareCreate: (id) => ipcRenderer.invoke('share:create', id),
   shareImport: (code) => ipcRenderer.invoke('share:import', code),
+  sharePublish: (id) => ipcRenderer.invoke('share:publish', id),
+  shareCheck: (id) => ipcRenderer.invoke('share:check', id),
+  shareApply: (id) => ipcRenderer.invoke('share:apply', id),
   // amigos 2.0
   friendsStatus: (status, smsg) => ipcRenderer.invoke('friends:status', status, smsg),
   friendsPetRecord: (game, score) => ipcRenderer.invoke('friends:petRecord', game, score),

@@ -507,6 +507,10 @@
         </div>
 
         <div id="mp-tab-content">
+          <div id="mp-share-update" class="share-update" role="status" hidden>
+            <div><strong>Hay cambios nuevos en este perfil compartido</strong><span id="mp-share-update-text" class="muted"></span></div>
+            <button type="button" id="mp-share-update-btn" class="primary">Actualizar</button>
+          </div>
           <div class="mp-toolbar">
             <input id="mp-content-search" class="events-search" type="search" placeholder="Buscar en este modpack…" aria-label="Buscar en este modpack" autocomplete="off" />
             <div class="seg" id="mp-filter" role="group" aria-label="Filtrar por tipo">
@@ -589,6 +593,12 @@
           <div class="mp-actions"><button type="button" id="mp-share-code">🔗 Crear código</button></div>
           <div id="mp-share-code-box" class="share-code" hidden><code id="mp-share-code-text"></code><button type="button" id="mp-share-code-copy">Copiar</button></div>
           <p id="mp-share-code-note" class="muted" aria-live="polite"></p>
+          <div id="mp-share-own" hidden>
+            <h4 class="share-code-title">Tu código: <code id="mp-share-own-code"></code></h4>
+            <p class="muted">Si cambias los mods de este perfil, publica los cambios en el mismo código: quienes lo importaron verán «Actualizar» en su perfil.</p>
+            <div class="mp-actions"><button type="button" id="mp-share-publish">⬆ Publicar cambios</button></div>
+            <p id="mp-share-publish-note" class="muted" aria-live="polite"></p>
+          </div>
         </div>
         <div id="mp-tab-logs" hidden>
           <div id="mp-log" class="log" tabindex="0"></div>
@@ -1032,7 +1042,7 @@
             <div><label for="lk-sub">Subtítulo</label><input id="lk-sub" type="text" maxlength="60" placeholder="Event Launcher" /></div>
           </div>
           <div class="field inline">
-            <div><label for="lk-preset">Tema por defecto</label><select id="lk-preset"><option value="">Sin cambiar</option><option value="nova">Nova Neón</option><option value="dark">Oscuro</option><option value="light">Claro</option><option value="oled">OLED</option><option value="catppuccin">Catppuccin</option><option value="tokyonight">Tokyo Night</option><option value="dracula">Dracula</option><option value="rosepine">Rosé Pine</option><option value="synthwave">Synthwave</option><option value="cyberpunk">Cyberpunk</option><option value="sakura">Sakura</option><option value="deepdark">Deep Dark</option><option value="nether">Nether</option><option value="end">The End</option><option value="eclipse">Nova Eclipse</option><option value="vicesunset">Vice Sunset</option><option value="xp">Windows XP</option><option value="win7">Windows 7 Aero</option></select></div>
+            <div><label for="lk-preset">Tema por defecto</label><select id="lk-preset"><option value="">Sin cambiar</option><option value="nova">Nova Neón</option><option value="dark">Oscuro</option><option value="light">Claro</option><option value="oled">OLED</option><option value="contraste">Alto contraste</option><option value="catppuccin">Catppuccin</option><option value="tokyonight">Tokyo Night</option><option value="dracula">Dracula</option><option value="rosepine">Rosé Pine</option><option value="synthwave">Synthwave</option><option value="cyberpunk">Cyberpunk</option><option value="sakura">Sakura</option><option value="deepdark">Deep Dark</option><option value="nether">Nether</option><option value="end">The End</option><option value="eclipse">Nova Eclipse</option><option value="vicesunset">Vice Sunset</option><option value="xp">Windows XP</option><option value="win7">Windows 7 Aero</option></select></div>
             <div><label for="lk-season">Temporada</label><select id="lk-season"><option value="">Sin cambiar</option><option value="auto">Automática</option><option value="off">Sin decoración</option><option value="halloween">Halloween</option><option value="navidad">Navidad</option><option value="anio">Año Nuevo</option><option value="sanvalentin">San Valentín</option><option value="carnaval">Carnaval</option><option value="madres">Día de la Madre</option><option value="ecuador">10 de Agosto</option></select></div>
             <div><label for="lk-accent">Color principal</label><div class="ad-color"><input id="lk-accent" type="color" value="#35d6ff" /><button id="lk-accent-clear" type="button" class="ghost">Sin cambiar</button></div></div>
           </div>
@@ -1538,6 +1548,7 @@
           <button id="log-clear" type="button">Limpiar</button>
         </div>
       </div>
+      <p class="muted console-privacy">Al copiar o guardar se tapan tu usuario del sistema, tus IP, tus UUID, tus correos y tu nick.</p>
       <div class="console-tools">
         <div class="seg" role="group" aria-label="Filtrar el registro">
           <button type="button" class="seg-btn active" data-log-filter="all">Todo</button>
@@ -1663,7 +1674,7 @@
         <fieldset>
           <legend>Apariencia</legend>
           <div class="field theme-gallery-field">
-            <div class="theme-gallery-head"><div><label>Tema y estilo visual</label><p class="muted">Elige un tema. Puedes ajustar el color de acento debajo.</p></div><span id="theme-count" class="theme-count">8 temas</span></div>
+            <div class="theme-gallery-head"><div><label>Tema y estilo visual</label><p class="muted">Elige un tema. Puedes ajustar el color de acento debajo.</p></div><span id="theme-count" class="theme-count">9 temas</span></div>
             <div class="theme-tools"><label class="theme-search-wrap"><span aria-hidden="true">⌕</span><input id="theme-search" type="search" placeholder="Buscar tema…" autocomplete="off" aria-label="Buscar tema" /></label><div class="theme-filters" id="theme-filters" role="group" aria-label="Filtrar temas"><button type="button" class="theme-filter active" data-theme-filter="all" aria-pressed="true">Todos</button><button type="button" class="theme-filter" data-theme-filter="nova" aria-pressed="false">Nova</button><button type="button" class="theme-filter" data-theme-filter="minimal" aria-pressed="false">Minimalistas</button><button type="button" class="theme-filter" data-theme-filter="creative" aria-pressed="false">Creativos</button></div></div>
             <p id="theme-empty" class="theme-empty" hidden>No encontramos temas con ese nombre. Prueba otra búsqueda.</p>
             <div class="theme-cards" id="theme-seg" role="group" aria-label="Tema">
@@ -1671,11 +1682,22 @@
               <button type="button" data-theme-value="dark" data-theme-category="minimal" aria-pressed="false" data-accent="#7ca8ed" class="theme-card"><span class="tc-prev tc-dark" aria-hidden="true"><i></i><b></b><b></b></span><span class="tc-name">Oscuro</span><small class="tc-description">Grafito y azul frío</small></button>
               <button type="button" data-theme-value="light" data-theme-category="minimal" aria-pressed="false" data-accent="#3979c9" class="theme-card"><span class="tc-prev tc-light" aria-hidden="true"><i></i><b></b><b></b></span><span class="tc-name">Claro</span><small class="tc-description">Marfil y azul</small></button>
               <button type="button" data-theme-value="oled" data-theme-category="minimal" aria-pressed="false" data-accent="#77e6c6" class="theme-card"><span class="tc-prev tc-oled" aria-hidden="true"><i></i><b></b><b></b></span><span class="tc-name">OLED (negro puro)</span><small class="tc-description">Negro y contraste alto</small></button>
+              <button type="button" data-theme-value="contraste" data-theme-category="minimal" aria-pressed="false" data-accent="#ffd400" class="theme-card"><span class="tc-prev tc-contraste" aria-hidden="true"><i></i><b></b><b></b></span><span class="tc-name">Alto contraste</span><small class="tc-description">Negro, blanco y amarillo, bordes marcados</small></button>
               <button type="button" data-theme-value="tokyonight" data-theme-category="creative" aria-pressed="false" data-accent="#7aa2f7" class="theme-card"><span class="tc-prev tc-tokyonight" aria-hidden="true"><i></i><b></b><b></b></span><span class="tc-name">Tokyo Night</span><small class="tc-description">Azules nocturnos</small></button>
               <button type="button" data-theme-value="sakura" data-theme-category="creative" aria-pressed="false" data-accent="#e0679a" class="theme-card"><span class="tc-prev tc-sakura" aria-hidden="true"><i></i><b></b><b></b></span><span class="tc-name">Sakura</span><small class="tc-description">Rosa suave y ciruela</small></button>
               <button type="button" data-theme-value="nether" data-theme-category="creative" aria-pressed="false" data-accent="#ff6a2b" class="theme-card"><span class="tc-prev tc-nether" aria-hidden="true"><i></i><b></b><b></b></span><span class="tc-name">Nether</span><small class="tc-description">Rojo volcánico y brasa</small></button>
               <button type="button" data-theme-value="end" data-theme-category="creative" aria-pressed="false" data-accent="#b86bff" class="theme-card"><span class="tc-prev tc-end" aria-hidden="true"><i></i><b></b><b></b></span><span class="tc-name">The End</span><small class="tc-description">Violeta y amatista</small></button>
             </div>
+          </div>
+          <div class="field">
+            <label for="ui-scale">Tamaño de la interfaz</label>
+            <select id="ui-scale">
+              <option value="0.9">Pequeño (90 %)</option>
+              <option value="1">Normal (100 %)</option>
+              <option value="1.1">Grande (110 %)</option>
+              <option value="1.25">Muy grande (125 %)</option>
+            </select>
+            <small class="muted">Agranda textos, botones e imágenes de todo el launcher. Se aplica al momento.</small>
           </div>
           <div class="field">
             <label>Color principal</label>
@@ -1930,6 +1952,9 @@
   <script src="app/10-extras.js"></script>
   <script src="app/11-amigos.js"></script>
   <script src="tiempo-jugado.js"></script>
+  <script src="privacidad-log.js"></script>
+  <script src="atajos.js"></script>
+  <script src="mando.js"></script>
   <script src="app/12-nova-ui.js"></script>
   <script src="app/13-eventos.js"></script>
   <script src="app/14-estadisticas.js"></script>

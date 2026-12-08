@@ -241,9 +241,11 @@ $('log-clear').addEventListener('click', () => {
   logRender();
 });
 
+// Lo que sale de la consola (copiar, reporte o guardar) va sin datos personales: ver renderer/privacidad-log.js.
+const sinDatos = (text) => (window.NovaPrivacidad ? window.NovaPrivacidad.tapar(text, { nick: currentUser && currentUser.name }) : text);
 $('log-copy').addEventListener('click', async () => {
   const btn = $('log-copy');
-  btn.textContent = (await copyToClipboard(logLines.join('\n'))) ? 'Copiado' : 'No se pudo copiar';
+  btn.textContent = (await copyToClipboard(sinDatos(logLines.join('\n')))) ? 'Copiado' : 'No se pudo copiar';
   setTimeout(() => (btn.textContent = 'Copiar'), 1500);
 });
 
@@ -266,13 +268,13 @@ $('log-report').addEventListener('click', async () => {
     ...tail,
     '```'
   ].join('\n');
-  btn.textContent = (await copyToClipboard(maskNick(text))) ? 'Copiado ✓' : 'No se pudo copiar';
+  btn.textContent = (await copyToClipboard(sinDatos(text))) ? 'Copiado ✓' : 'No se pudo copiar';
   setTimeout(() => (btn.textContent = 'Copiar reporte'), 1800);
 });
 
 $('log-save').addEventListener('click', () => {
   if (!logLines.length) return toast('No hay registro para guardar todavía.', 'error');
-  const url = URL.createObjectURL(new Blob([logLines.join('\n')], { type: 'text/plain' }));
+  const url = URL.createObjectURL(new Blob([sinDatos(logLines.join('\n'))], { type: 'text/plain' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = `novapx-registro-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.txt`;

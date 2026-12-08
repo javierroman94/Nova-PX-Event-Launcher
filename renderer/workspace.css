@@ -600,6 +600,46 @@ dialog .bm-row:hover { background: var(--workspace-panel); }
 .mp-add-world select, .mp-pick-world { min-width: 160px; max-width: 220px; }
 #mp-add-dp { margin-bottom: 10px; }
 
+/* Navegación con mando: el elemento elegido se ve bien aunque el tema no marque el foco. */
+:root.pad-nav :focus { outline: 3px solid var(--accent) !important; outline-offset: 3px !important; }
+
+/* Perfil compartido con cambios nuevos */
+.share-update { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.share-update[hidden] { display: none; }
+.share-update strong { display: block; }
+
+/* Alto contraste: negro, blanco y amarillo, sin fondos ni transparencias, bordes y foco bien marcados. */
+:root[data-theme="contraste"] {
+  --bg:#000; --surface:#000; --surface-solid:#000; --raised:#000; --raised-solid:#000; --line:#fff; --ui-border:#fff;
+  --text:#fff; --text-2:#fff; --muted:#e8e8e8; --log-bg:#000; --theme-glow:#000; --ok:#5dff8f; --bad:#ff7a7a;
+  color-scheme: dark;
+}
+:root[data-theme="contraste"] body { background: #000 !important; }
+:root[data-theme="contraste"] #app-bg { display: none !important; }
+:root[data-theme="contraste"] :is(button, .card, .theme-card, input, select, textarea, .nav-btn, .tab-btn, dialog) { border-color: #fff; }
+:root[data-theme="contraste"] :is(input, select, textarea) { background: #000; color: #fff; border: 2px solid #fff; }
+:root[data-theme="contraste"] :focus-visible { outline: 3px solid #ffd400 !important; outline-offset: 2px !important; box-shadow: none !important; }
+:root[data-theme="contraste"] a { color: #ffd400; text-decoration: underline; }
+:root[data-theme="contraste"] :is(.muted, small) { color: #e8e8e8 !important; }
+:root[data-theme="contraste"] *, :root[data-theme="contraste"] *::before, :root[data-theme="contraste"] *::after { text-shadow: none !important; }
+#page-settings .tc-contraste { background: #000; border-bottom: 2px solid #fff; }
+#page-settings .tc-contraste i { background: #ffd400; }
+#page-settings .tc-contraste b { background: #fff; }
+
+/* Modo de alto contraste de Windows: el sistema pone sus colores; se conservan bordes y foco. */
+@media (forced-colors: active) {
+  :is(button, .card, .theme-card, input, select, textarea, dialog) { border: 1px solid CanvasText; }
+  :focus-visible { outline: 3px solid Highlight !important; }
+}
+
+.console-privacy { margin: 2px 0 10px; font-size: 12px; }
+
+/* Atajos de teclado */
+.kb-list { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 12px 0 4px; align-items: center; }
+.kb-list dt { display: flex; gap: 4px; flex-wrap: wrap; }
+.kb-list dd { margin: 0; }
+.kb-list kbd { font: 600 12px/1 var(--font); padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); border-bottom-width: 3px; background: var(--raised-solid); color: var(--text); }
+
 /* ---------- Rediseño, etapa 1: menú con «Más» e inicio de sesión a pantalla completa ---------- */
 .sidebar .tabs .nav-more-btn { position: relative; }
 .nav-more-arrow { margin-left: auto; font-size: 11px; color: var(--muted); transition: transform .15s; }
