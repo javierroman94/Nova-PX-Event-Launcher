@@ -1474,7 +1474,21 @@ ipcMain.handle('instance:updatesUndoInfo', (_e, id) => reparar.lastBackup(packRo
 ipcMain.handle('instance:updatesUndo', (_e, id) => {
   assertEditable();
   if (launching) throw new Error('Cierra Minecraft antes de deshacer la actualización.');
-  return reparar.undoLast(packRoot(id).root);
+  const { entry, root } = packRoot(id);
+  const r = reparar.undoLast(root);
+  // Si venía de «Aplicar cambios» de un código, el perfil vuelve a la revisión de antes.
+  const sh = r.meta && r.meta.share;
+  if (sh && Array.isArray(sh.shareFiles)) {
+    writeModpacks(readModpacks().map((x) => (x.id === entry.id ? {
+      ...x,
+      shareRev: Number.isSafeInteger(sh.shareRev) && sh.shareRev > 0 ? sh.shareRev : 1,
+      shareFiles: sh.shareFiles.slice(0, 2000),
+      ...(typeof sh.title === 'string' && sh.title ? { title: sh.title.slice(0, 80) } : {}),
+      ...(typeof sh.mcVersion === 'string' && /^[0-9][0-9a-zA-Z.\-]{0,20}$/.test(sh.mcVersion) ? { mcVersion: sh.mcVersion } : {}),
+      ...(sh.loader && typeof sh.loader === 'object' ? { loader: { type: String(sh.loader.type || 'vanilla').slice(0, 20), version: String(sh.loader.version || '').slice(0, 40) } } : {})
+    } : x)));
+  }
+  return { restored: r.restored };
 });
 
 // Reparar perfil: vuelve a bajar lo que falta o está dañado del modpack, aparta los .jar rotos y revisa Minecraft.
