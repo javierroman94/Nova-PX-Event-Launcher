@@ -150,9 +150,27 @@ function cleanError(err) {
 }
 
 /* ---------- navegación ---------- */
+// «Más» agrupa las secciones que se usan menos. Se abre solo si la sección activa está dentro.
+function setNavMore(open, remember) {
+  const box = $('nav-more'), btn = $('nav-more-btn');
+  if (!box || !btn) return;
+  box.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+  if (remember) { try { localStorage.setItem('novapx-nav-more', open ? '1' : '0'); } catch {} }
+}
+(function navMore() {
+  const btn = $('nav-more-btn');
+  if (!btn) return;
+  let saved = false;
+  try { saved = localStorage.getItem('novapx-nav-more') === '1'; } catch {}
+  setNavMore(saved, false);
+  btn.addEventListener('click', () => { setNavMore($('nav-more').hidden, true); moveIndicator(); });
+})();
+
 function moveIndicator() {
   const active = document.querySelector('.tab-btn.active');
   const ind = $('tab-ind');
+  if (active && active.closest('#nav-more') && $('nav-more').hidden) setNavMore(true, false);
   if (!active) {
     ind.style.height = '0px';
     return;
