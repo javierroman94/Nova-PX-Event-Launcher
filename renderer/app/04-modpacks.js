@@ -1381,7 +1381,14 @@ async function doImport(arg) {
   note.textContent = 'Importando… esto puede tardar si hay muchos mods.';
   try {
     busyShow('Importando modpack', { text: 'Elige el archivo…' });
-    const entry = await window.api.modpackImport(arg);
+    let entry = await window.api.modpackImport(arg);
+    // Trae mods o programas metidos en el archivo: se avisa y solo se sigue si el jugador confirma.
+    if (entry && entry.needsConfirm) {
+      busyHide();
+      if (!await askConfirm(entry.message, 'Importar igualmente', 'Cancelar')) { await renderLibrary(); return; }
+      busyShow('Importando modpack', { text: 'Importando…' });
+      entry = await window.api.modpackImport({ path: entry.path, confirmed: true });
+    }
     if (!entry) { await renderLibrary(); return; }
     toast(`"${entry.title}" importado`);
     await loadInstalled();

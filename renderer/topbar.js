@@ -194,6 +194,7 @@
       if (typeof isAdmin !== 'undefined' && isAdmin) go('Novedades y soporte', () => goTo('whatsnew'));
       go('Consola del juego (para resolver errores)', () => goTo('console'));
       go('Buscar en el launcher (Ctrl+K)', () => openSearch());
+      go('Atajos de teclado (?)', () => window.NovaAtajos && window.NovaAtajos.open());
       go('Versiones y loaders', () => goTo('versions'));
       p.append(mk('p', 'muted', 'Dentro del juego, con Nova Client, abre su menú con Shift derecho. Zoom: mantén C.'));
     });
