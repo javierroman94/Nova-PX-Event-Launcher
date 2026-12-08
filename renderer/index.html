@@ -506,6 +506,10 @@
         </div>
 
         <div id="mp-tab-content">
+          <div id="mp-share-update" class="share-update" role="status" hidden>
+            <div><strong>Hay cambios nuevos en este perfil compartido</strong><span id="mp-share-update-text" class="muted"></span></div>
+            <button type="button" id="mp-share-update-btn" class="primary">Actualizar</button>
+          </div>
           <div class="mp-toolbar">
             <input id="mp-content-search" class="events-search" type="search" placeholder="Buscar en este modpack…" aria-label="Buscar en este modpack" autocomplete="off" />
             <div class="seg" id="mp-filter" role="group" aria-label="Filtrar por tipo">
@@ -588,6 +592,12 @@
           <div class="mp-actions"><button type="button" id="mp-share-code">🔗 Crear código</button></div>
           <div id="mp-share-code-box" class="share-code" hidden><code id="mp-share-code-text"></code><button type="button" id="mp-share-code-copy">Copiar</button></div>
           <p id="mp-share-code-note" class="muted" aria-live="polite"></p>
+          <div id="mp-share-own" hidden>
+            <h4 class="share-code-title">Tu código: <code id="mp-share-own-code"></code></h4>
+            <p class="muted">Si cambias los mods de este perfil, publica los cambios en el mismo código: quienes lo importaron verán «Actualizar» en su perfil.</p>
+            <div class="mp-actions"><button type="button" id="mp-share-publish">⬆ Publicar cambios</button></div>
+            <p id="mp-share-publish-note" class="muted" aria-live="polite"></p>
+          </div>
         </div>
         <div id="mp-tab-logs" hidden>
           <div id="mp-log" class="log" tabindex="0"></div>

@@ -595,6 +595,11 @@ dialog .bm-row:hover { background: var(--workspace-panel); }
   background: #ffffff05;
 }
 
+/* Perfil compartido con cambios nuevos */
+.share-update { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.share-update[hidden] { display: none; }
+.share-update strong { display: block; }
+
 /* Alto contraste: negro, blanco y amarillo, sin fondos ni transparencias, bordes y foco bien marcados. */
 :root[data-theme="contraste"] {
   --bg:#000; --surface:#000; --surface-solid:#000; --raised:#000; --raised-solid:#000; --line:#fff; --ui-border:#fff;

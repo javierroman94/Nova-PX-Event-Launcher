@@ -332,6 +332,7 @@ $('mp-share-code').addEventListener('click', async () => {
   $('mp-share-code-note').textContent = 'Creando el código…';
   try {
     const r = await window.api.shareCreate(p.id);
+    if (r.editable) { p.ownShare = String(r.code).replace(/^NPX-/, ''); paintOwnShare(p); }
     $('mp-share-code-text').textContent = r.code;
     $('mp-share-code-box').hidden = false;
     $('mp-share-code-note').textContent = `Lleva ${r.included} archivo${r.included === 1 ? '' : 's'} de Modrinth${r.skipped ? `; ${r.skipped} no están en Modrinth y no van en el código` : ''}. Caduca en 90 días.`;
@@ -340,8 +341,67 @@ $('mp-share-code').addEventListener('click', async () => {
   } finally { b.disabled = false; }
 });
 $('mp-share-code-copy').addEventListener('click', () => copyText($('mp-share-code-text').textContent, 'Código copiado'));
-// Al cambiar de modpack se oculta el código anterior.
-new MutationObserver(() => { $('mp-share-code-box').hidden = true; $('mp-share-code-note').textContent = ''; }).observe($('mp-detail-title'), { childList: true, characterData: true, subtree: true });
+// Código propio que se puede actualizar («Publicar cambios»).
+function paintOwnShare(p) {
+  const own = p && /^[A-Z0-9]{7}$/.test(String(p.ownShare || ''));
+  $('mp-share-own').hidden = !own;
+  if (own) $('mp-share-own-code').textContent = `NPX-${p.ownShare}`;
+  $('mp-share-publish-note').textContent = '';
+}
+$('mp-share-publish').addEventListener('click', async () => {
+  const p = mp.pack;
+  if (!p) return;
+  const b = $('mp-share-publish');
+  b.disabled = true;
+  $('mp-share-publish-note').textContent = 'Publicando…';
+  try {
+    const r = await window.api.sharePublish(p.id);
+    $('mp-share-publish-note').textContent = `Publicado en ${r.code}: ${r.included} archivo${r.included === 1 ? '' : 's'}${r.skipped ? `; ${r.skipped} no están en Modrinth y no van` : ''}.`;
+  } catch (e) {
+    $('mp-share-publish-note').textContent = cleanError(e);
+  } finally { b.disabled = false; }
+});
+
+// Perfil importado con código: al abrirlo se mira si quien lo compartió publicó cambios.
+let shareCheckFor = '';
+async function checkSharedUpdate(p) {
+  const box = $('mp-share-update');
+  box.hidden = true;
+  if (!p || !/^[A-Z0-9]{7}$/.test(String(p.shareCode || ''))) return;
+  shareCheckFor = p.id;
+  try {
+    const r = await window.api.shareCheck(p.id);
+    if (shareCheckFor !== p.id || !mp.pack || mp.pack.id !== p.id || !r || !r.update) return;
+    const parts = [];
+    if (r.add) parts.push(`${r.add} nuevo${r.add === 1 ? '' : 's'} o actualizado${r.add === 1 ? '' : 's'}`);
+    if (r.remove) parts.push(`${r.remove} que se quita${r.remove === 1 ? '' : 'n'}`);
+    if (r.mcChanged) parts.push(`pasa a Minecraft ${r.mc}`);
+    $('mp-share-update-text').textContent = parts.length ? ` · ${parts.join(' · ')}` : '';
+    box.hidden = false;
+  } catch {}
+}
+$('mp-share-update-btn').addEventListener('click', async () => {
+  const p = mp.pack;
+  if (!p) return;
+  const b = $('mp-share-update-btn');
+  b.disabled = true;
+  try {
+    const r = await window.api.shareApply(p.id);
+    $('mp-share-update').hidden = true;
+    toast(`Perfil actualizado: ${r.added} añadido${r.added === 1 ? '' : 's'}, ${r.removed} quitado${r.removed === 1 ? '' : 's'}${r.failed ? `; ${r.failed} no se pudieron bajar` : ''}.`, r.failed ? 'error' : 'success');
+    if (window.renderLibrary) await renderLibrary();
+    const fresh = (mp.installed || []).find((x) => x.id === p.id);
+    if (fresh) openDetail(fresh);
+  } catch (e) { toast(cleanError(e), 'error'); } finally { b.disabled = false; }
+});
+
+// Al cambiar de modpack se oculta el código anterior y se mira lo del perfil nuevo.
+new MutationObserver(() => {
+  $('mp-share-code-box').hidden = true;
+  $('mp-share-code-note').textContent = '';
+  paintOwnShare(mp.pack);
+  checkSharedUpdate(mp.pack);
+}).observe($('mp-detail-title'), { childList: true, characterData: true, subtree: true });
 
 $('mp-use-code').addEventListener('click', async () => {
   const code = await askText({ title: 'Usar un código', message: 'Pega el código que te pasaron (se ve así: NPX\u20117K2QF9X). Se creará un perfil nuevo con sus mods, texturas y shaders.', placeholder: 'NPX-XXXXXXX', okLabel: 'Importar' });
