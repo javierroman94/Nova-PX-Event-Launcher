@@ -1476,13 +1476,16 @@ async function showWorldPicker() {
   sel.disabled = !worlds.length;
   paintDatapacks();
 }
+let dpSeq = 0;
 async function paintDatapacks() {
+  const seq = ++dpSeq; // si cambias de mundo mientras carga, solo se pinta la última respuesta
   const box = $('mp-add-dp');
   box.replaceChildren();
   const world = $('mp-add-world').value;
   if (!world) { box.append(el('p', 'muted', 'Esta instancia aún no tiene mundos. Juega una vez, crea un mundo y vuelve aquí.')); return; }
   let items = [];
-  try { ({ items } = await window.api.instanceDatapacks({ id: mp.pack.id, world })); } catch (e) { box.append(el('p', 'muted', cleanError(e))); return; }
+  try { ({ items } = await window.api.instanceDatapacks({ id: mp.pack.id, world })); } catch (e) { if (seq === dpSeq) box.append(el('p', 'muted', cleanError(e))); return; }
+  if (seq !== dpSeq) return;
   if (!items.length) { box.append(el('p', 'muted', `«${world}» no tiene datapacks todavía.`)); return; }
   items.forEach((it) => {
     const row = el('div', 'mod-card');

@@ -38,7 +38,9 @@ assert.deepStrictEqual(content.INSTANCE_TYPES, ['mod', 'shader', 'resourcepack']
 
   // main.js: el mundo tiene que existir en la instancia y quedar dentro de saves.
   const main = read('main.js');
-  assert.ok(main.includes("if (!name || !worldLib.listWorlds(saves).some((w) => w.name === name)) throw new Error('Elige un mundo de esta instancia.');"));
+  assert.ok(main.includes("if (!name || name.startsWith('.') || name !== path.basename(name)"), 'solo nombres simples');
+  assert.ok(main.includes("if (!st || !st.isDirectory()) throw new Error('Elige un mundo de esta instancia.');"), 'el mundo tiene que existir');
+  assert.ok(read('renderer/app/04-modpacks.js').includes('if (seq !== dpSeq) return;'), 'descarta respuestas de otro mundo');
   assert.ok(main.includes("if (path.dirname(dir) !== saves) throw new Error('Ese mundo no es válido.');"));
   assert.ok(main.includes("ipcMain.handle('instance:datapacks', (_e, p = {}) => {"));
   assert.ok(main.includes('for (const type of content.INSTANCE_TYPES) {'));

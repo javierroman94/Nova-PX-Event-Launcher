@@ -2767,11 +2767,15 @@ function typeOf(t) {
 }
 // Carpeta de un mundo de la instancia: el nombre tiene que ser uno de sus mundos tal cual (nada de rutas).
 function worldDir(root, world) {
+  // Sin recorrer todos los mundos (calcular su tamaño bloquearía la ventana con partidas grandes).
   const name = cleanStr(world, 200);
   const saves = path.join(root, 'saves');
-  if (!name || !worldLib.listWorlds(saves).some((w) => w.name === name)) throw new Error('Elige un mundo de esta instancia.');
+  if (!name || name.startsWith('.') || name !== path.basename(name) || /[\\/\0]/.test(name)) throw new Error('Elige un mundo de esta instancia.');
   const dir = path.join(saves, name);
   if (path.dirname(dir) !== saves) throw new Error('Ese mundo no es válido.');
+  let st = null;
+  try { st = fs.lstatSync(dir); } catch { /* no existe */ }
+  if (!st || !st.isDirectory()) throw new Error('Elige un mundo de esta instancia.');
   return dir;
 }
 // Dónde va un tipo de contenido: la instancia o, para datapacks, el mundo elegido.
