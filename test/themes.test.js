@@ -7,10 +7,17 @@ const remote = require('../lib/remote');
 const css = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'styles.css'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
 const theme = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'theme.js'), 'utf8');
-const collection = ['nova', 'dark', 'light', 'oled', 'tokyonight', 'sakura', 'nether', 'end'];
+const collection = ['nova', 'dark', 'light', 'oled', 'contraste', 'tokyonight', 'sakura', 'nether', 'end'];
 
 assert.strictEqual(themes.EXTRA.length, 14);
-assert.strictEqual(themes.ALL.length, 18);
+assert.strictEqual(themes.ALL.length, 19);
+// Alto contraste: paleta propia, sin imagen de fondo, foco amarillo y respeto al modo de alto contraste de Windows.
+const ws = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'workspace.css'), 'utf8');
+assert.ok(ws.includes(':root[data-theme="contraste"] {'), 'paleta de alto contraste');
+assert.ok(ws.includes(':root[data-theme="contraste"] #app-bg { display: none !important; }'), 'sin fondo personalizado');
+assert.ok(ws.includes(':root[data-theme="contraste"] :focus-visible { outline: 3px solid #ffd400'), 'foco visible');
+assert.ok(ws.includes('@media (forced-colors: active)'), 'alto contraste de Windows');
+assert.ok(html.includes('<option value="contraste">Alto contraste</option>'), 'contraste: opción en Admin');
 assert.deepStrictEqual(remote.THEMES, themes.ALL);
 for (const t of themes.EXTRA) {
   assert.ok(/^#[0-9a-f]{6}$/i.test(t.accent), `${t.id}: color`);
