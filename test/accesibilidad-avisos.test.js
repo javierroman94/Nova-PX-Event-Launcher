@@ -45,7 +45,7 @@ assert.match(msg, /solo si confías/);
 assert.match(riesgo.aviso({ bundled: ['a/uno.exe'], total: 1 }), /1 archivo de código/);
 // main.js pregunta antes de instalar, y solo para archivos (no para carpetas de otros launchers)
 assert.ok(main.includes("if (p.confirmed !== true && fs.statSync(src).isFile()) {"), 'confirmación en modpacks:import');
-assert.ok(/isFile\(\)\) \{\n\s*\/\/[^\n]*\n\s*if \(fs\.statSync\(src\)\.size > 1\.5 \* 1024 \*\* 3\) throw/.test(main), 'límite de tamaño antes de leer el archivo');
+assert.ok(/isFile\(\)\) \{\r?\n\s*\/\/[^\r\n]*\r?\n\s*if \(fs\.statSync\(src\)\.size > 1\.5 \* 1024 \*\* 3\) throw/.test(main), 'límite de tamaño antes de leer el archivo');
 assert.ok(main.includes("return { needsConfirm: true, path: src, message: riesgoModpack.aviso(report), total: report.total };"));
 const mpjs = read('renderer/app/04-modpacks.js');
 assert.ok(mpjs.includes("if (!await askConfirm(entry.message, 'Importar igualmente', 'Cancelar'))"), 'el renderer pide confirmación');
