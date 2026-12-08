@@ -473,6 +473,13 @@
     "Dentro del juego, con Nova Client: abrir su menú": "Im Spiel mit Nova Client: dessen Menü öffnen",
     "Dentro del juego, con Nova Client: zoom mientras la mantienes": "Im Spiel mit Nova Client: Zoom, solange du sie hältst",
     "Importar igualmente": "Trotzdem importieren",
+    "Más": "Mehr",
+    "Más secciones": "Weitere Bereiche",
+    "Tú y tus amigos": "Du und deine Freunde",
+    "De 3 a 16 caracteres.": "3 bis 16 Zeichen.",
+    "Solo letras sin tildes, números y guion bajo.": "Nur Buchstaben ohne Akzente, Zahlen und Unterstriche.",
+    "Nick válido.": "Gültiger Nickname.",
+    "Descargas en curso": "Laufende Downloads",
     "Cosecha": "Ernte",
     "Carnes y guisos": "Fleisch und Eintöpfe",
     "Panadería": "Bäckerei",
@@ -529,6 +536,18 @@
     "¡Listo! ¡Qué alivio!": "Fertig! Was für eine Erleichterung!"
   },
   "patterns": [
+    {
+      "match": "^Te faltan 1 carácter\\.$",
+      "to": "Noch 1 Zeichen."
+    },
+    {
+      "match": "^Te faltan (\\d+) caracteres\\.$",
+      "to": "Noch $1 Zeichen."
+    },
+    {
+      "match": "^Descargas, (\\d+)%$",
+      "to": "Downloads, $1 %"
+    },
     {
       "match": "^Tu equipo tiene (\\d+) GB en total\\. Deja al menos 2 GB libres para el sistema\\.$",
       "to": "Dein Computer hat insgesamt $1 GB. Lass mindestens 2 GB für das System frei."

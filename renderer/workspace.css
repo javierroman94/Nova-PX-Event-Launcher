@@ -241,13 +241,6 @@
 .content .vr-grid { grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); gap: 12px; }
 .content .vr-card-art { aspect-ratio: 5 / 4; border-radius: 10px; }
 .content .vr-card-num { font-size: clamp(24px, 2.8vw, 39px); }
-.content .novabar {
-  bottom: -28px;
-  margin-inline: calc(-1 * clamp(16px, 2.4vw, 34px));
-  margin-bottom: -28px;
-  background: var(--surface-solid);
-}
-
 /* Diálogos nativos del renderer, contraseñas, ajustes y popovers. */
 :is(dialog, .so-panel, .modal-box, .dl-panel, .top-pop, .qs-box) {
   border: 1px solid var(--workspace-border);
@@ -633,3 +626,33 @@ dialog .bm-row:hover { background: var(--workspace-panel); }
 .kb-list dt { display: flex; gap: 4px; flex-wrap: wrap; }
 .kb-list dd { margin: 0; }
 .kb-list kbd { font: 600 12px/1 var(--font); padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); border-bottom-width: 3px; background: var(--raised-solid); color: var(--text); }
+
+/* ---------- Rediseño, etapa 1: menú con «Más» e inicio de sesión a pantalla completa ---------- */
+.sidebar .tabs .nav-more-btn { position: relative; }
+.nav-more-arrow { margin-left: auto; font-size: 11px; color: var(--muted); transition: transform .15s; }
+.nav-more-btn[aria-expanded="true"] .nav-more-arrow { transform: rotate(180deg); }
+.nav-more { display: grid; gap: 2px; padding-left: 10px; margin-left: 14px; border-left: 1px solid var(--line); }
+.nav-more[hidden] { display: none; }
+:root.rail .nav-more { padding-left: 0; margin-left: 0; border-left: 0; }
+:root.rail .nav-more-arrow { display: none; }
+@media (prefers-reduced-motion: reduce) { .nav-more-arrow { transition: none; } }
+
+/* Inicio de sesión: ocupa toda la ventana, con el banner blanco de Nova PX a la izquierda. */
+body.auth-gate main { padding: clamp(16px, 3vw, 36px); }
+body.auth-gate #page-account { max-width: 1120px; }
+body.auth-gate .login-split { max-width: none; min-height: min(640px, calc(100dvh - 120px)); grid-template-columns: minmax(280px, 1.05fr) minmax(340px, 1fr); }
+.login-art { position: relative; align-content: end; justify-items: start; text-align: left; padding: 0 0 32px; background: #ffffff; color: #11121a; overflow: hidden; }
+.login-art .login-banner { width: 100%; height: auto; display: block; margin-bottom: auto; background: none; border-radius: 0; padding: 0; }
+.login-art .login-logo { margin: 18px 32px 0; width: 64px; height: 64px; border-radius: 16px; padding: 0; background: #11121a; }
+.login-art h3, .login-art p { margin-inline: 32px; }
+.login-art h3 { color: #11121a; }
+.login-art p { color: #4a4560; }
+.login-panel { padding: clamp(22px, 3vw, 36px); gap: 18px; align-content: center; }
+.login-big { min-height: 52px; font-weight: 800; }
+.nick-hint { display: block; margin-top: 6px; font-size: 12px; }
+.nick-hint[data-state="ok"] { color: #45d483; }
+.nick-hint[data-state="bad"] { color: #ff8a9a; }
+#offline-nick[aria-invalid="true"] { border-color: #ff8a9a; }
+@media (max-width: 760px) { body.auth-gate .login-split { grid-template-columns: 1fr; min-height: 0; } .login-art { padding-bottom: 20px; } }
+.run-pill.run-open { cursor: pointer; }
+.run-pill.run-open:hover, .run-pill.run-open:focus-visible { border-color: var(--accent); color: var(--text); }

@@ -19,7 +19,8 @@ assert.match(html, /pet-games\.js/);
 assert.match(html, /pexy-house\.js/);
 const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
 for (const [, attrs, body] of scripts) assert.ok(/\bsrc\s*=/.test(attrs) || !body.trim(), 'no introducir scripts en línea');
-assert.match(js, /main\.insertBefore\(page, novabar\)/, 'la casa va antes de la barra rápida');
+assert.match(js, /main\.append\(page\);/, 'la casa va dentro de <main>');
+assert.match(js, /versionsBtn\.after\(navBtn\)/, 'Mascotas va en «Más», después de Versiones');
 
 // Panda 3D: three.js empaquetado como script local (la CSP solo admite 'self'), sin eval, y con dibujo SVG de reserva.
 const bundle = fs.readFileSync(path.join(root, 'renderer', 'vendor', 'pexy-3d.js'), 'utf8');

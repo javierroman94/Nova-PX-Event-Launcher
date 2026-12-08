@@ -744,6 +744,13 @@
     "Dentro del juego, con Nova Client: abrir su menú": "In game, with Nova Client: open its menu",
     "Dentro del juego, con Nova Client: zoom mientras la mantienes": "In game, with Nova Client: zoom while you hold it",
     "Importar igualmente": "Import anyway",
+    "Más": "More",
+    "Más secciones": "More sections",
+    "Tú y tus amigos": "You and your friends",
+    "De 3 a 16 caracteres.": "3 to 16 characters.",
+    "Solo letras sin tildes, números y guion bajo.": "Only letters without accents, numbers and underscores.",
+    "Nick válido.": "Valid nickname.",
+    "Descargas en curso": "Downloads in progress",
     "Cosecha": "Harvest",
     "Carnes y guisos": "Meat and stews",
     "Panadería": "Bakery",
@@ -799,6 +806,18 @@
     "¡Listo! ¡Qué alivio!": "All done! What a relief!"
   },
   "patterns": [
+    {
+      "match": "^Te faltan 1 carácter\\.$",
+      "to": "1 more character needed."
+    },
+    {
+      "match": "^Te faltan (\\d+) caracteres\\.$",
+      "to": "$1 more characters needed."
+    },
+    {
+      "match": "^Descargas, (\\d+)%$",
+      "to": "Downloads, $1%"
+    },
     {
       "match": "^(\\d+) archivo\\(s\\) no se pudieron descargar porque su autor lo bloquea\\. El modpack puede no funcionar completo\\.$",
       "to": "$1 file(s) could not be downloaded because their author blocks it. The modpack may not work completely."
