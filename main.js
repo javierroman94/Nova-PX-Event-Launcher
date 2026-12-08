@@ -3531,6 +3531,26 @@ ipcMain.handle('skins:pick', async () => {
   return { name: path.basename(file), width: size.width, height: size.height, dataUrl: `data:image/png;base64,${buf.toString('base64')}` };
 });
 
+// Skins por defecto de Mojang, leídas del .jar del juego instalado (no van en el repositorio).
+const skinsOficiales = require('./lib/skins-oficiales');
+let officialSkins = null;
+function loadOfficialSkins() {
+  if (!officialSkins || !officialSkins.skins.length) officialSkins = skinsOficiales.readOfficialSkins(GAME_DIR);
+  return officialSkins;
+}
+ipcMain.handle('skins:official:list', () => {
+  const r = loadOfficialSkins();
+  return { version: r.version, skins: r.skins.map((s) => ({ id: s.id, name: s.name, slim: s.slim, dataUrl: `data:image/png;base64,${s.buf.toString('base64')}` })) };
+});
+ipcMain.handle('skins:official:pick', (_e, id) => {
+  if (typeof id !== 'string' || !/^[a-z]{3,8}-(wide|slim)$/.test(id)) throw new Error('Skin oficial no válida.');
+  const s = loadOfficialSkins().skins.find((x) => x.id === id);
+  if (!s) throw new Error('Esa skin oficial no está en tu juego instalado.');
+  skinsApi.validateSkinPng(s.buf);
+  pendingSkin = s.buf;
+  return { name: s.name, slim: s.slim, dataUrl: `data:image/png;base64,${s.buf.toString('base64')}` };
+});
+
 ipcMain.handle('skins:apply', async (_e, variant) => {
   const token = premiumToken();
   if (!pendingSkin) throw new Error('Primero elige un archivo de skin.');

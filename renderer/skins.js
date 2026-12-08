@@ -5,7 +5,8 @@
 
   let stage = null;
   try {
-    stage = window.SkinViewer.create(g('skin3d'), { static: true });
+    // Solo dos animaciones, a pedido: caminar y saludar. Un clic en el muñeco también saluda.
+    stage = window.SkinViewer.create(g('skin3d'), { states: ['idle'], start: 0, clickAnim: 'wave' });
   } catch {}
   if (!stage) {
     g('skin3d').hidden = true;
@@ -246,6 +247,7 @@
   }
 
   async function load() {
+    paintOfficial();
     const notice = g('skins-notice');
     const premium = user && user.mode === 'premium';
     g('skins-grid').hidden = !!user && !premium;
@@ -298,6 +300,56 @@
     } else if (!pickedImage) {
       g('skin-name').textContent = `${user.name} · sin skin elegida (se ve Steve)`;
       drawBoth(null, false);
+    }
+  }
+
+  /* poses, élitros y segunda capa (solo cambian la vista, no tu skin) */
+  document.querySelectorAll('[data-skin-pose]').forEach((b) => b.addEventListener('click', () => { if (stage) stage.trigger(b.dataset.skinPose); }));
+  g('skin-elytra').addEventListener('change', () => { if (stage && stage.setElytra) stage.setElytra(g('skin-elytra').checked); });
+  document.querySelectorAll('[data-skin-layer]').forEach((c) => c.addEventListener('change', () => { if (stage && stage.setLayer) stage.setLayer(c.dataset.skinLayer, c.checked); }));
+  if (!stage) { g('skin-tools').hidden = true; g('skin-layers').hidden = true; }
+
+  /* skins oficiales de Mojang, leídas del juego instalado */
+  let officialLoaded = false;
+  async function paintOfficial() {
+    if (officialLoaded) return;
+    const box = g('official-skins');
+    let r = null;
+    try { r = await window.api.skinsOfficialList(); } catch {}
+    const list = (r && Array.isArray(r.skins)) ? r.skins : [];
+    box.replaceChildren();
+    if (!list.length) { g('official-note').textContent = 'Instala y abre una versión de Minecraft para ver aquí las skins oficiales.'; return; }
+    officialLoaded = true;
+    g('official-note').textContent = `Se leen de tu Minecraft ${r.version || ''} instalado.`.replace('  ', ' ');
+    for (const sk of list) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'saved-skin official-skin';
+      // Se muestra la cara (con la segunda capa), no la textura plana entera.
+      const img = document.createElement('canvas');
+      img.width = 48; img.height = 48;
+      img.setAttribute('aria-hidden', 'true');
+      loadImage(sk.dataUrl).then((im) => { const c = img.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(im, 8, 8, 8, 8, 0, 0, 48, 48); c.drawImage(im, 40, 8, 8, 8, 0, 0, 48, 48); }).catch(() => {});
+      const name = document.createElement('span');
+      name.textContent = `${sk.name}${sk.slim ? ' (slim)' : ''}`;
+      b.append(img, name);
+      b.title = `Probar ${sk.name}`;
+      b.addEventListener('click', async () => {
+        msg('');
+        try {
+          const p = await window.api.skinsOfficialPick(sk.id);
+          pickedImage = await loadImage(p.dataUrl);
+          const radio = document.querySelector(`input[name="skin-variant"][value="${p.slim ? 'slim' : 'classic'}"]`);
+          if (radio) radio.checked = true;
+          drawBoth(pickedImage, p.slim);
+          g('skin-name').textContent = `Vista previa: ${p.name}`;
+          g('skin-apply').disabled = false;
+          g('skin-save').disabled = false;
+        } catch (err) {
+          failure(err);
+        }
+      });
+      box.append(b);
     }
   }
 

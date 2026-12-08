@@ -680,3 +680,14 @@ body.auth-gate .login-split { max-width: none; min-height: min(640px, calc(100dv
 #page-versions .vr-kind button { white-space: nowrap; }
 #page-versions .vr-card-art { position: relative; }
 #page-versions .vr-card-tag { position: absolute; top: 8px; left: 8px; z-index: 2; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; color: #06222c; background: var(--accent); }
+
+/* Skins: poses, élitros, segunda capa y oficiales de Minecraft. */
+#page-skins .skin-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+#page-skins .skin-tools button { padding: 7px 14px; }
+#page-skins .skin-layers { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 10px; padding: 12px 16px; }
+#page-skins .skin-layers legend { grid-column: 1 / -1; }
+#page-skins .skin-layers .check { margin: 0; font-size: 13px; }
+#page-skins .official-skins .official-skin { cursor: pointer; font: inherit; color: inherit; }
+#page-skins .official-skin canvas { width: 48px; height: 48px; border-radius: 8px; image-rendering: pixelated; }
+#page-skins .official-skin span { font-size: 12px; }
+#page-skins .official-skin:hover, #page-skins .official-skin:focus-visible { border-color: var(--accent); }

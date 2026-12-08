@@ -450,6 +450,19 @@
     "¡Hola! ¿Qué hacemos hoy?": "Привет! Что будем делать?",
     "¡Jiji, me haces cosquillas!": "Хи-хи, щекотно!",
     "¡Me encantan los mimos!": "Обожаю обнимашки!",
+    "Caminar": "Ходьба",
+    "Élitros": "Элитры",
+    "Segunda capa": "Второй слой",
+    "Cabeza": "Голова",
+    "Torso": "Торс",
+    "Brazo derecho": "Правая рука",
+    "Brazo izquierdo": "Левая рука",
+    "Pierna derecha": "Правая нога",
+    "Pierna izquierda": "Левая нога",
+    "Oficiales de Minecraft": "Официальные Minecraft",
+    "Se leen del juego que tienes instalado.": "Берутся из установленной игры.",
+    "Instala y abre una versión de Minecraft para ver aquí las skins oficiales.": "Установи и запусти версию Minecraft, чтобы увидеть здесь официальные скины.",
+    "Vista de la skin": "Просмотр скина",
     "Gestionar": "Управление",
     "Vuelve a donde lo dejaste": "Продолжи с того места",
     "Crear o instalar un modpack": "Создать или установить модпак",
@@ -563,6 +576,10 @@
     "¡Listo! ¡Qué alivio!": "Готово! Какое облегчение!"
   },
   "patterns": [
+    {
+      "match": "^Se leen de tu Minecraft (.+) instalado\\.$",
+      "to": "Берутся из установленного Minecraft $1."
+    },
     {
       "match": "^Seguir jugando · (.+)$",
       "to": "Продолжить игру · $1"
