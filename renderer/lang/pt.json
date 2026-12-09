@@ -450,6 +450,26 @@
     "¡Hola! ¿Qué hacemos hoy?": "Oi! O que vamos fazer hoje?",
     "¡Jiji, me haces cosquillas!": "Hihi, faz cócegas!",
     "¡Me encantan los mimos!": "Adoro carinho!",
+    "Sonidos de aviso": "Sons de aviso",
+    "Descarga terminada": "Download concluído",
+    "Mensaje de un amigo": "Mensagem de um amigo",
+    "Un amigo se conecta": "Um amigo fica online",
+    "Campana": "Sino",
+    "Cristal": "Cristal",
+    "Burbuja": "Bolha",
+    "Arpa": "Harpa",
+    "Pop": "Pop",
+    "Mi sonido…": "Meu som…",
+    "Sin sonido": "Sem som",
+    "Probar": "Testar",
+    "Elegir audio…": "Escolher áudio…",
+    "Elige un audio: se usan sus primeros 10 segundos.": "Escolha um áudio: são usados os primeiros 10 segundos.",
+    "Preparando el audio…": "Preparando o áudio…",
+    "Los tonos se crean en el launcher. Tu audio se guarda solo en este equipo. «Silenciar los sonidos del launcher mientras juego» también los calla.": "Os tons são criados pelo launcher. Seu áudio fica salvo só neste computador. “Silenciar os sons do launcher enquanto jogo” também os cala.",
+    "El archivo está vacío.": "O arquivo está vazio.",
+    "El archivo pesa demasiado (máximo 15 MB).": "O arquivo é grande demais (máximo 15 MB).",
+    "Este equipo no puede reproducir audio.": "Este computador não consegue reproduzir áudio.",
+    "No se pudo leer ese audio. Prueba con un MP3, OGG o WAV.": "Não foi possível ler esse áudio. Tente um MP3, OGG ou WAV.",
     "Ventana compacta": "Janela compacta",
     "Ventana compacta: una columna para tener junto al juego": "Janela compacta: uma coluna para deixar ao lado do jogo",
     "No se pudo abrir la ventana compacta.": "Não foi possível abrir a janela compacta.",
@@ -683,6 +703,7 @@
     {
       "match": "^(.+) \\(Tú\\)$",
       "to": "$1 (Você)"
-    }
+    },
+    {"match": "^Listo: «(.+)» suena en «(.+)»\\.$", "to": "Pronto: “$1” toca em “$2”."}
   ]
 }

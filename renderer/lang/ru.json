@@ -450,6 +450,26 @@
     "¡Hola! ¿Qué hacemos hoy?": "Привет! Что будем делать?",
     "¡Jiji, me haces cosquillas!": "Хи-хи, щекотно!",
     "¡Me encantan los mimos!": "Обожаю обнимашки!",
+    "Sonidos de aviso": "Звуки уведомлений",
+    "Descarga terminada": "Загрузка завершена",
+    "Mensaje de un amigo": "Сообщение от друга",
+    "Un amigo se conecta": "Друг в сети",
+    "Campana": "Колокольчик",
+    "Cristal": "Хрусталь",
+    "Burbuja": "Пузырёк",
+    "Arpa": "Арфа",
+    "Pop": "Поп",
+    "Mi sonido…": "Свой звук…",
+    "Sin sonido": "Без звука",
+    "Probar": "Проверить",
+    "Elegir audio…": "Выбрать аудио…",
+    "Elige un audio: se usan sus primeros 10 segundos.": "Выберите аудио: используются первые 10 секунд.",
+    "Preparando el audio…": "Подготовка аудио…",
+    "Los tonos se crean en el launcher. Tu audio se guarda solo en este equipo. «Silenciar los sonidos del launcher mientras juego» también los calla.": "Звуки создаёт лаунчер. Ваше аудио хранится только на этом компьютере. «Отключать звуки лаунчера во время игры» отключает и их.",
+    "El archivo está vacío.": "Файл пуст.",
+    "El archivo pesa demasiado (máximo 15 MB).": "Файл слишком большой (максимум 15 МБ).",
+    "Este equipo no puede reproducir audio.": "Этот компьютер не может воспроизводить звук.",
+    "No se pudo leer ese audio. Prueba con un MP3, OGG o WAV.": "Не удалось прочитать это аудио. Попробуйте MP3, OGG или WAV.",
     "Ventana compacta": "Компактное окно",
     "Ventana compacta: una columna para tener junto al juego": "Компактное окно: одна колонка рядом с игрой",
     "No se pudo abrir la ventana compacta.": "Не удалось открыть компактное окно.",
@@ -683,6 +703,7 @@
     {
       "match": "^(.+) \\(Tú\\)$",
       "to": "$1 (Ты)"
-    }
+    },
+    {"match": "^Listo: «(.+)» suena en «(.+)»\\.$", "to": "Готово: «$1» звучит для «$2»."}
   ]
 }

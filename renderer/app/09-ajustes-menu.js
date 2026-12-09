@@ -248,7 +248,8 @@
     const dirty = el('span', 'set-dirty', 'Cambios sin guardar');
     saveRow.prepend(dirty);
     saveRow.hidden = true;
-    const on = (e) => { if (e.target.closest('.set-nav') || e.target.id === 'lang-select') return; saveRow.hidden = false; };
+    // Los sonidos de aviso se guardan al instante: no marcan cambios pendientes.
+    const on = (e) => { if (e.target.closest('.set-nav') || e.target.id === 'lang-select' || e.target.closest('.alert-sounds')) return; saveRow.hidden = false; };
     root.addEventListener('input', on); root.addEventListener('change', on);
     window.addEventListener('settings-saved', () => { saveRow.hidden = true; });
   }

@@ -464,6 +464,9 @@ button.ghost { background: none; }
 .crash[hidden] { display: none; }
 .crash strong { display: block; }
 .crash p { margin: 2px 0 8px; }
+.alert-sounds { gap: 6px; }
+.alert-sounds .alert-row { flex-wrap: wrap; }
+.alert-sounds .alert-row select { min-width: 140px; }
 
 /* ---------- ventana de contraseña ---------- */
 .modal {
