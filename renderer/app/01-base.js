@@ -295,7 +295,13 @@ function goTo(tab) {
   }
   navHist.skip = false;
   setTimeout(navButtons, 0);
-  const navTab = tab === 'mods' ? 'event' : tab; // los mods del evento cuelgan de la pestaña Evento
+  // Los mods del evento, el historial y el equipo cuelgan de «Eventos» en el menú.
+  const navTab = ['mods', 'events', 'team'].includes(tab) ? 'event' : tab;
+  document.querySelectorAll('.ev-tabs [data-tab]').forEach((b) => {
+    const on = b.dataset.tab === (tab === 'mods' ? 'event' : tab);
+    b.classList.toggle('active', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
   document.querySelectorAll('.tab-btn').forEach((b) => {
     const selected = b.dataset.tab === navTab;
     b.classList.toggle('active', selected);
