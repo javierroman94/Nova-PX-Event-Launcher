@@ -186,9 +186,23 @@ function logRow(line) {
   return row;
 }
 
+// Cuántos avisos y errores hay, para mostrarlo en las fichas del filtro (se lleva la cuenta al añadir y quitar líneas).
+const logLevels = { warn: 0, error: 0 };
+function logTally(line, d) { const lv = logLevel(line); if (lv !== 'info') logLevels[lv] = Math.max(0, logLevels[lv] + d); }
+function logRecount() { logLevels.warn = 0; logLevels.error = 0; logLines.forEach((l) => logTally(l, 1)); }
+
 function logCount() {
   const n = logBox.querySelectorAll('.log-line').length;
   $('log-count').textContent = logLines.length ? `${n} de ${logLines.length} líneas` : '';
+  document.querySelectorAll('[data-log-filter]').forEach((b) => {
+    const k = b.dataset.logFilter;
+    let badge = b.querySelector('.seg-n');
+    // «Avisos» muestra avisos y errores juntos (igual que su filtro).
+    const v = k === 'error' ? logLevels.error : k === 'warn' ? logLevels.warn + logLevels.error : 0;
+    if (k === 'all' || !v) { if (badge) badge.remove(); return; }
+    if (!badge) { badge = el('span', 'seg-n'); b.append(badge); }
+    badge.textContent = String(v);
+  });
 }
 
 function logFollow() {
@@ -196,6 +210,7 @@ function logFollow() {
 }
 
 function logRender() {
+  logRecount();
   logBox.replaceChildren();
   if (!logLines.length) {
     logBox.append(el('p', 'log-empty', 'Aquí aparecerá el registro cuando inicies el juego.'));
@@ -212,7 +227,8 @@ function logRender() {
 function logAdd(line) {
   if (window.NovaGameEvents && window.NovaGameEvents.feed) { try { window.NovaGameEvents.feed(line); } catch {} }
   logLines.push(line);
-  if (logLines.length > MAX_LOG_LINES) logLines.shift();
+  logTally(line, 1);
+  if (logLines.length > MAX_LOG_LINES) logTally(logLines.shift(), -1);
   if (logLines.length === 1 || logBox.querySelector('.log-empty')) return logRender();
   if (logVisible(line)) {
     logBox.append(logRow(line));
@@ -238,6 +254,7 @@ $('log-search').addEventListener('input', logRender);
 
 $('log-clear').addEventListener('click', () => {
   logLines.length = 0;
+  logRecount();
   logRender();
 });
 
