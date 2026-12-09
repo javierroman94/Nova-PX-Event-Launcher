@@ -68,7 +68,7 @@ function setup({ versions, blobs, pack, rev, files, entryFiles }) {
     assert.strictEqual(u.meta.share.shareRev, 1);
     assert.deepStrictEqual(u.meta.share.shareFiles.map((x) => x.f), ['sodium-old.jar']);
   }
-  const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-  assert.ok(main.includes('const sh = r.meta && r.meta.share;'), 'Deshacer restaura el perfil compartido');
+  const instancias = fs.readFileSync(path.join(__dirname, '..', 'lib', 'main', 'ipc-instancias.js'), 'utf8');
+  assert.ok(instancias.includes('const sh = r.meta && r.meta.share;'), 'Deshacer restaura el perfil compartido');
   console.log('compartir-aplicar.test OK');
 })().catch((e) => { console.error(e); process.exit(1); });
