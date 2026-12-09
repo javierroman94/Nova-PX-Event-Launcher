@@ -174,7 +174,9 @@ Requisitos: [Node.js](https://nodejs.org) LTS.
 ```bash
 npm install
 npm start        # abre el launcher en modo desarrollo
-npm test         # ejecuta las pruebas
+npm test         # pruebas automáticas
+npm run lint     # revisión de estilo
+npm run smoke    # arranque simulado de la interfaz (necesita Playwright)
 ```
 
 El contenido se edita **sin tocar el programa**, en la carpeta [`data/`](data):
@@ -188,12 +190,7 @@ El contenido se edita **sin tocar el programa**, en la carpeta [`data/`](data):
 | `ads.json` | Publicidad (anunciante, imagen, enlace, fechas) |
 | `launcher.json` | Marca, tema, avisos y funciones (se edita desde el panel administrador) |
 
-Para publicar una versión nueva del programa:
-
-```bash
-git tag v1.0.33
-git push origin v1.0.33
-```
+Para publicar una versión nueva del programa: sube la versión en `package.json` y `package-lock.json`, agrega su entrada en `CHANGELOG.md` y une el cambio en `main`. El flujo «Publicar versión» crea la etiqueta `vX.Y.Z` solo.
 
 GitHub Actions compila el instalador y lo publica en **Releases**; los launchers instalados lo descargan solos. Detalles (mods cifrados, Forge, servidor, instancias, Discord) en la **[Guía completa](docs/GUIA.md)**.
 
@@ -216,14 +213,28 @@ No aparece para los jugadores normales. Se activa en **Ajustes → Modo administ
 ## 🧱 Estructura
 
 ```
-main.js · preload.js      Proceso principal de Electron
+main.js                   Proceso principal: arranque, ventanas (lockWindow), bandeja y conexión de módulos
+preload.js                Puente seguro entre la interfaz y el proceso principal (solo canales con nombre)
+lib/                      Lógica sin Electron: loaders, cifrado, Java, skins, instancias, importadores, firma…
+lib/main/                 Canales IPC y piezas del proceso principal, un archivo por tema:
+  ipc-admin.js              modo administrador, plugins, nicks y avisos a Discord
+  ipc-instancias.js         instancias propias, Java y versiones de Minecraft
+  ipc-modpacks.js           buscar e instalar modpacks de Modrinth y FTB
+  ipc-servidores.js         servidores de prueba
+  ipc-skins.js              skins, capas y texturas del visor 3D
+  ipc-amigos.js             amigos, estados, invitaciones y party
+  ipc-extras.js             servidores con ping, rendimiento, capturas, compartir y respaldos
+  ipc-nova.js               Nova Client
+  loader-*.js, java.js      Fabric, Quilt, Forge, NeoForge y Java
 renderer/                 Interfaz (HTML, CSS, JS, visor 3D en WebGL)
-lib/                      Loaders, cifrado, Java, skins, Discord, instancias, importadores, admin, GitHub
-worker/                   Contador y amigos (Cloudflare Worker)
-data/                     Contenido editable (se lee desde GitHub)
-tools/                    Utilidades (generar mods cifrados)
-test/                     Pruebas automáticas
-docs/                     Guía, Cloudflare, Microsoft y capturas
+data/                     Contenido editable que se lee desde GitHub (los archivos clave van firmados)
+config/                   Configuración pública y llaves públicas (nunca llaves privadas)
+worker/                   Worker de Cloudflare: contador, amigos y presencia (worker/pet: PX con IA)
+functions/, web-editor/   Editor de la web (Pages Function en /editar)
+build/                    Iconos, instalador y archivos de Microsoft Store
+tools/                    Utilidades: firmar datos, generar mods cifrados, pruebas de arranque
+test/                     Pruebas automáticas (npm test)
+docs/                     Página web, guías y capturas
 ```
 
 ## 👥 Equipo y comunidad
