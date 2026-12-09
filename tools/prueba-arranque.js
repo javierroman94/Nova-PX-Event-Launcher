@@ -311,6 +311,39 @@ try { ({ chromium } = require('playwright')); } catch {
   await overlay.goto(renderer('overlay.html'));
   const notice = overlay.getByRole('status');
   if (!await notice.isVisible() || !(await notice.textContent()).includes('Mensaje de prueba')) errors.push('La ventana flotante no mostró el aviso.');
+  // Recomendación de RAM: solo aparece si la asignación deja al menos 3 GB para el sistema.
+  const simularEquipo = async (totalRamGb) => {
+    const equipo = await browser.newPage({ viewport: { width: 1300, height: 800 }, reducedMotion: 'reduce' });
+    equipo.on('pageerror', (e) => errors.push('pageerror RAM: ' + (e.stack || e.message).split('\n').slice(0, 2).join(' | ')));
+    await equipo.addInitScript((totalRamGb) => {
+      localStorage.setItem('px.pet.born', '1');
+      const base = {
+        getConfig: { version: '1.0.0', launcherName: 'Nova PX - Event Launcher', events: [], mods: [], server: { name: 'Servidor', host: 'play.example.com' }, links: {} },
+        getSettings: { intro: false, welcomed: true, onboarded: true, theme: 'nova', season: 'off' },
+        appState: { session: { name: 'Jugador', mode: 'offline', id: 'x' }, log: [] },
+        systemInfo: { totalRamGb, freeRamGb: Math.min(totalRamGb || 0, 9), cpus: 8, platform: 'win32' }
+      };
+      window.api = new Proxy({}, { get: (t, k) => {
+        if (k in base) return async () => base[k];
+        if (String(k).startsWith('on')) return () => () => {};
+        return async () => [];
+      } });
+    }, totalRamGb);
+    await equipo.goto(renderer('index.html'));
+    await equipo.waitForFunction(() => document.getElementById('ram-hint')?.textContent.includes('GB'), null, { timeout: 8000 });
+    await equipo.waitForTimeout(800);
+    return equipo;
+  };
+  const recomendacion = '#page-settings button[title*="reserva al menos 3 GB"]';
+  const equipo16 = await simularEquipo(16);
+  const sugerida = await equipo16.locator(recomendacion + ' b').allTextContents();
+  if (sugerida.length !== 1 || sugerida[0] !== '8 GB') errors.push('RAM: se esperaban 8 GB recomendados en el equipo de 16 GB.');
+  await equipo16.close();
+  for (const total of [2, 3, null]) {
+    const equipo = await simularEquipo(total);
+    if (await equipo.locator(recomendacion).count()) errors.push(`RAM: apareció una recomendación con total ${total}.`);
+    await equipo.close();
+  }
   await browser.close();
   const uniq = [...new Set(errors)];
   if (uniq.length) { console.error('Prueba de arranque: FALLÓ\n - ' + uniq.join('\n - ')); process.exit(1); }
