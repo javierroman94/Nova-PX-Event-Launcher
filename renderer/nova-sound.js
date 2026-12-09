@@ -124,10 +124,13 @@
   const cSwoosh = () => { const a = audio(); if (!a) return; const t = a.currentTime; noiseBurst(a, t, 0.16, 1800, 0.6, 0.06); };
 
   // Sonidos de eventos para todos los temas (suaves): confirmar, avisar, error y bienvenida. El tema clásico usa su propio timbre.
+  // «Silenciar mientras juego» (Ajustes > Notificaciones): nada suena con Minecraft abierto, ni avisos ni cursor.
+  function mutedWhilePlaying() {
+    return !!window.novaPlaying && (!window.novaPrefs || window.novaPrefs.mutePlaying !== false);
+  }
   function playEvent(name) {
     if (!on || document.documentElement.classList.contains('no-fx')) return;
-    // «Silenciar mientras juego» (Ajustes > Notificaciones): nada suena con Minecraft abierto.
-    if (window.novaPlaying && (!window.novaPrefs || window.novaPrefs.mutePlaying !== false)) return;
+    if (mutedWhilePlaying()) return;
     const a = audio(); if (!a) return;
     const t = a.currentTime; const cl = document.documentElement.dataset.theme;
     const ev = core.EVENTS;
@@ -208,14 +211,14 @@
     o.connect(g).connect(out(a)); o.start(t); o.stop(t + 0.2);
   }
   document.addEventListener('pointerover', (e) => {
-    if (!on || !themed() || !e.target.closest) return;
+    if (!on || !themed() || !e.target.closest || mutedWhilePlaying()) return;
     const now = performance.now();
     const big = e.target.closest(BIG);
     if (big && big !== lastBig) { lastBig = big; if (now - last > 220) { last = now; whoosh(); } return; }
     if (!big) lastBig = null;
     if (e.target.closest(SMALL) && now - last > 90) { last = now; tick(); }
   }, true);
-  document.addEventListener('pointerdown', (e) => { if (on && themed() && e.target.closest && e.target.closest(SMALL + ',' + BIG)) thud(); }, true);
+  document.addEventListener('pointerdown', (e) => { if (on && themed() && !mutedWhilePlaying() && e.target.closest && e.target.closest(SMALL + ',' + BIG)) thud(); }, true);
 
   window.NovaSound = {
     event: playEvent,

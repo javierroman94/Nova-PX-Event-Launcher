@@ -405,7 +405,8 @@ async function playPack(id, extra = {}) {
   launchTarget = { kind: 'pack', title: p.title || 'Modpack', icon: packCover(p) || '', preset: p.preset || '' };
   setPlaying(true);
   showCrash(null);
-  goTo('home');
+  // Si el jugador pidió ver la consola al jugar, setPlaying ya la abrió: no se vuelve a Inicio.
+  if (!(window.novaPrefs && window.novaPrefs.consoleOnPlay)) goTo('home');
   $('np-status').textContent = 'Preparando el modpack…';
   $('np-progress').hidden = true;
   try {

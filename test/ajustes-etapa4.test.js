@@ -19,7 +19,14 @@ assert.match(main, /hwAccel: s\.hwAccel !== false/);
 // La aceleración se apaga antes de que Electron esté listo.
 assert.ok(main.indexOf('app.disableHardwareAcceleration()') < main.indexOf('app.whenReady()'));
 // Cada opción tiene efecto.
-assert.match(leer('renderer', 'nova-sound.js'), /window\.novaPlaying && \(!window\.novaPrefs \|\| window\.novaPrefs\.mutePlaying !== false\)/);
+const snd = leer('renderer', 'nova-sound.js');
+assert.match(snd, /window\.novaPlaying && \(!window\.novaPrefs \|\| window\.novaPrefs\.mutePlaying !== false\)/);
+// El silencio vale para los avisos y también para los sonidos del cursor (pasar y hacer clic).
+assert.match(snd, /function playEvent\(name\) \{\n {4}if \(!on [^\n]*\n {4}if \(mutedWhilePlaying\(\)\) return;/);
+assert.match(snd, /'pointerover', \(e\) => \{\n {4}if \([^\n]*mutedWhilePlaying\(\)\) return;/);
+assert.match(snd, /'pointerdown', \(e\) => \{ if \(on && themed\(\) && !mutedWhilePlaying\(\)/);
+// Al jugar un modpack no se vuelve a Inicio si el jugador pidió la consola.
+assert.match(leer('renderer', 'app', '04-modpacks.js'), /if \(!\(window\.novaPrefs && window\.novaPrefs\.consoleOnPlay\)\) goTo\('home'\);/);
 assert.match(leer('renderer', 'downloads.js'), /window\.novaPrefs\.doneSound === false/);
 assert.match(leer('renderer', 'app', '05-cuenta-jugar.js'), /window\.novaPrefs\.consoleOnPlay\) \{ try \{ goTo\('console'\)/);
 const ini = leer('renderer', 'app', '99-iniciar.js');
