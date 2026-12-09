@@ -3,6 +3,9 @@
 
 @font-face { font-family: 'Oxanium'; font-style: normal; font-weight: 700; font-display: swap; src: url('../fonts/oxanium-latin-700-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Oxanium'; font-style: normal; font-weight: 800; font-display: swap; src: url('../fonts/oxanium-latin-800-normal.woff2') format('woff2'); }
+/* Monocraft (SIL OFL 1.1, ver fonts/Monocraft-OFL.txt): letra estilo Minecraft para títulos y botones. Recortada a latín. */
+@font-face { font-family: 'Monocraft'; font-style: normal; font-weight: 400; font-display: swap; src: url('../fonts/monocraft-400.woff2') format('woff2'); }
+@font-face { font-family: 'Monocraft'; font-style: normal; font-weight: 700 800; font-display: swap; src: url('../fonts/monocraft-700.woff2') format('woff2'); }
 @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('../fonts/inter-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('../fonts/inter-latin-600-normal.woff2') format('woff2'); }
 
@@ -24,7 +27,7 @@
   --radius: 20px;
   --radius-sm: 12px;
   --max: 1180px;
-  --font-display: 'Oxanium', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Monocraft', 'Oxanium', 'Segoe UI', system-ui, sans-serif;
   --font-body: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --header-h: 68px;
 }
