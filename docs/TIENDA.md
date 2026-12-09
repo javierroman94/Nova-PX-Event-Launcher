@@ -44,7 +44,7 @@ Cuando publicas una versión (cambias `version` en `package.json` en `main`, o s
 Después de enviar, Microsoft certifica la versión (suele tardar de horas a unos días) y la publica sola. El resultado lo ves en Partner Center o con `msstore submission status 9MVJL4GF5WJ8`. El flujo no espera la certificación: dejaría la ejecución abierta días.
 
 ### Qué está protegido
-- **Solo desde versiones de `main`.** «Publicar versión» solo se dispara con `main` o con etiquetas `v*`, y el trabajo exige una etiqueta `vX.Y.Z`. Una rama `revision-*` no puede enviar nada.
+- **Solo desde versiones de `main`.** «Publicar versión» solo se dispara con `main` o con etiquetas `v*`, el entorno solo admite esas dos y el trabajo exige una etiqueta `vX.Y.Z` nueva. Una rama `revision-*` no puede enviar nada.
 - **Aprobación manual.** El entorno `microsoft-store` pide que un revisor apruebe cada envío. Ahí también se guardan los secretos, así que ningún otro trabajo puede leerlos.
 - **Interruptor.** Sin `STORE_AUTO_PUBLISH=true`, el trabajo ni arranca.
 - **Modo borrador.** Con `STORE_SOLO_BORRADOR=true`, el paquete se sube a Partner Center como borrador (`--noCommit`) y no va a certificación. Así puedes revisarlo y enviarlo a mano.
@@ -61,8 +61,8 @@ Después de enviar, Microsoft certifica la versión (suele tardar de horas a uno
    - **Id. de inquilino** (Tenant ID) e **Id. de cliente** (Application / client ID), de la aplicación de Entra.
    - **Id. de vendedor** (Seller ID), de Partner Center → Configuración de la cuenta → **Información legal / Configuración del desarrollador**.
 5. **Crear el entorno en GitHub.** Repositorio → **Settings → Environments → New environment** → `microsoft-store`. Configúralo así:
-   - **Required reviewers:** tú.
-   - **Deployment branches and tags → Selected branches and tags:** agrega la etiqueta `v*` (el trabajo corre sobre la etiqueta de la versión).
+   - **Required reviewers:** tú, con «Allow administrators to bypass» desmarcado.
+   - **Deployment branches and tags → Selected branches and tags:** agrega la rama `main` y la etiqueta `v*`. «Publicar versión» corre desde `main` cuando subes la versión y desde la etiqueta cuando la subes a mano.
    - **Environment secrets** (no en los secretos del repositorio):
 
      | Secreto | Qué es |
