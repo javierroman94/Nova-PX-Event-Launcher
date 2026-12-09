@@ -650,6 +650,10 @@ dialog .bm-row:hover { background: var(--workspace-panel); }
 :root.rail .nav-more-arrow { display: none; }
 @media (prefers-reduced-motion: reduce) { .nav-more-arrow { transition: none; } }
 
+/* Con la sesión ya iniciada, Cuenta es para añadir otra cuenta: sin el panel grande del banner, que solo va en la
+   pantalla de inicio de sesión a ventana completa. */
+body:not(.auth-gate) #page-account .login-art { display: none; }
+body:not(.auth-gate) #page-account .login-split { grid-template-columns: minmax(0, 1fr); max-width: 640px; min-height: 0; }
 /* Inicio de sesión: ocupa toda la ventana, con el banner blanco de Nova PX a la izquierda. */
 body.auth-gate main { padding: clamp(16px, 3vw, 36px); }
 body.auth-gate #page-account { max-width: 1120px; }
@@ -704,3 +708,7 @@ body.auth-gate .login-split { max-width: none; min-height: min(640px, calc(100dv
 /* Consola: cuántos avisos y errores hay, en las fichas del filtro. */
 #page-console .seg-n { margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; background: color-mix(in srgb, currentColor 16%, transparent); }
 #page-console [data-log-filter="error"] .seg-n { color: #ff8a9a; }
+/* Inicio de sesión: el banner ya lleva el logo de Nova PX, así que no se repite el icono pequeño. */
+body.auth-gate #page-account .login-art { display: flex; flex-direction: column; justify-content: space-between; }
+body.auth-gate #page-account .login-art .login-banner { margin: auto 0; }
+body.auth-gate #page-account .login-art .login-logo { display: none; }
