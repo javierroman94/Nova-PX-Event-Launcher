@@ -560,9 +560,9 @@ function peopleEditor(box, list, withRole, addLabel, canAdd = true) {
     list.forEach((p, i) => {
       const row = el('div', 'person-row');
       const head = el('div', 'person-head');
-      const img = el('img'); img.alt = ''; img.src = p.nick ? skinBust(p.nick) : '';
+      const img = el('img'); img.alt = ''; img.src = bustOrSteve(p.nick);
       const n = el('input'); n.type = 'text'; n.maxLength = 16; n.placeholder = 'Nick de Minecraft'; n.value = p.nick || '';
-      n.addEventListener('change', () => { p.nick = n.value.trim(); img.src = /^[A-Za-z0-9_]{1,16}$/.test(p.nick) ? skinBust(p.nick) : ''; });
+      n.addEventListener('change', () => { p.nick = n.value.trim(); img.src = bustOrSteve(p.nick); });
       head.append(img, n);
       if (withRole) {
         const r = el('input'); r.type = 'text'; r.maxLength = 60; r.placeholder = 'Qué hizo (opcional)'; r.value = p.role || '';
@@ -858,7 +858,7 @@ function paintTeam() {
     const paintAv = () => {
       const src = avatarPreviews.get(m) || imageUrl(m.avatar);
       av.classList.toggle('is-photo', !!src);
-      av.src = src || (/^[A-Za-z0-9_]{1,16}$/.test(m.nick || '') ? skinBust(m.nick) : 'images/logo.png');
+      av.src = src || bustOrSteve(m.nick);
     };
     paintAv();
     const id = el('div', 'tm2-id');

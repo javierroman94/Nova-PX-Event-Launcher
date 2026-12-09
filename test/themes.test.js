@@ -7,16 +7,26 @@ const remote = require('../lib/remote');
 const css = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'styles.css'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
 const theme = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'theme.js'), 'utf8');
+const collection = ['nova', 'dark', 'light', 'oled', 'contraste', 'tokyonight', 'sakura', 'nether', 'end'];
 
 assert.strictEqual(themes.EXTRA.length, 14);
-assert.strictEqual(themes.ALL.length, 18);
+assert.strictEqual(themes.ALL.length, 19);
+// Alto contraste: paleta propia, sin imagen de fondo, foco amarillo y respeto al modo de alto contraste de Windows.
+const ws = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'workspace.css'), 'utf8');
+assert.ok(ws.includes(':root[data-theme="contraste"] {'), 'paleta de alto contraste');
+assert.ok(ws.includes(':root[data-theme="contraste"] #app-bg { display: none !important; }'), 'sin fondo personalizado');
+assert.ok(ws.includes(':root[data-theme="contraste"] :focus-visible { outline: 3px solid #ffd400'), 'foco visible');
+assert.ok(ws.includes('@media (forced-colors: active)'), 'alto contraste de Windows');
+assert.ok(html.includes('<option value="contraste">Alto contraste</option>'), 'contraste: opción en Admin');
 assert.deepStrictEqual(remote.THEMES, themes.ALL);
 for (const t of themes.EXTRA) {
   assert.ok(/^#[0-9a-f]{6}$/i.test(t.accent), `${t.id}: color`);
   assert.ok(css.includes(`:root[data-theme="${t.id}"] {`), `${t.id}: paleta en styles.css`);
   assert.ok(css.includes(`.tc-${t.id} {`), `${t.id}: vista previa`);
-  assert.ok(html.includes(`data-theme-value="${t.id}" data-theme-category=`), `${t.id}: tarjeta categorizada en Ajustes`);
-  assert.ok(new RegExp(`data-theme-value="${t.id}"[^>]*data-accent="${t.accent}"`).test(html), `${t.id}: acento de tarjeta`);
+  if (collection.includes(t.id)) {
+    assert.ok(html.includes(`data-theme-value="${t.id}" data-theme-category=`), `${t.id}: tarjeta categorizada en Ajustes`);
+    assert.ok(new RegExp(`data-theme-value="${t.id}"[^>]*data-accent="${t.accent}"`).test(html), `${t.id}: acento de tarjeta`);
+  }
   assert.ok(html.includes(`<option value="${t.id}">${t.name}</option>`), `${t.id}: opción en Admin`);
 }
 assert.strictEqual(new Set(themes.ALL).size, themes.ALL.length);
@@ -30,7 +40,7 @@ assert.deepStrictEqual(lista[1].match(/'([a-z0-9]+)'/g).map((x) => x.slice(1, -1
 // cada tarjeta tiene una categoría que existe en los filtros, y hay una por tema
 const cats = new Set([...html.matchAll(/data-theme-filter="([a-z]+)"/g)].map((m) => m[1]));
 const tarjetas = [...html.matchAll(/data-theme-value="([a-z0-9]+)" data-theme-category="([a-z]+)"/g)];
-assert.strictEqual(tarjetas.length, themes.ALL.length, 'una tarjeta por tema');
+assert.deepStrictEqual(tarjetas.map(([, id]) => id), collection, 'la galería muestra solo la colección seleccionada');
 for (const [, id, cat] of tarjetas) assert.ok(cat !== 'all' && cats.has(cat), `${id}: categoría «${cat}» sin filtro`);
 // los textos nuevos de la galería están traducidos en todos los idiomas
 for (const f of fs.readdirSync(path.join(__dirname, '..', 'renderer', 'lang'))) {

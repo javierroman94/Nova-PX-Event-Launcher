@@ -117,6 +117,7 @@ if (/Windows/i.test(navigator.userAgent)) document.documentElement.classList.add
 
 /* --- botón ✕ en todos los diálogos grandes (el contenido puede ser más alto que la ventana) --- */
 document.querySelectorAll('dialog.event-modal').forEach((dlg) => {
+  if (dlg.querySelector('button[aria-label="Cerrar"]')) return;
   const x = el('button', 'modal-x', '✕');
   x.type = 'button';
   x.setAttribute('aria-label', 'Cerrar');
@@ -145,7 +146,7 @@ function askConfirm(message, okLabel, cancelLabel) {
     dlg.addEventListener('click', (e) => { if (e.target === dlg) finish(false); });
     document.body.append(dlg);
     dlg.showModal();
-    yes.focus();
+    no.focus();
   });
 }
 

@@ -4,7 +4,7 @@
 const mp = { view: 'library', provider: 'modrinth', query: '', offset: 0, total: 0, enabled: { modrinth: true }, installed: [], current: null, seq: 0, busy: false, pack: null, filter: 'all', items: [], addType: 'mod', addSeq: 0 };
 const compact = new Intl.NumberFormat('es', { notation: 'compact' });
 const LOADER_NAMES = { fabric: 'Fabric', forge: 'Forge', vanilla: 'Vanilla', neoforge: 'NeoForge', quilt: 'Quilt' };
-const TYPE_NAMES = { mod: 'Mod', shader: 'Shader', resourcepack: 'Textura' };
+const TYPE_NAMES = { mod: 'Mod', shader: 'Shader', resourcepack: 'Textura', datapack: 'Datapack' };
 const packMeta = (p) => `Minecraft ${p.mcVersion} · ${LOADER_NAMES[p.loader && p.loader.type] || 'Vanilla'}${p.version ? ' · ' + p.version : ''}`;
 
 function iconEl(src, name, cls = 'mod-icon') {
@@ -58,11 +58,14 @@ function artForVersion(mc, depth = 0) {
   return best ? artForVersion(best.id, 1) : '';
 }
 
-// Imagen de portada de una instancia: la suya o la de su versión de Minecraft (también en perfiles Nova).
+// Portada propia de los perfiles Nova (logo de Nova PX sobre el cielo de Nova Client).
+const NOVA_COVER = 'images/nova-px-portada.jpg';
+// Imagen de portada de una instancia: la suya, la de Nova PX en perfiles Nova o la de su versión de Minecraft.
 function packCover(p) {
   if (!p) return '';
   if (p.icon) return p.icon;
   if (p.emoji) return '';
+  if (p.preset === 'nova') return NOVA_COVER;
   const art = artForVersion(p.mcVersion);
   if (!art) loadVersionArt();
   return art || '';
@@ -71,8 +74,9 @@ function packCover(p) {
 // Icono de una instancia: imagen del modpack, emoji elegido por el jugador, portada de su versión o la inicial del nombre.
 function packIcon(p, cls = 'mod-icon') {
   if (!p.icon && p.emoji) return el('div', `${cls} mod-icon-empty`, p.emoji);
+  if (!p.icon && p.preset === 'nova') return iconEl(NOVA_COVER, p.title, `${cls} mod-icon-art`);
   if (!p.icon) {
-    // Todos los perfiles (también los Nova) usan la portada vanilla de su versión de Minecraft.
+    // Los perfiles sin imagen propia usan la portada vanilla de su versión de Minecraft.
     const art = artForVersion(p.mcVersion);
     if (art) {
       const img = iconEl(art, p.title, `${cls} mod-icon-art`);
@@ -85,8 +89,10 @@ function packIcon(p, cls = 'mod-icon') {
 }
 
 function showView(name) {
+  const changed = mp.view !== name;
   mp.view = name;
   ['library', 'discover', 'detail'].forEach((v) => ($(`mp-view-${v}`).hidden = v !== name));
+  if (changed && $('page-modpacks').classList.contains('active')) $('page-modpacks').closest('main').scrollTop = 0;
 }
 
 async function openModpacks() {
@@ -109,7 +115,10 @@ async function loadInstalled() {
   return mp.installed;
 }
 
-const libView = { sort: 'recent', group: 'none', filter: 'all' };
+const libView = { sort: 'recent', group: 'none', filter: 'all', layout: 'grid' };
+try { if (localStorage.getItem('novapx-lib-view') === 'list') libView.layout = 'list'; } catch {}
+let libraryRequest = 0;
+const normalizedPackText = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 // Muestra solo si el servidor del modpack está activo y cuántos jugadores hay; nunca la dirección.
 function fillServerPill(node, id) {
   window.api.modpackServerStatus(id).then((s) => {
@@ -167,28 +176,44 @@ function packMenu(p, detail) {
     'sep',
     { icon: '⧉', label: 'Duplicar…', onClick: () => duplicatePack(p) },
     { icon: '⬆', label: 'Exportar .novapx', onClick: () => exportPack(p) },
+    { icon: '🖥', label: 'Acceso directo en el escritorio', onClick: () => window.api.shortcutCreate(p.id).then((r) => toast(`Acceso directo creado en el escritorio: ${r.file}`, 'success')).catch((e) => toast(cleanError(e), 'error')) },
     detail ? null : { icon: pinned ? '📌' : '📍', label: pinned ? 'Quitar de fijados' : 'Fijar arriba', onClick: () => { if (pinned) libPins.delete(p.id); else libPins.add(p.id); prefSave('novapx-lib-pins', libPins); renderLibrary(); } },
-    detail ? null : { icon: '🙈', label: 'Ocultar de la biblioteca', onClick: () => { libHidden.add(p.id); prefSave('novapx-lib-hidden', libHidden); toast(`"${p.title}" oculto. Clic derecho en el fondo para mostrar los ocultos.`); renderLibrary(); } },
+    detail ? null : { label: libHidden.has(p.id) ? 'Volver a mostrar' : 'Ocultar de la biblioteca', onClick: () => {
+      if (libHidden.has(p.id)) libHidden.delete(p.id);
+      else { libHidden.add(p.id); toast(`"${p.title}" oculto de la biblioteca.`); }
+      prefSave('novapx-lib-hidden', libHidden);
+      renderLibrary(false);
+    } },
     'sep',
     { icon: '🗑', label: 'Eliminar…', danger: true, onClick: () => deletePack(p) }
   ];
 }
 
+function showPackMenu(button, pack, detail) {
+  if (!window.NovaCtx || !pack) return;
+  const rect = button.getBoundingClientRect();
+  window.NovaCtx.open(rect.left, rect.bottom + 5, packMenu(pack, detail), button);
+}
+
 function packCard(p) {
-  const card = el('div', 'event-card mp-card');
+  const card = el('article', 'event-card mp-card');
   card.dataset.pack = p.id;
-  card.tabIndex = 0;
-  card.setAttribute('role', 'link');
-  card.setAttribute('aria-label', `${p.title}: abrir`);
-  card.dataset.tilt = '';
   const media = el('div', 'mp-media');
   media.append(packIcon(p, 'event-card-img mp-card-img'), el('span', 'mp-badge', p.preset === 'nova' ? '⚡ Nova' : LOADER_NAMES[p.loader && p.loader.type] || 'Vanilla'));
-  const play = el('button', 'mp-play', '▶ Jugar');
+  const play = el('button', 'primary mp-card-play', 'Jugar');
   play.type = 'button';
-  play.addEventListener('click', (e) => { e.stopPropagation(); playPack(p.id); });
-  media.append(play);
+  play.setAttribute('aria-label', `Jugar ${p.title}`);
+  play.addEventListener('click', () => playPack(p.id));
   const body = el('div', 'event-card-body');
-  body.append(el('h3', '', p.title), el('span', 'muted', `Minecraft ${p.mcVersion} · ${ago(p.lastPlayedAt)}`));
+  const title = el('h3');
+  const open = el('button', 'mp-card-open', p.title);
+  open.type = 'button';
+  open.addEventListener('click', () => openDetail(p));
+  media.addEventListener('click', () => openDetail(p));
+  title.append(open);
+  const T = window.NovaTiempo;
+  const played = T && p.play && p.play.total ? ` · ${T.texto(p.play.total)}` : '';
+  body.append(title, el('span', 'muted', `Minecraft ${p.mcVersion} · ${ago(p.lastPlayedAt)}${played}`));
   const srv = el('span', 'srv-pill');
   srv.hidden = true;
   body.append(srv);
@@ -197,20 +222,32 @@ function packCard(p) {
   upd.hidden = true;
   body.append(upd);
   if (window.paintUpdPill) window.paintUpdPill(upd, p.id);
-  card.append(media, body);
-  const open = () => openDetail(p);
+  const actions = el('div', 'mp-card-actions');
+  const more = el('button', 'ghost mp-card-more', '⋯');
+  more.type = 'button';
+  more.setAttribute('aria-label', `Más acciones de ${p.title}`);
+  more.setAttribute('aria-haspopup', 'menu');
+  more.addEventListener('click', () => showPackMenu(more, p, false));
+  actions.append(play, more);
+  card.append(media, body, actions);
   ctx(card, () => packMenu(p, false));
-  card.addEventListener('click', open);
-  card.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === card) open(); });
   return card;
 }
 
-async function renderLibrary() {
+async function renderLibrary(refresh = true) {
   const host = $('mp-library');
-  await loadInstalled();
-  const q = $('mp-lib-search').value.trim().toLowerCase();
+  if (refresh) {
+    const request = ++libraryRequest;
+    await loadInstalled();
+    if (request !== libraryRequest) return;
+  }
+  const q = normalizedPackText($('mp-lib-search').value);
   const f = libView.filter;
-  let list = mp.installed.filter((p) => !p.protected && p.provider !== 'event').filter((p) => (!q || p.title.toLowerCase().includes(q)) && (f === 'all' || (f === 'custom' ? p.provider === 'custom' : (p.loader && p.loader.type) === f)));
+  const loader = $('mp-lib-loader').value;
+  const own = mp.installed.filter((p) => !p.protected && p.provider !== 'event');
+  let list = own.filter((p) => (!q || normalizedPackText(`${p.title} ${packMeta(p)} ${p.provider || ''} ${p.preset || ''}`).includes(q))
+    && (!loader || (p.loader?.type || 'vanilla') === loader)
+    && (f === 'all' || (f === 'pinned' ? libPins.has(p.id) : isOwnPack(p))));
   const byName = (a, b) => a.title.localeCompare(b.title, 'es', { sensitivity: 'base' });
   const sorters = {
     recent: (a, b) => String(b.lastPlayedAt || '').localeCompare(String(a.lastPlayedAt || '')) || byName(a, b),
@@ -218,17 +255,20 @@ async function renderLibrary() {
     mc: (a, b) => String(b.mcVersion).localeCompare(String(a.mcVersion), undefined, { numeric: true }) || byName(a, b)
   };
   list = list.sort(sorters[libView.sort]);
-  const hiddenCount = list.filter((p) => libHidden.has(p.id)).length;
+  const hiddenCount = own.filter((p) => libHidden.has(p.id)).length;
   if (!libShowHidden) list = list.filter((p) => !libHidden.has(p.id));
   list = [...list.filter((p) => libPins.has(p.id)), ...list.filter((p) => !libPins.has(p.id))];
   host.replaceChildren();
-  paintLibStats();
-  if (window.serversPaintLibrary) window.serversPaintLibrary();
-  $('mp-import-hint').hidden = mp.installed.length > 0 && !$('mp-import-hint').classList.contains('over');
-  $('mp-lib-note').textContent = mp.installed.length
-    ? `${list.length} de ${mp.installed.length} modpack${mp.installed.length === 1 ? '' : 's'}${hiddenCount ? ` · ${hiddenCount} oculto${hiddenCount === 1 ? '' : 's'}${libShowHidden ? ' (visibles)' : ''}` : ''}`
+  if (refresh && window.serversPaintLibrary) window.serversPaintLibrary();
+  $('mp-import-hint').hidden = own.length > 0 && !$('mp-import-hint').classList.contains('over');
+  $('mp-lib-note').textContent = own.length
+    ? `${list.length} de ${own.length} ${own.length === 1 ? 'instancia' : 'instancias'}`
     : '';
-  if (!list.length) host.append(libraryEmptyState(mp.installed.length === 0));
+  const hidden = $('mp-lib-hidden');
+  hidden.hidden = !hiddenCount;
+  hidden.textContent = libShowHidden ? 'Ocultar perfiles ocultos' : `Mostrar ocultos (${hiddenCount})`;
+  hidden.setAttribute('aria-pressed', String(libShowHidden));
+  if (!list.length) host.append(libraryEmptyState(own.length === 0));
   const groups = new Map();
   list.forEach((p) => {
     const key = libView.group === 'loader' ? LOADER_NAMES[p.loader && p.loader.type] || 'Vanilla' : libView.group === 'mc' ? `Minecraft ${p.mcVersion}` : '';
@@ -238,23 +278,20 @@ async function renderLibrary() {
   groups.forEach((items, key) => {
     if (key) host.append(el('h3', 'mp-group', `${key} · ${items.length}`));
     const grid = el('div', 'events-grid mp-grid');
+    grid.dataset.view = libView.layout;
     items.forEach((p) => { const c = packCard(p); c.classList.toggle('pinned', libPins.has(p.id)); c.classList.toggle('is-hidden', libHidden.has(p.id)); grid.append(c); });
     host.append(grid);
   });
-}
-function paintLibStats() {
-  const box = $('mp-lib-stats');
-  const all = mp.installed.filter((p) => !p.protected && p.provider !== 'event');
-  if (!all.length) { box.hidden = true; return; }
-  box.hidden = false; box.replaceChildren();
-  const last = [...all].filter((p) => p.lastPlayedAt).sort((a, b) => String(b.lastPlayedAt).localeCompare(String(a.lastPlayedAt)))[0];
-  const loaders = {};
-  all.forEach((p) => { const n = LOADER_NAMES[p.loader && p.loader.type] || 'Vanilla'; loaders[n] = (loaders[n] || 0) + 1; });
-  const top = Object.entries(loaders).sort((a, b) => b[1] - a[1])[0];
-  const mine = all.filter((p) => p.provider === 'custom').length;
-  [['📦', String(all.length), all.length === 1 ? 'modpack' : 'modpacks'], ['🛠', String(mine), 'creados por ti'], ['🧩', top ? top[0] : '–', 'loader más usado'], ['🕘', last ? last.title : 'Aún nada', 'último que jugaste']].forEach(([i, v, l]) => {
-    const t = el('div', 'lib-stat'); const b = el('div'); b.append(el('strong', '', v), el('span', 'muted', l)); t.append(el('span', 'lib-stat-ico', i), b); box.append(t);
-  });
+  // Al final de la cuadrícula, sin filtros: una tarjeta para crear o instalar otro modpack.
+  const grids = host.querySelectorAll('.mp-grid');
+  const lastGrid = grids[grids.length - 1];
+  if (lastGrid && libView.layout !== 'list' && !q && f === 'all' && !loader) {
+    const add = el('button', 'mp-add-tile');
+    add.type = 'button';
+    add.append(el('span', 'mp-add-plus', '+'), el('span', '', 'Crear o instalar un modpack'));
+    add.addEventListener('click', () => $('mp-new-profile').click());
+    lastGrid.append(add);
+  }
 }
 // Estado vacío de la biblioteca: con acciones directas en vez de una línea de texto suelta.
 function libraryEmptyState(firstTime) {
@@ -276,6 +313,15 @@ function libraryEmptyState(firstTime) {
     box.append(row);
   } else {
     box.append(el('div', 'empty-ico', '🔍'), el('strong', 'empty-title', 'Ningún modpack coincide'), el('p', 'muted', 'Prueba con otro nombre o cambia el filtro.'));
+    const reset = el('button', 'ghost', 'Limpiar filtros');
+    reset.type = 'button';
+    reset.addEventListener('click', () => {
+      $('mp-lib-search').value = '';
+      $('mp-lib-loader').value = '';
+      $('mp-lib-filter').querySelector('[data-lf="all"]').click();
+      $('mp-lib-search').focus();
+    });
+    box.append(reset);
   }
   return box;
 }
@@ -290,21 +336,60 @@ ctx($('mp-library'), () => [
   libHidden.size ? { icon: '↩', label: 'Volver a mostrar todos', onClick: () => { libHidden.clear(); prefSave('novapx-lib-hidden', libHidden); renderLibrary(); } } : null,
   { icon: '↻', label: 'Actualizar lista', onClick: () => renderLibrary() }
 ]);
-$('mp-lib-sort').addEventListener('change', (e) => { libView.sort = e.target.value; renderLibrary(); });
-$('mp-lib-group').addEventListener('change', (e) => { libView.group = e.target.value; renderLibrary(); });
+$('mp-lib-sort').addEventListener('change', (e) => { libView.sort = e.target.value; renderLibrary(false); });
+$('mp-lib-group').addEventListener('change', (e) => { libView.group = e.target.value; renderLibrary(false); });
+$('mp-lib-loader').addEventListener('change', () => renderLibrary(false));
 document.querySelectorAll('[data-lf]').forEach((b) => b.addEventListener('click', () => {
   libView.filter = b.dataset.lf;
-  document.querySelectorAll('[data-lf]').forEach((x) => x.classList.toggle('active', x === b));
-  renderLibrary();
+  document.querySelectorAll('[data-lf]').forEach((x) => {
+    x.classList.toggle('active', x === b);
+    x.setAttribute('aria-pressed', String(x === b));
+  });
+  renderLibrary(false);
 }));
-$('mp-lib-search').addEventListener('input', renderLibrary);
+$('mp-lib-search').addEventListener('input', () => renderLibrary(false));
+$('mp-lib-hidden').addEventListener('click', () => { libShowHidden = !libShowHidden; renderLibrary(false); });
+$('mp-import-options').addEventListener('click', (e) => {
+  if (!window.NovaCtx) return;
+  const button = e.currentTarget;
+  const r = button.getBoundingClientRect();
+  window.NovaCtx.open(r.left, r.bottom + 5, [
+    { label: 'Importar archivo…', onClick: () => $('mp-import-file').click() },
+    { label: 'Importar carpeta…', onClick: () => $('mp-import-folder').click() },
+    { label: 'Importar desde otro launcher…', onClick: () => $('mp-import-launchers').click() }
+  ], button);
+});
+const libLayouts = [...$('mp-lib-view').querySelectorAll('[data-library-view]')];
+function syncLibraryLayout() {
+  for (const b of libLayouts) {
+    const on = b.dataset.libraryView === libView.layout;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+}
+syncLibraryLayout();
+libLayouts.forEach((b) => b.addEventListener('click', () => {
+  libView.layout = b.dataset.libraryView;
+  try { localStorage.setItem('novapx-lib-view', libView.layout); } catch {}
+  syncLibraryLayout();
+  document.querySelectorAll('#mp-library .mp-grid').forEach((grid) => { grid.dataset.view = libView.layout; });
+}));
 
 $('mp-go-discover').addEventListener('click', () => {
   showView('discover');
+  $('mp-search').focus({ preventScroll: true });
   if (!$('mp-results').childNodes.length) searchPacks(true);
 });
-$('mp-back-lib').addEventListener('click', () => { showView('library'); renderLibrary(); });
-$('mp-detail-back').addEventListener('click', () => { mp.pack = null; showView('library'); renderLibrary(); });
+$('mp-back-lib').addEventListener('click', () => { showView('library'); $('mp-go-discover').focus(); renderLibrary(); });
+$('mp-detail-back').addEventListener('click', async () => {
+  const id = mp.pack?.id;
+  mp.pack = null;
+  showView('library');
+  await renderLibrary();
+  if (mp.view !== 'library') return;
+  const card = [...$('mp-library').querySelectorAll('[data-pack]')].find((node) => node.dataset.pack === id);
+  (card?.querySelector('.mp-card-open') || $('mp-lib-search')).focus();
+});
 
 async function playPack(id, extra = {}) {
   if (!loggedIn) {
@@ -320,7 +405,8 @@ async function playPack(id, extra = {}) {
   launchTarget = { kind: 'pack', title: p.title || 'Modpack', icon: packCover(p) || '', preset: p.preset || '' };
   setPlaying(true);
   showCrash(null);
-  goTo('home');
+  // Si el jugador pidió ver la consola al jugar, setPlaying ya la abrió: no se vuelve a Inicio.
+  if (!(window.novaPrefs && window.novaPrefs.consoleOnPlay)) goTo('home');
   $('np-status').textContent = 'Preparando el modpack…';
   $('np-progress').hidden = true;
   try {
@@ -334,8 +420,24 @@ async function playPack(id, extra = {}) {
 }
 
 /* --- instancia --- */
+const packTabs = [...$('mp-tabs').querySelectorAll('[data-mp-tab]')];
+for (const button of packTabs) {
+  const tab = button.dataset.mpTab;
+  const name = `mp-panel-tab-${tab}`;
+  button.id = name;
+  button.setAttribute('role', 'tab');
+  button.setAttribute('aria-controls', `mp-tab-${tab}`);
+  const panel = $(`mp-tab-${tab}`);
+  panel.setAttribute('role', 'tabpanel');
+  panel.setAttribute('aria-labelledby', name);
+}
 function setTab(tab) {
-  document.querySelectorAll('[data-mp-tab]').forEach((b) => b.classList.toggle('active', b.dataset.mpTab === tab));
+  packTabs.forEach((b) => {
+    const active = b.dataset.mpTab === tab;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
+    b.tabIndex = active ? 0 : -1;
+  });
   ['content', 'files', 'worlds', 'servers', 'shots', 'logs', 'share'].forEach((t) => ($(`mp-tab-${t}`).hidden = t !== tab));
   if (tab === 'content') renderContent();
   if (tab === 'worlds') renderWorlds();
@@ -343,7 +445,16 @@ function setTab(tab) {
   if (tab === 'servers' && window.renderPackServers) window.renderPackServers();
   if (tab === 'logs') renderPackLog();
 }
-document.querySelectorAll('[data-mp-tab]').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.mpTab)));
+packTabs.forEach((b) => b.addEventListener('click', () => setTab(b.dataset.mpTab)));
+$('mp-tabs').addEventListener('keydown', (e) => {
+  const i = packTabs.indexOf(e.target);
+  if (i < 0) return;
+  const next = { ArrowRight: (i + 1) % packTabs.length, ArrowLeft: (i + packTabs.length - 1) % packTabs.length, Home: 0, End: packTabs.length - 1 }[e.key];
+  if (next === undefined) return;
+  e.preventDefault();
+  setTab(packTabs[next].dataset.mpTab);
+  packTabs[next].focus();
+});
 
 function openDetailHeader(p) {
   const cover = packCover(p);
@@ -364,11 +475,10 @@ function paintPackStats(p) {
   if (!box) { box = el('div', 'mp-stats'); box.id = 'mp-detail-stats'; $('mp-view-detail').querySelector('.mp-detail-head').after(box); }
   box.replaceChildren();
   const tile = (ico, label, value) => { const t = el('div', 'mp-stat'); t.append(el('span', 'mp-stat-ico', ico), el('div', 'mp-stat-txt', null)); t.lastChild.append(el('small', '', label), el('b', '', value)); box.append(t); };
-  const items = mp.pack === p && mp.items ? mp.items : null;
-  tile('🕒', 'Última partida', p.lastPlayedAt ? ago(p.lastPlayedAt) : 'Aún sin jugar');
-  tile('🎮', 'Minecraft', `${p.mcVersion} · ${LOADER_NAMES[p.loader && p.loader.type] || 'Vanilla'}`);
-  tile('🧩', 'Mods', items ? String(items.filter((i) => i.type === 'mod').length) : '…');
-  tile('💾', 'Tamaño', items ? fmtSize(items.reduce((n, i) => n + (i.size || 0), 0)) : '…');
+  const items = mp.pack === p && mp.contentReady ? mp.items : null;
+  tile('◷', 'Última partida', p.lastPlayedAt ? ago(p.lastPlayedAt) : 'Aún sin jugar');
+  tile('▤', 'Archivos de contenido', items ? String(items.length) : '—');
+  tile('↓', 'Tamaño del contenido', items ? fmtSize(items.reduce((n, i) => n + (i.size || 0), 0)) : '—');
 }
 const SRC_NAMES = { modrinth: 'Modrinth', custom: 'Perfil propio', copy: 'Copia', curseforge: 'CurseForge', ftb: 'FTB' };
 function paintPackChips(p) {
@@ -379,19 +489,15 @@ function paintPackChips(p) {
   }
   box.replaceChildren();
   const add = (cls, text) => box.append(el('span', `mp-chip ${cls || ''}`, text));
-  add('mc', `Minecraft ${p.mcVersion}`);
-  add('loader', p.preset === 'nova' ? '⚡ Nova' : LOADER_NAMES[p.loader && p.loader.type] || 'Vanilla');
+  if (p.preset === 'nova') add('loader', 'Nova');
   if (p.provider) add('', SRC_NAMES[p.provider] || p.provider);
-  if (p.lastPlayedAt) add('', `Jugado ${ago(p.lastPlayedAt)}`); else add('', 'Sin jugar');
   if (mp.items && mp.pack === p && mp.items.length) {
     const c = (t) => mp.items.filter((i) => i.type === t).length;
-    const total = mp.items.reduce((n, i) => n + (i.size || 0), 0);
     add('ok', `🧩 ${c('mod')} mods`);
     if (c('shader')) add('ok', `✨ ${c('shader')} shaders`);
     if (c('resourcepack')) add('ok', `🎨 ${c('resourcepack')} texturas`);
     const off = mp.items.filter((i) => !i.enabled).length;
     if (off) add('warn', `⏸ ${off} desactivados`);
-    add('', fmtSize(total));
   }
 }
 
@@ -399,37 +505,45 @@ function openDetail(p) {
   mp.pack = p;
   mp.filter = 'all';
   mp.baseOpen = false;
+  mp.items = [];
+  mp.contentReady = false;
+  $('mp-content-list').replaceChildren();
   $('mp-content-search').value = '';
   document.querySelectorAll('[data-mp-filter]').forEach((b) => b.classList.toggle('active', b.dataset.mpFilter === 'all'));
   openDetailHeader(p);
   showView('detail');
+  $('mp-detail-title').focus({ preventScroll: true });
   setTab('content');
   if (window.paintNovaBar) window.paintNovaBar(p);
 }
 
 $('mp-detail-play').addEventListener('click', () => mp.pack && playPack(mp.pack.id));
 $('mp-detail-folder').addEventListener('click', () => mp.pack && window.api.modpackFolder(mp.pack.id).catch((e) => toast(cleanError(e), 'error')));
-$('mp-detail-delete').addEventListener('click', () => deletePack(mp.pack));
+$('mp-detail-menu').addEventListener('click', (e) => showPackMenu(e.currentTarget, mp.pack, true));
 ctx($('mp-view-detail').querySelector('.mp-detail-head'), () => (mp.pack ? packMenu(mp.pack, true) : null));
 
-const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${n ? Math.max(1, Math.round(n / 1024)) : 0} KB`);
 
+let contentRequest = 0;
 async function renderContent() {
   const p = mp.pack;
   if (!p) return;
+  const request = ++contentRequest;
   const list = $('mp-content-list');
   const note = $('mp-content-note');
   note.textContent = 'Cargando contenido…';
   try {
     const r = await window.api.instanceContent(p.id);
-    if (mp.pack !== p) return;
+    if (mp.pack !== p || request !== contentRequest) return;
     mp.items = r.items;
+    mp.contentReady = true;
     paintPackChips(p); paintPackStats(p);
     paintContent(r.offline);
     if ($('mp-base-modal').open) paintBaseModal();
     if (!r.offline && r.items.length) autoCheckUpdates(p);
     paintUndo(p);
   } catch (err) {
+    if (mp.pack !== p || request !== contentRequest) return;
     list.replaceChildren();
     note.textContent = cleanError(err);
   }
@@ -807,7 +921,7 @@ async function loadMcVersions(...selects) {
 /* --- asistente "Crear instancia" --- */
 const LOADER_INFO = {
   nova: { icon: '⚡', name: 'Nova', tag: 'Recomendado', desc: 'Loader Nova: mods de rendimiento probados entre sí, Nova Client y gráficos ajustados a tu PC.' },
-  fabric: { icon: '🧵', name: 'Fabric', tag: '', desc: 'Ligero y rápido. Mods modernos (desde 1.14).' },
+  fabric: { icon: '🧵', name: 'Fabric', tag: '', desc: 'Ligero y rápido. Mods modernos (desde 1.14; 1.7.10, 1.8.9 y 1.12.2 con Legacy Fabric).' },
   quilt: { icon: '🪡', name: 'Quilt', tag: '', desc: 'Basado en Fabric, usa sus mods y los de Quilt (desde 1.14).' },
   neoforge: { icon: '🦊', name: 'NeoForge', tag: '', desc: 'El Forge moderno, para mods nuevos (desde 1.20.2).' },
   forge: { icon: '🔨', name: 'Forge', tag: '', desc: 'El clásico: el más compatible con modpacks antiguos.' },
@@ -819,10 +933,12 @@ const QUICK_EMOJIS = ['🌲', '⚔️', '⛏️', '🏰', '🚀', '🔥', '💎'
 const verParts = (v) => { const m = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(String(v || '')); return m ? [+m[1], +m[2], +(m[3] || 0)] : null; };
 const verAtLeast = (v, min) => { const a = verParts(v); if (!a) return true; for (let i = 0; i < 3; i++) { if (a[i] !== (min[i] || 0)) return a[i] > (min[i] || 0); } return true; };
 const javaFor = (v) => { const a = verParts(v); if (!a) return null; if (a[0] >= 26) return 25; if (verAtLeast(v, [1, 20, 5])) return 21; if (verAtLeast(v, [1, 18, 0])) return 17; if (verAtLeast(v, [1, 17, 0])) return 16; return 8; };
-const loaderOk = (loader, v) => (loader === 'fabric' || loader === 'nova' || loader === 'quilt') ? verAtLeast(v, [1, 14, 0]) : loader === 'neoforge' ? verAtLeast(v, [1, 20, 2]) : true;
+// Legacy Fabric (Fabric para Minecraft viejo): solo las versiones para las que hay Nova Client.
+const LEGACY_FABRIC_MC = ['1.7.10', '1.8.9', '1.12.2'];
+const loaderOk = (loader, v) => (loader === 'fabric' || loader === 'nova') ? (verAtLeast(v, [1, 14, 0]) || LEGACY_FABRIC_MC.includes(String(v))) : loader === 'quilt' ? verAtLeast(v, [1, 14, 0]) : loader === 'neoforge' ? verAtLeast(v, [1, 20, 2]) : true;
 
 const NOVA_CLIENT_26 = ['26.1', '26.1.1', '26.1.2', '26.2', '26.3'];
-const NOVA_CLIENT_MC = { includes: (v) => NOVA_CLIENT_26.includes(String(v)) || String(v) === '1.15.2' || (/^1\./.test(String(v)) && verAtLeast(v, [1, 16, 5]) && !verAtLeast(v, [1, 21, 12])) }; // versiones para las que ya hay Nova Client (releases de javierroman94/Nova-Client)
+const NOVA_CLIENT_MC = { includes: (v) => NOVA_CLIENT_26.includes(String(v)) || LEGACY_FABRIC_MC.includes(String(v)) || String(v) === '1.15.2' || (/^1\./.test(String(v)) && verAtLeast(v, [1, 16, 5]) && !verAtLeast(v, [1, 21, 12])) }; // versiones para las que ya hay Nova Client (releases de javierroman94/Nova-Client)
 const RANDOM_EMOJIS = ['🌲', '⚔️', '⛏️', '🏰', '🚀', '🔥', '💎', '🐉', '🎮', '🌙', '🧪', '🛡️', '🍀', '🌋', '🦊', '👑'];
 const RANDOM_TINTS = ['#a855f7', '#ef4444', '#22c55e', '#3b82f6', '#f59e0b', '#ec4899', '#14b8a6', '#6366f1'];
 const mcw = { mode: 'instance', iconData: '', tint: RANDOM_TINTS[0], srvType: '', srvTypes: [], ram: 4 };
@@ -871,7 +987,7 @@ function paintWizard() {
   if (!loaderOk(loader, ver)) { loader = 'forge'; $('mc-loader').value = loader; }
   Object.entries(LOADER_INFO).forEach(([id, info]) => {
     const ok = loaderOk(id, ver);
-    box.append(wizChip(info.name, loader === id, () => { $('mc-loader').value = id; paintWizard(); }, !ok, ok ? '' : `No disponible en Minecraft ${ver} (necesita 1.14 o más).`, window.loaderIcon ? window.loaderIcon(id) : null));
+    box.append(wizChip(info.name, loader === id, () => { $('mc-loader').value = id; paintWizard(); }, !ok, ok ? '' : `No disponible en Minecraft ${ver} (Fabric necesita 1.14 o más, o 1.7.10, 1.8.9 y 1.12.2).`, window.loaderIcon ? window.loaderIcon(id) : null));
   });
   const info = LOADER_INFO[loader];
   desc.textContent = info.desc;
@@ -884,7 +1000,7 @@ function paintWizard() {
   if (java) row.append(el('span', 'chip', `Java ${java}`));
   sum.append(row);
   const notes = [];
-  if (loader === 'nova') notes.push(NOVA_CLIENT_MC.includes(ver) ? 'Incluye Nova Client (menú con Shift derecho).' : `Nova Client todavía no existe para ${ver}; se instalan solo los mods de rendimiento.`);
+  if (loader === 'nova') notes.push(LEGACY_FABRIC_MC.includes(String(ver)) ? 'Incluye Nova Client (experimental) con Legacy Fabric: menú con Shift derecho. Sin Sodium ni Iris en esta versión.' : NOVA_CLIENT_MC.includes(ver) ? 'Incluye Nova Client (menú con Shift derecho).' : `Nova Client todavía no existe para ${ver}; se instalan solo los mods de rendimiento.`);
   if (loader === 'optifine') notes.push('OptiFine se baja de optifine.net al crear el perfil y se instala solo la primera vez que juegas (sin Forge).');
   if (java) notes.push(`El launcher instala Java ${java} solo si hace falta.`);
   sum.append(el('small', 'muted', notes.join(' ')));
@@ -1279,7 +1395,14 @@ async function doImport(arg) {
   note.textContent = 'Importando… esto puede tardar si hay muchos mods.';
   try {
     busyShow('Importando modpack', { text: 'Elige el archivo…' });
-    const entry = await window.api.modpackImport(arg);
+    let entry = await window.api.modpackImport(arg);
+    // Trae mods o programas metidos en el archivo: se avisa y solo se sigue si el jugador confirma.
+    if (entry && entry.needsConfirm) {
+      busyHide();
+      if (!await askConfirm(entry.message, 'Importar igualmente', 'Cancelar')) { await renderLibrary(); return; }
+      busyShow('Importando modpack', { text: 'Importando…' });
+      entry = await window.api.modpackImport({ path: entry.path, confirmed: true });
+    }
     if (!entry) { await renderLibrary(); return; }
     toast(`"${entry.title}" importado`);
     await loadInstalled();
@@ -1307,6 +1430,15 @@ $('mp-view-library').addEventListener('drop', (e) => {
   if (!f) return;
   const p = window.api.pathForFile(f);
   if (p) doImport({ path: p });
+});
+// Acceso directo del escritorio (--jugar=<id>): se juega esa instancia si sigue instalada.
+window.api.onShortcutPlay(async (d) => {
+  const id = d && String(d.id || '');
+  for (let i = 0; i < 40 && !(mp.installed || []).length; i++) await new Promise((r) => setTimeout(r, 250));
+  try { if (!(mp.installed || []).length) await loadInstalled(); } catch {}
+  const p = (mp.installed || []).find((x) => x.id === id);
+  if (!p) { toast('Esa instancia ya no está instalada. Borra el acceso directo del escritorio.', 'error'); return; }
+  playPack(p.id);
 });
 // Doble clic en un .novapx desde el Explorador.
 window.api.onImportOpen(async (d) => {
@@ -1338,6 +1470,7 @@ function openAddModal() {
   $('mp-add-search').value = '';
   mp.addType = $('mp-add-type').value;
   document.querySelectorAll('[data-add-type]').forEach((b) => b.classList.toggle('active', b.dataset.addType === mp.addType));
+  showWorldPicker();
   if (!$('mp-add-modal').open) $('mp-add-modal').showModal();
   searchContent();
 }
@@ -1349,6 +1482,7 @@ document.querySelectorAll('[data-add-type]').forEach((b) =>
   b.addEventListener('click', () => {
     mp.addType = b.dataset.addType;
     document.querySelectorAll('[data-add-type]').forEach((x) => x.classList.toggle('active', x === b));
+    showWorldPicker();
     searchContent();
   })
 );
@@ -1356,6 +1490,51 @@ $('mp-add-search').addEventListener('input', () => {
   clearTimeout(addTimer);
   addTimer = setTimeout(searchContent, 350);
 });
+
+// Datapacks: van dentro de un mundo, así que primero se elige cuál.
+async function showWorldPicker() {
+  const isDp = mp.addType === 'datapack';
+  $('mp-add-world-row').hidden = !isDp;
+  $('mp-add-dp').hidden = !isDp;
+  if (!isDp) return;
+  const sel = $('mp-add-world');
+  const prev = sel.value;
+  let worlds = [];
+  try { worlds = await window.api.instanceWorlds(mp.pack.id); } catch { /* sin mundos */ }
+  sel.replaceChildren(...worlds.map((w) => { const o = el('option', '', w.name); o.value = w.name; return o; }));
+  if (worlds.some((w) => w.name === prev)) sel.value = prev;
+  sel.disabled = !worlds.length;
+  paintDatapacks();
+}
+let dpSeq = 0;
+async function paintDatapacks() {
+  const seq = ++dpSeq; // si cambias de mundo mientras carga, solo se pinta la última respuesta
+  const box = $('mp-add-dp');
+  box.replaceChildren();
+  const world = $('mp-add-world').value;
+  if (!world) { box.append(el('p', 'muted', 'Esta instancia aún no tiene mundos. Juega una vez, crea un mundo y vuelve aquí.')); return; }
+  let items = [];
+  try { ({ items } = await window.api.instanceDatapacks({ id: mp.pack.id, world })); } catch (e) { if (seq === dpSeq) box.append(el('p', 'muted', cleanError(e))); return; }
+  if (seq !== dpSeq) return;
+  if (!items.length) { box.append(el('p', 'muted', `«${world}» no tiene datapacks todavía.`)); return; }
+  items.forEach((it) => {
+    const row = el('div', 'mod-card');
+    const body = el('div', 'mod-body');
+    body.append(el('strong', '', it.file.replace(/\.disabled$/i, '')), el('span', 'muted', it.enabled ? 'Activo' : 'Desactivado'));
+    const tog = el('button', '', it.enabled ? 'Desactivar' : 'Activar'); tog.type = 'button';
+    tog.addEventListener('click', async () => {
+      try { await window.api.instanceToggle({ id: mp.pack.id, type: 'datapack', world, file: it.file }); paintDatapacks(); } catch (e) { $('mp-add-status').textContent = cleanError(e); }
+    });
+    const del = el('button', 'danger', 'Quitar'); del.type = 'button';
+    del.addEventListener('click', async () => {
+      if (!await askConfirm(`¿Quitar ${it.file} de «${world}»?`, 'Quitar')) return;
+      try { await window.api.instanceRemove({ id: mp.pack.id, type: 'datapack', world, file: it.file }); paintDatapacks(); } catch (e) { $('mp-add-status').textContent = cleanError(e); }
+    });
+    row.append(body, tog, del);
+    box.append(row);
+  });
+}
+$('mp-add-world').addEventListener('change', paintDatapacks);
 
 async function searchContent() {
   const seq = ++mp.addSeq;
@@ -1380,7 +1559,10 @@ async function searchContent() {
         btn.disabled = true;
         btn.textContent = 'Instalando…';
         try {
-          const res = await window.api.instanceInstall({ id: mp.pack.id, type: mp.addType, projectId: it.id });
+          const world = mp.addType === 'datapack' ? $('mp-add-world').value : undefined;
+          if (mp.addType === 'datapack' && !world) throw new Error('Primero crea un mundo en esta instancia.');
+          const res = await window.api.instanceInstall({ id: mp.pack.id, type: mp.addType, projectId: it.id, world });
+          if (world) paintDatapacks();
           btn.textContent = res.installed.length ? 'Instalado' : 'Ya lo tenías';
           if (res.installed.length > 1) toast(`${res.installed.length} archivos instalados (con sus dependencias)`);
           else if (res.installed.length) toast(`${it.title} instalado`);
@@ -1437,18 +1619,19 @@ async function searchPacks(reset) {
   }
   $('mp-more').hidden = true;
   if (reset) loadRecommended();
-  note.textContent = 'Buscando…';
+  grid.setAttribute('aria-busy', 'true');
+  note.textContent = 'Buscando modpacks…';
   try {
     const r = await window.api.modpackSearch({ provider: mp.provider, query: mp.query, offset: mp.offset, loader: mp.fLoader || '', mc: mp.fMc || '', sort: mp.fSort || '' });
     if (seq !== mp.seq) return;
     mp.total = r.total;
     r.items.forEach((it) => {
-      const card = el('button', 'event-card');
+      const card = el('button', 'event-card mp-catalog-card');
       card.type = 'button';
       card.append(iconEl(it.icon, it.title, 'event-card-img mp-card-img'));
       const body = el('div', 'event-card-body');
       body.append(el('h3', '', it.title));
-      body.append(el('span', 'muted', `${it.author ? 'por ' + it.author + ' · ' : ''}${compact.format(it.downloads)} descargas`));
+      body.append(el('span', 'muted', `${it.author ? 'por ' + it.author + ' · ' : ''}${compact.format(it.downloads || 0)} descargas`));
       body.append(el('p', 'mp-summary', it.summary));
       card.append(body);
       card.addEventListener('click', () => openPackModal(it));
@@ -1459,6 +1642,8 @@ async function searchPacks(reset) {
     $('mp-more').hidden = mp.offset >= mp.total || !r.items.length;
   } catch (err) {
     if (seq === mp.seq) note.textContent = `No se pudo buscar: ${cleanError(err)}`;
+  } finally {
+    if (seq === mp.seq) grid.setAttribute('aria-busy', 'false');
   }
 }
 
@@ -1651,7 +1836,7 @@ function profileCard(m, preview) {
   const face = el('img', 'pf-avatar'); face.alt = '';
   const nick = String(m.nick || '').trim();
   if (avatarSrc) face.src = avatarSrc;
-  else { face.classList.add('is-bust'); face.src = /^[A-Za-z0-9_]{1,16}$/.test(nick) ? skinBust(nick) : 'images/logo.png'; }
+  else { face.classList.add('is-bust'); face.src = bustOrSteve(nick); }
   ring.append(face);
   const body = el('div', 'pf-body');
   body.append(el('h3', 'pf-name', m.name || nick || 'Nueva persona'));
@@ -1701,19 +1886,20 @@ async function textureFor(p) {
     const r = await window.api.skinCustom(imageUrl(p.skin));
     if (r) return { dataUrl: r.dataUrl, slim: !!p.slim, cape: null };
   }
-  return window.api.skinTexture(p.nick);
+  const r = VALID_NICK.test(String(p.nick || '')) ? await window.api.skinTexture(p.nick) : null;
+  return r || steveTexture();
 }
 // Cabeza (cara + capa exterior) dibujada desde una skin subida; si no hay, el busto de siempre.
 function personFace(p) {
   if (!p.skin && !p.forceCanvas) {
-    const img = el('img'); img.alt = `Skin de ${p.nick}`; img.loading = 'lazy'; img.src = skinBust(p.nick);
+    const img = el('img'); img.alt = `Skin de ${p.nick}`; img.loading = 'lazy'; img.src = bustOrSteve(p.nick);
     return img;
   }
   const c = el('canvas'); c.width = 64; c.height = 64;
   c.setAttribute('aria-label', `Skin de ${p.nick}`);
   const fallback = () => {
     if (!c.isConnected) return;
-    const img = el('img'); img.alt = `Skin de ${p.nick}`; img.loading = 'lazy'; img.src = skinBust(p.nick);
+    const img = el('img'); img.alt = `Skin de ${p.nick}`; img.loading = 'lazy'; img.src = bustOrSteve(p.nick);
     c.replaceWith(img);
   };
   textureFor(p).then(async (r) => {
@@ -1752,7 +1938,7 @@ function head3d(p, size) {
   const nick = String(p.nick || '').trim();
   // Sin nick se usa MHF_Steve (la cuenta de Mojang con la skin por defecto). «Steve» es un jugador
   // real con su propia skin, y por eso aparecía una cabeza ajena.
-  textureFor({ ...p, nick: nick || 'MHF_Steve' })
+  textureFor({ ...p, nick: nick || STEVE })
     .then((r) => (r && r.dataUrl ? loadImageUrl(r.dataUrl).then(paint) : loadImageUrl('images/logo.png').then(paint)))
     .catch(() => loadImageUrl('images/logo.png').then(paint).catch(() => {}));
   return wrap;
@@ -1797,7 +1983,7 @@ function teamCard(m, index, featured) {
     canvas.remove();
     const img = el('img');
     img.alt = `Skin de ${m.nick}`;
-    img.src = skinBust(m.nick);
+    img.src = bustOrSteve(m.nick);
     stage.append(img);
   }
 

@@ -20,6 +20,16 @@ async function copyToClipboard(text) {
 // Skins por nick (sirve para premium y no premium; si no existe, muestra la skin de Steve).
 const skinBust = (nick) => `https://minotar.net/armor/bust/${encodeURIComponent(nick)}/160.png`;
 const skinHead = (nick) => `https://minotar.net/helm/${encodeURIComponent(nick)}/64.png`;
+// Skin por defecto. «Steve» es un jugador real con otra skin; MHF_Steve es la cuenta de Mojang con la de Steve.
+const STEVE = 'MHF_Steve';
+const VALID_NICK = /^[A-Za-z0-9_]{1,16}$/;
+const bustOrSteve = (nick) => skinBust(VALID_NICK.test(String(nick || '')) ? nick : STEVE);
+let steveTex = null;
+// Textura de Steve para nicks no premium, mal escritos o sin skin (se pide una sola vez).
+function steveTexture() {
+  if (!steveTex) steveTex = window.api.skinTexture(STEVE).catch(() => null).then((r) => { if (!r) steveTex = null; return r; });
+  return steveTex;
+}
 
 /* ---------- animación de inicio ---------- */
 // El launcher se muestra cuando termina de cargar (mínimo ~3,2 s para que se vea la animación, máximo 6 s).
@@ -103,6 +113,13 @@ async function loadHomeSkin(nick, fresh) {
   try {
     const r = await window.api.skinTexture(nick, !!fresh);
     if (seq !== skinLoadSeq) return;
+    const st = r ? null : await steveTexture();
+    if (seq !== skinLoadSeq) return;
+    if (!r && st) {
+      homeViewer.setSkin(await loadImageUrl(st.dataUrl), false);
+      homeViewer.setCape(null);
+      return;
+    }
     if (!r) {
       homeViewer.setSkin(null, false);
       homeViewer.setCape(null);
@@ -134,8 +151,13 @@ function imageUrl(path) {
 }
 
 // Si una skin no carga (sin internet, nick inexistente), oculta el icono de imagen rota.
+// Si es una cabeza o busto de minotar, primero se prueba con Steve en vez de dejar el hueco.
 document.addEventListener('error', (e) => {
-  if (e.target.tagName === 'IMG') e.target.style.visibility = 'hidden';
+  const img = e.target;
+  if (img.tagName !== 'IMG') return;
+  const m = /^https:\/\/minotar\.net\/(armor\/bust|helm)\/([^/]+)\/(\d+)\.png$/.exec(img.src || '');
+  if (m && decodeURIComponent(m[2]) !== STEVE) { img.src = `https://minotar.net/${m[1]}/${STEVE}/${m[3]}.png`; return; }
+  img.style.visibility = 'hidden';
 }, true);
 document.addEventListener('load', (e) => {
   if (e.target.tagName === 'IMG') e.target.style.visibility = '';
@@ -150,10 +172,30 @@ function cleanError(err) {
 }
 
 /* ---------- navegación ---------- */
+// «Más» agrupa las secciones que se usan menos. Se abre solo si la sección activa está dentro.
+function setNavMore(open, remember) {
+  const box = $('nav-more'), btn = $('nav-more-btn');
+  if (!box || !btn) return;
+  box.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+  if (remember) { try { localStorage.setItem('novapx-nav-more', open ? '1' : '0'); } catch {} }
+}
+(function navMore() {
+  const btn = $('nav-more-btn');
+  if (!btn) return;
+  let saved = false;
+  try { saved = localStorage.getItem('novapx-nav-more') === '1'; } catch {}
+  setNavMore(saved, false);
+  btn.addEventListener('click', () => { setNavMore($('nav-more').hidden, true); moveIndicator(); });
+})();
+
+// Páginas a las que puede volver «Donde lo dejé la última vez» al abrir el launcher (nada de Ajustes, Admin ni Cuenta).
+const START_PAGES = ['home', 'modpacks', 'servers', 'event', 'events', 'team', 'friends', 'skins', 'versions', 'shots', 'stats', 'console', 'whatsnew'];
+
 function moveIndicator() {
   const active = document.querySelector('.tab-btn.active');
   const ind = $('tab-ind');
-  if (!active) {
+  if (!active || !active.offsetParent) {
     ind.style.height = '0px';
     return;
   }
@@ -228,10 +270,14 @@ function navStep(d) {
 }
 // Ajustes es una ventana superpuesta: se abre encima de la pantalla actual y al cerrarla vuelves a ella.
 let settingsReturnFocus = null;
+let settingsBackground = [];
 function openSettings() {
   const o = $('page-settings');
   if (o.classList.contains('open')) return;
   settingsReturnFocus = document.activeElement;
+  settingsBackground = [...document.querySelectorAll('.sidebar, .topbar, main > .page:not(#page-settings)')]
+    .filter((node) => !node.inert);
+  settingsBackground.forEach((node) => { node.inert = true; });
   o.classList.add('open');
   document.querySelectorAll('.tab-btn[data-tab="settings"]').forEach((b) => b.classList.add('overlay-open'));
   $('so-close').focus();
@@ -240,12 +286,30 @@ function closeSettings() {
   const o = $('page-settings');
   if (!o.classList.contains('open')) return;
   o.classList.remove('open');
+  settingsBackground.forEach((node) => { node.inert = false; });
+  settingsBackground = [];
   document.querySelectorAll('.tab-btn[data-tab="settings"]').forEach((b) => b.classList.remove('overlay-open'));
   if (settingsReturnFocus && settingsReturnFocus.focus) { try { settingsReturnFocus.focus(); } catch {} }
   settingsReturnFocus = null;
 }
 document.addEventListener('click', (e) => { if (e.target.id === 'page-settings' || e.target.closest('#so-close')) closeSettings(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('page-settings').classList.contains('open') && !document.querySelector('dialog[open]')) { e.preventDefault(); closeSettings(); } });
+document.addEventListener('keydown', (e) => {
+  const settings = $('page-settings');
+  if (!settings.classList.contains('open') || document.querySelector('dialog[open], #qs-back')) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    closeSettings();
+  }
+  if (e.key !== 'Tab') return;
+  const controls = [...settings.querySelectorAll('button, a[href], input, select, textarea, [tabindex]')]
+    .filter((node) => node.tabIndex >= 0 && !node.matches(':disabled') && node.checkVisibility());
+  if (!controls.length) return;
+  const current = document.activeElement;
+  if (!controls.includes(current) || current === (e.shiftKey ? controls[0] : controls.at(-1))) {
+    e.preventDefault();
+    (e.shiftKey ? controls.at(-1) : controls[0]).focus();
+  }
+});
 function goTo(tab) {
   if (tab === 'settings') { openSettings(); return; }
   closeSettings();
@@ -256,12 +320,28 @@ function goTo(tab) {
   }
   navHist.skip = false;
   setTimeout(navButtons, 0);
-  const navTab = tab === 'mods' ? 'event' : tab; // los mods del evento cuelgan de la pestaña Evento
-  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === navTab));
+  try { if (START_PAGES.includes(tab)) localStorage.setItem('novapx-last-page', tab); } catch {}
+  // Los mods del evento, el historial y el equipo cuelgan de «Eventos» en el menú.
+  const navTab = ['mods', 'events', 'team'].includes(tab) ? 'event' : tab;
+  document.querySelectorAll('.ev-tabs [data-tab]').forEach((b) => {
+    const on = b.dataset.tab === (tab === 'mods' ? 'event' : tab);
+    b.classList.toggle('active', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('.tab-btn').forEach((b) => {
+    const selected = b.dataset.tab === navTab;
+    b.classList.toggle('active', selected);
+    if (selected) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+    // Al entrar en una sección de «Más» el grupo se abre; después se puede volver a plegar.
+    if (selected && b.closest('#nav-more')) setNavMore(true, false);
+  });
   // Al entrar a Modpacks desde otra pestaña se ve la biblioteca (no la última instancia abierta).
   if (tab === 'modpacks' && !$('page-modpacks').classList.contains('active')) { mp.pack = null; showView('library'); }
+  const changed = !$('page-' + tab).classList.contains('active');
   document.querySelectorAll('.page').forEach((p) => p.classList.remove('active'));
   $(`page-${tab}`).classList.add('active');
+  if (changed) document.querySelector('main').scrollTop = 0;
   // Al abrir el Equipo se vuelve a pedir lo publicado, para ver al momento lo que cambió otra persona del equipo.
   if (tab === 'team' && window.refreshContent && Date.now() - (window.__teamAt || 0) > 15000) { window.__teamAt = Date.now(); window.refreshContent(); }
   const [title, sub] = PAGE_TITLES[tab] || ['', ''];

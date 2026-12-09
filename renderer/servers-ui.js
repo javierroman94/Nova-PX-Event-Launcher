@@ -4,6 +4,9 @@
   let current = null; // id del servidor abierto
   let servers = [];
   let types = [];
+  let selection = 0;
+  let listRequest = 0;
+  const operations = new Map();
   const KEEP_LINES = 400;
 
   // [clave, etiqueta, tipo, valor por defecto, ayuda]
@@ -55,7 +58,9 @@
   async function refreshNav() {
     let ok = false;
     try { ok = !!(await window.api.srvAllowed()); } catch {}
-    g('nav-servers').hidden = !ok; // también se entra desde «Nuevo perfil» y desde la Biblioteca
+    const nav = g('nav-servers');
+    nav.hidden = !ok; // también se entra desde «Nuevo perfil» y desde la Biblioteca
+    nav.removeAttribute('aria-hidden');
     const c = g('np-server'); if (c) c.hidden = !ok;
     paintLibrary();
   }
@@ -63,66 +68,113 @@
   window.addEventListener('load', () => setTimeout(refreshNav, 2000));
 
   const meta = () => servers.find((s) => s.id === current);
+  const typeLabel = (s) => types.find((t) => t.id === s.type)?.label || s.type;
+  const tell = (text = '') => { g('sv-page-status').textContent = text; };
+  const STATES = { starting: 'Iniciando…', stopping: 'Apagando…', on: 'Proceso activo', off: 'Apagado' };
+  const stateOf = (s) => operations.get(s.id) || (s.running ? 'on' : 'off');
 
   async function loadList(keep) {
-    servers = await window.api.srvList();
+    const request = ++listRequest;
+    const loaded = await window.api.srvList();
+    if (request !== listRequest) return;
+    servers = loaded;
     setTimeout(paintLibrary, 0);
-    const pick = g('sv-pick');
-    pick.textContent = '';
-    servers.forEach((s) => { const o = document.createElement('option'); o.value = s.id; o.textContent = `${s.name} · ${(s.type || '').toUpperCase()} ${s.mc}`; pick.append(o); });
     if (keep && servers.some((s) => s.id === keep)) current = keep;
     else current = servers[0] ? servers[0].id : null;
-    if (current) pick.value = current;
     g('sv-empty').hidden = !!servers.length;
-    g('sv-pick').hidden = !servers.length;
-    g('sv-main').hidden = !current;
+    g('sv-layout').hidden = !current;
+    g('sv-instances').replaceChildren(...servers.map((s) => {
+      const button = el('button', 'sv-instance');
+      button.type = 'button';
+      button.dataset.server = s.id;
+      const info = el('span', 'sv-instance-info');
+      info.append(el('strong', '', s.name), el('small', '', `${typeLabel(s)} · ${s.mc}`));
+      const state = el('span', 'sv-instance-state');
+      button.append(info, state);
+      button.addEventListener('click', () => {
+        if (current === s.id) return;
+        current = s.id;
+        paint().catch((e) => tell(cleanError(e)));
+      });
+      return button;
+    }));
     if (current) await paint();
+    else ++selection;
   }
 
-  function setState(running) {
-    g('sv-state').textContent = running ? 'Encendido' : 'Apagado';
-    g('sv-start').disabled = running;
-    g('sv-stop').disabled = !running;
-    g('sv-delete').disabled = running;
-    g('sv-export').disabled = running;
+  function syncState() {
+    for (const button of g('sv-instances').children) {
+      const s = servers.find((item) => item.id === button.dataset.server);
+      if (!s) continue;
+      const state = stateOf(s);
+      button.setAttribute('aria-pressed', String(s.id === current));
+      button.dataset.state = state;
+      button.querySelector('.sv-instance-state').textContent = STATES[state];
+    }
+    const s = meta();
+    if (!s) return;
+    const state = stateOf(s);
+    g('sv-state').textContent = STATES[state];
+    g('sv-state').dataset.state = state;
+    g('sv-start').hidden = state === 'on' || state === 'stopping';
+    g('sv-stop').hidden = state === 'off' || state === 'starting';
+    g('sv-start').disabled = state !== 'off';
+    g('sv-stop').disabled = state !== 'on';
+    g('sv-delete').disabled = state !== 'off';
+    g('sv-export').disabled = state !== 'off';
+    g('sv-cmd').disabled = g('sv-send').disabled = state !== 'on';
+    g('sv-cmd').placeholder = state === 'on' ? 'Escribe un comando…' : 'Enciende el servidor para enviar comandos';
   }
 
   function appendLine(line) {
     const log = g('sv-log');
-    const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
     log.append(document.createTextNode(line + '\n'));
     while (log.childNodes.length > KEEP_LINES) log.removeChild(log.firstChild);
-    if (stick) log.scrollTop = log.scrollHeight;
+    if (g('sv-follow').checked) log.scrollTop = log.scrollHeight;
   }
 
   async function paint() {
     const s = meta();
     if (!s) return;
+    const token = ++selection;
+    ++searchSeq;
+    tell();
     g('sv-title').textContent = s.name;
-    g('sv-meta').textContent = `${(s.type || '').toUpperCase()} · Minecraft ${s.mc}${s.build ? ' · compilación ' + s.build : ''} · ${s.ramGb} GB de memoria · se conecta a localhost:${'25565'}`;
-    const st = await window.api.srvLog(s.id);
-    setState(st.running);
-    g('sv-log').textContent = st.lines.join('\n') + (st.lines.length ? '\n' : '');
-    g('sv-log').scrollTop = g('sv-log').scrollHeight;
+    g('sv-meta').textContent = `${typeLabel(s)} · Minecraft ${s.mc}${s.build ? ' · compilación ' + s.build : ''} · ${s.ramGb} GB RAM`;
+    g('sv-address').textContent = '—';
+    g('sv-copy').disabled = true;
+    g('sv-log').textContent = 'Cargando registro…';
+    g('sv-cmd').value = '';
+    syncState();
     const kinds = (types.find((t) => t.id === s.type) || { content: [] }).content;
     const sel = g('sv-kind');
     sel.textContent = '';
     kinds.forEach((k) => { const o = document.createElement('option'); o.value = k.id; o.textContent = k.label; sel.append(o); });
-    const tabBtn = g('sv-tabs').querySelector('[data-svt="content"]');
-    if (tabBtn) tabBtn.textContent = kinds.map((k) => k.label).join(' y ').replace(/^(.*) y (.*) y (.*)$/, '$1, $2 y $3');
     g('sv-results').textContent = '';
     g('sv-q').value = '';
-    paintProps();
-    paintInstalled();
-    paintNova();
+    if (!g('svt-content').hidden) search();
+    await Promise.all([paintProps(), paintInstalled(), paintNova(), (async () => {
+      const st = await window.api.srvLog(s.id);
+      if (token !== selection) return;
+      s.running = st.running;
+      syncState();
+      g('sv-log').replaceChildren();
+      st.lines.forEach(appendLine);
+      if (!st.lines.length) appendLine('Todavía no hay actividad.');
+    })()]);
   }
 
   async function paintProps() {
+    const token = selection;
     const box = g('sv-props');
     box.textContent = '';
+    g('sv-props-save').disabled = true;
     let props = {};
-    try { props = await window.api.srvPropsGet(current); } catch (e) { toast(cleanError(e)); return; }
-    g('sv-meta').textContent = g('sv-meta').textContent.replace(/localhost:\d+/, `localhost:${props['server-port'] || 25565}`);
+    try { props = await window.api.srvPropsGet(current); } catch (e) { if (token === selection) tell(cleanError(e)); return; }
+    if (token !== selection) return;
+    g('sv-address').textContent = `localhost:${props['server-port'] || 25565}`;
+    g('sv-copy').disabled = false;
+    g('sv-props-save').disabled = false;
     GROUPS.forEach(([title, items]) => {
       const card = el('section', 'sv-pgroup');
       card.append(el('h4', '', title));
@@ -151,17 +203,23 @@
   }
 
   async function paintInstalled() {
+    const id = current;
+    const token = selection;
     const box = g('sv-installed');
     box.textContent = '';
     let items = [];
-    try { items = await window.api.srvContentList(current); } catch { return; }
+    try { items = await window.api.srvContentList(id); } catch (e) {
+      if (token === selection) box.append(el('p', 'muted', cleanError(e)));
+      return;
+    }
+    if (token !== selection) return;
     if (!items.length) box.append(el('p', 'muted', 'Todavía no instalaste nada.'));
     items.forEach((it) => {
       const row = el('div', 'sv-item');
       row.append(el('span', '', `${it.file} · ${it.kind}`));
       const rm = el('button', '', 'Quitar'); rm.type = 'button';
       rm.addEventListener('click', async () => {
-        try { await window.api.srvContentRemove(current, it.kind, it.file); toast('Quitado.'); paintInstalled(); } catch (e) { toast(cleanError(e)); }
+        try { await window.api.srvContentRemove(id, it.kind, it.file); toast('Quitado.'); if (id === current) paintInstalled(); } catch (e) { toast(cleanError(e)); }
       });
       row.append(rm);
       box.append(row);
@@ -171,13 +229,15 @@
   // Plugins propios de Nova PX (solo en Paper, Purpur y Spigot). Los bloqueados piden la contraseña de la biblioteca.
   async function paintNova() {
     const s = meta();
+    const token = selection;
     const box = g('sv-nova');
     const wrap = g('sv-nova-box');
     box.textContent = '';
     wrap.hidden = !s || !['paper', 'purpur', 'spigot'].includes(s.type);
     if (wrap.hidden) return;
     let lib;
-    try { lib = await window.api.srvPluginsList(); } catch { wrap.hidden = true; return; }
+    try { lib = await window.api.srvPluginsList(); } catch { if (token === selection) wrap.hidden = true; return; }
+    if (token !== selection) return;
     if (!lib.plugins.length) { wrap.hidden = true; return; }
     lib.plugins.forEach((p) => {
       const row = el('div', 'sv-card');
@@ -202,7 +262,7 @@
       const add = el('button', 'primary', p.locked ? 'Desbloquear e instalar' : 'Instalar'); add.type = 'button';
       add.addEventListener('click', async () => {
         add.disabled = true;
-        const run = (pw) => window.api.srvPluginInstall(current, p.id, pw);
+        const run = (pw) => window.api.srvPluginInstall(s.id, p.id, pw);
         try {
           let r;
           try { r = await run(''); } catch (e) {
@@ -213,7 +273,7 @@
             r = await run(pw);
           }
           toast(`Instalado: ${r.file}`);
-          paintInstalled();
+          if (s.id === current) paintInstalled();
         } catch (e) { const m = cleanError(e); toast(m === 'BAD_KEY' ? 'Esa clave no es la correcta.' : m); }
         add.disabled = false;
       });
@@ -234,6 +294,7 @@
     neoforge: ['🔥', 'El sucesor de Forge para versiones nuevas.', 'Mods']
   };
   async function newServer() {
+    if (document.querySelector('dialog.sv-new[open]')) return;
     const dlg = el('dialog', 'event-modal confirm-modal sv-new');
     dlg.setAttribute('aria-label', 'Nuevo servidor');
     const body = el('div', 'event-modal-body');
@@ -256,7 +317,10 @@
       grid.append(c);
     });
     const mark = () => {
-      cards.forEach((c, id) => c.classList.toggle('on', id === chosen));
+      cards.forEach((c, id) => {
+        c.classList.toggle('on', id === chosen);
+        c.setAttribute('aria-pressed', String(id === chosen));
+      });
       hint.textContent = chosen === 'spigot' ? 'Spigot se compila al crearlo y la primera vez tarda varios minutos.'
         : (chosen === 'forge' || chosen === 'neoforge') ? 'Forge y NeoForge instalan sus archivos al crear el servidor; puede tardar un poco.'
         : 'Se descarga solo lo necesario, con el Java que haga falta.';
@@ -275,40 +339,64 @@
     syncQuick();
 
     const status = el('p', 'svn-status', '');
+    status.setAttribute('role', 'status');
     const hint = el('p', 'svn-hint', '');
-    const lab = (t, n, extra) => { const l = el('label', 'svn-field'); l.append(el('span', '', t), n); if (extra) l.append(extra); return l; };
+    const lab = (t, n) => { const l = el('label', 'svn-field'); l.append(el('span', '', t), n); return l; };
+    let versionRequest = 0;
+    let creating = false;
     const loadVersions = async () => {
       const mine = chosen;
-      mc.textContent = ''; mc.disabled = true; status.textContent = 'Buscando versiones…';
+      const request = ++versionRequest;
+      mc.textContent = ''; mc.disabled = yes.disabled = true; status.textContent = 'Buscando versiones…';
       try {
         const v = await window.api.srvVersions(mine);
-        if (mine !== chosen) return;
+        if (request !== versionRequest || !dlg.open) return;
         v.slice(0, 80).forEach((x, i) => { const o = document.createElement('option'); o.value = x; o.textContent = i === 0 ? `${x} (la más nueva)` : x; mc.append(o); });
         status.textContent = v.length ? '' : 'No hay versiones disponibles.';
-      } catch (e) { status.textContent = cleanError(e); }
-      mc.disabled = false;
+      } catch (e) { if (request === versionRequest) status.textContent = cleanError(e); }
+      if (request !== versionRequest || !dlg.open) return;
+      mc.disabled = yes.disabled = !mc.options.length;
     };
     const row = el('div', 'svn-row');
-    row.append(lab('Versión de Minecraft', mc), lab('Memoria (GB)', ram, quick));
-    const actions = el('div', 'mp-actions');
+    const memory = el('div', 'svn-memory');
+    memory.append(lab('Memoria (GB)', ram), quick);
+    row.append(lab('Versión de Minecraft', mc), memory);
+    const actions = el('div', 'svn-actions');
     const no = el('button', '', 'Cancelar'); no.type = 'button';
     const yes = el('button', 'primary', 'Crear servidor'); yes.type = 'button';
     actions.append(no, yes);
-    body.append(head, lab('Nombre', name), el('span', 'svn-label', 'Tipo de servidor'), grid, row, hint, status, actions);
-    dlg.append(body);
+    body.append(head, lab('Nombre', name), el('span', 'svn-label', 'Tipo de servidor'), grid, row, hint);
+    actions.prepend(status);
+    dlg.append(body, actions);
     mark();
-    const close = () => { try { dlg.close(); } catch {} dlg.remove(); };
+    const showProgress = (d) => { if (d.text) status.textContent = d.text; else if (d.percent != null) status.textContent = `Descargando… ${d.percent}%`; };
+    const close = () => {
+      if (window.__svProg === showProgress) window.__svProg = null;
+      dlg.close();
+      dlg.remove();
+    };
     no.addEventListener('click', close);
-    dlg.addEventListener('cancel', (e) => { if (yes.disabled) e.preventDefault(); else close(); });
-    window.api.onSrvProgress && (window.__svProg = (d) => { if (d.text) status.textContent = d.text; else if (d.percent != null) status.textContent = `Descargando… ${d.percent}%`; });
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); if (!creating) close(); });
     yes.addEventListener('click', async () => {
-      yes.disabled = no.disabled = true;
+      if (!name.value.trim()) { status.textContent = 'Escribe un nombre para el servidor.'; name.focus(); return; }
+      if (!ram.checkValidity() || !ram.value) { status.textContent = 'Elige entre 1 y 32 GB de memoria.'; ram.focus(); return; }
+      creating = yes.disabled = no.disabled = true;
+      const controls = [name, mc, ram, ...cards.values(), ...quick.children];
+      controls.forEach((control) => { control.disabled = true; });
+      window.__svProg = showProgress;
+      status.textContent = 'Preparando el servidor…';
       try {
-        const made = await window.api.srvCreate({ name: name.value, type: chosen, mc: mc.value, ramGb: Number(ram.value) || 2 });
+        const made = await window.api.srvCreate({ name: name.value.trim(), type: chosen, mc: mc.value, ramGb: Number(ram.value) });
         toast('Servidor creado.');
         close();
         await loadList(made.id);
-      } catch (e) { status.textContent = cleanError(e); yes.disabled = no.disabled = false; }
+      } catch (e) {
+        if (!dlg.open) { tell(cleanError(e)); return; }
+        status.textContent = cleanError(e);
+        creating = yes.disabled = no.disabled = false;
+        controls.forEach((control) => { control.disabled = false; });
+        if (window.__svProg === showProgress) window.__svProg = null;
+      }
     });
     document.body.append(dlg);
     dlg.showModal();
@@ -319,8 +407,10 @@
   /* ---------- acciones ---------- */
   async function start() {
     const s = meta();
+    if (!s || stateOf(s) !== 'off') return;
+    operations.set(s.id, 'starting');
+    syncState();
     try {
-      const props = await window.api.srvPropsGet(s.id);
       // El EULA lo acepta la persona, nunca el launcher por su cuenta.
       if (!s.eula) {
         const ok = await askConfirm('Para encender el servidor tienes que aceptar el EULA de Minecraft (https://aka.ms/MinecraftEULA). ¿Lo aceptas?', 'Acepto', 'Cancelar').catch(() => false);
@@ -328,11 +418,16 @@
         await window.api.srvEula(s.id);
         s.eula = true;
       }
-      g('sv-log').textContent = '';
+      if (s.id === current) g('sv-log').replaceChildren();
       await window.api.srvStart(s.id);
-      setState(true);
-      toast(`Encendiendo… entra a localhost:${props['server-port'] || 25565}`);
-    } catch (e) { toast(cleanError(e)); }
+      // La lista pudo recargarse mientras arrancaba: se marca el objeto vigente, no el capturado al principio.
+      if (operations.has(s.id)) {
+        s.running = true;
+        const live = servers.find((x) => x.id === s.id);
+        if (live) live.running = true;
+      }
+    } catch (e) { tell(cleanError(e)); }
+    finally { operations.delete(s.id); syncState(); }
   }
 
   // Lo usa el cuadro unificado «Crear» (Nuevo perfil → Servidor de prueba).
@@ -344,10 +439,21 @@
     typeInfo: (id) => TYPE_INFO[id] || ['📦', '', ''],
     after: async (id) => { await loadList(id); paintLibrary(); }
   };
-  g('sv-pick').addEventListener('change', (e) => { current = e.target.value; paint(); });
-  g('sv-new').addEventListener('click', newServer);
+  const create = async () => {
+    try { await window.serversApi.types(); await newServer(); } catch (e) { tell(cleanError(e)); }
+  };
+  g('sv-new').addEventListener('click', create);
+  g('sv-empty-new').addEventListener('click', create);
+  g('sv-copy').addEventListener('click', () => copyText(g('sv-address').textContent, 'Dirección copiada'));
   g('sv-start').addEventListener('click', start);
-  g('sv-stop').addEventListener('click', async () => { try { toast('Apagando…'); await window.api.srvStop(current); } catch (e) { toast(cleanError(e)); } });
+  g('sv-stop').addEventListener('click', async () => {
+    const s = meta();
+    if (!s || stateOf(s) !== 'on') return;
+    operations.set(s.id, 'stopping');
+    syncState();
+    try { await window.api.srvStop(s.id); s.running = false; } catch (e) { tell(cleanError(e)); }
+    finally { operations.delete(s.id); syncState(); }
+  });
   g('sv-folder').addEventListener('click', () => window.api.srvFolder(current).catch((e) => toast(cleanError(e))));
   g('sv-export').addEventListener('click', async () => {
     try {
@@ -361,34 +467,55 @@
     try { await window.api.srvDelete(s.id); toast('Servidor borrado.'); await loadList(); } catch (e) { toast(cleanError(e)); }
   });
   const send = async () => {
+    const s = meta();
+    if (!s || stateOf(s) !== 'on') return;
     const t = g('sv-cmd').value.trim();
     if (!t) return;
     g('sv-cmd').value = '';
-    try { appendLine('> ' + t); await window.api.srvCommand(current, t); } catch (e) { toast(cleanError(e)); }
+    try { await window.api.srvCommand(s.id, t); if (s.id === current) appendLine('> ' + t); } catch (e) { tell(cleanError(e)); }
   };
-  g('sv-send').addEventListener('click', send);
-  g('sv-cmd').addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+  g('sv-command').addEventListener('submit', (e) => { e.preventDefault(); send(); });
+  g('sv-follow').addEventListener('change', () => { if (g('sv-follow').checked) g('sv-log').scrollTop = g('sv-log').scrollHeight; });
   g('sv-props-save').addEventListener('click', async () => {
     const changes = {};
     g('sv-props').querySelectorAll('[data-prop]').forEach((i) => { changes[i.dataset.prop] = i.dataset.bool ? (i.checked ? 'true' : 'false') : i.value; });
-    try { await window.api.srvPropsSave(current, changes); toast('Ajustes guardados.'); paintProps(); } catch (e) { toast(cleanError(e)); }
+    const id = current;
+    try { await window.api.srvPropsSave(id, changes); toast('Ajustes guardados.'); if (id === current) paintProps(); } catch (e) { tell(cleanError(e)); }
   });
-  g('sv-tabs').querySelectorAll('[data-svt]').forEach((b) => b.addEventListener('click', () => {
-    g('sv-tabs').querySelectorAll('[data-svt]').forEach((x) => x.classList.toggle('active', x === b));
+  const tabs = [...g('sv-tabs').querySelectorAll('[data-svt]')];
+  const openTab = (b) => {
+    for (const tab of tabs) {
+      const on = tab === b;
+      tab.classList.toggle('active', on);
+      tab.setAttribute('aria-selected', String(on));
+      tab.tabIndex = on ? 0 : -1;
+    }
     ['console', 'props', 'content'].forEach((t) => { g(`svt-${t}`).hidden = t !== b.dataset.svt; });
     if (b.dataset.svt === 'content' && !g('sv-results').children.length) search();
-  }));
+  };
+  tabs.forEach((b) => b.addEventListener('click', () => openTab(b)));
+  g('sv-tabs').addEventListener('keydown', (e) => {
+    const i = tabs.indexOf(e.target);
+    if (i < 0) return;
+    const next = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    openTab(tabs[next]);
+    tabs[next].focus();
+  });
   const SRC = { modrinth: 'Modrinth', hangar: 'Hangar', spiget: 'SpigotMC' };
   const fmtN = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} M` : n >= 1e3 ? `${Math.round(n / 1e3)} mil` : String(n || 0));
   let searchSeq = 0;
   const search = async () => {
     const box = g('sv-results');
+    const id = current;
+    if (!id || !g('sv-kind').value) return;
     const seq = ++searchSeq;
     box.textContent = '';
     box.append(el('p', 'muted', 'Buscando en Modrinth, Hangar y SpigotMC…'));
     try {
       const kind = g('sv-kind').value;
-      const res = await window.api.srvContentSearch(current, kind, g('sv-q').value);
+      const res = await window.api.srvContentSearch(id, kind, g('sv-q').value);
       if (seq !== searchSeq) return;
       box.textContent = '';
       if (!res.length) { box.append(el('p', 'muted', 'No encontré nada con ese nombre. Prueba con otra palabra.')); return; }
@@ -403,7 +530,7 @@
         const add = el('button', 'primary', 'Instalar'); add.type = 'button';
         add.addEventListener('click', async () => {
           add.disabled = true;
-          try { const x = await window.api.srvContentInstall(current, kind, r.id, r.source); toast(x.warning ? `Instalado: ${x.file}. ${x.warning}` : `Instalado: ${x.file}`); paintInstalled(); } catch (e) { toast(cleanError(e)); }
+          try { const x = await window.api.srvContentInstall(id, kind, r.id, r.source); toast(x.warning ? `Instalado: ${x.file}. ${x.warning}` : `Instalado: ${x.file}`); if (id === current) paintInstalled(); } catch (e) { toast(cleanError(e)); }
           add.disabled = false;
         });
         row.append(t, add);
@@ -412,18 +539,25 @@
     } catch (e) { if (seq !== searchSeq) return; box.textContent = ''; box.append(el('p', 'muted', 'No pude conectar con las tiendas de contenido. Revisa tu internet e inténtalo otra vez.')); toast(cleanError(e)); }
   };
   window.svSearchPopular = () => { g('sv-q').value = ''; return search(); };
-  g('sv-search').addEventListener('click', search);
-  g('sv-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
+  g('sv-search-form').addEventListener('submit', (e) => { e.preventDefault(); search(); });
   g('sv-kind').addEventListener('change', () => search());
 
   window.api.onSrvLine((d) => { if (d.id === current) appendLine(d.line); });
-  window.api.onSrvExit((d) => { if (d.id === current) { setState(false); appendLine(`[launcher] El servidor se apagó (código ${d.code}).`); } });
+  window.api.onSrvExit((d) => {
+    const s = servers.find((item) => item.id === d.id);
+    if (s) s.running = false;
+    operations.delete(d.id);
+    syncState();
+    if (d.id === current) appendLine(`[launcher] El servidor se apagó (código ${d.code}).`);
+  });
   window.api.onSrvProgress((d) => { if (window.__svProg) window.__svProg(d); });
 
   window.serversShow = async function () {
+    tell('Cargando servidores…');
     try {
       if (!types.length) types = await window.api.srvTypes();
       await loadList(current);
-    } catch (e) { toast(cleanError(e)); }
+      if (!current) tell();
+    } catch (e) { tell(cleanError(e)); }
   };
 })();

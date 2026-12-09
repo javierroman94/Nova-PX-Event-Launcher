@@ -264,6 +264,9 @@ void main(){vec4 c=texture2D(tex,v_uv);if(c.a<cut)discard;gl_FragColor=vec4(c.rg
     let skinTex = null;
     let capeTex = null;
     let capeMesh = null;
+    let wingMesh = null;
+    let elytra = false;
+    const hiddenLayers = new Set();
     let parts = [];
     let slim = false;
 
@@ -321,6 +324,8 @@ void main(){vec4 c=texture2D(tex,v_uv);if(c.a<cut)discard;gl_FragColor=vec4(c.rg
         const swapped = { ...r, back: r.front, front: r.back, left: r.right, right: r.left };
         capeMesh = makeMesh(buildBox(5, 8, 0.5, swapped, 64, 32, false));
       }
+      // Élitros: dos alas de 10x20x2 que usan la misma textura de la capa (desde x=22).
+      if (!wingMesh) wingMesh = makeMesh(buildBox(5, 10, 1, boxRects(22, 0, 10, 20, 2), 64, 32, false));
       requestDraw();
     }
 
@@ -453,10 +458,17 @@ void main(){vec4 c=texture2D(tex,v_uv);if(c.a<cut)discard;gl_FragColor=vec4(c.rg
         }
         let m = mul(upper ? mul(root, RY(pose.twist)) : root, mul(T(px, py, pz), mul(rot, T(cx - px, cy - py, cz - pz))));
         drawMesh(part.baseMesh, skinTex, m, 0.05, 1);
-        if (part.overMesh) drawMesh(part.overMesh, skinTex, m, 0.5, 1);
+        if (part.overMesh && !hiddenLayers.has(part.id)) drawMesh(part.overMesh, skinTex, m, 0.5, 1);
       }
 
-      if (capeTex && capeMesh) {
+      if (capeTex && wingMesh && elytra) {
+        const back = mul(root, RY(pose.twist));
+        for (const side of [-1, 1]) {
+          // como en el juego: cada ala cuelga de la esquina del hombro y se cierra un poco hacia la espalda
+          const m = mul(back, mul(T(side * 5, 24, -2.4), mul(RZ(-side * 0.26), mul(RX(0.26), T(-side * 5, -10, -1)))));
+          drawMesh(wingMesh, capeTex, m, 0.5, 1);
+        }
+      } else if (capeTex && capeMesh) {
         // cuelga de los hombros (y=24), pegada a la espalda (z=-2)
         const m = mul(mul(root, RY(pose.twist)), mul(T(0, 24, -2.3), mul(RX(pose.cape), T(0, -8, -0.55))));
         drawMesh(capeMesh, capeTex, m, 0.5, 1);
@@ -510,7 +522,8 @@ void main(){vec4 c=texture2D(tex,v_uv);if(c.a<cut)discard;gl_FragColor=vec4(c.rg
       if (!dragging) return;
       dragging = false;
       lastDrag = performance.now();
-      if (!still && moved < 5) trigger(Math.random() < 0.5 ? 'wave' : 'jump');
+      // Un clic hace una animación: la que pida opts.clickAnim, o al azar entre saludar y saltar.
+      if (!still && moved < 5) trigger(opts.clickAnim || (Math.random() < 0.5 ? 'wave' : 'jump'));
     };
     canvas.addEventListener('pointerup', endDrag);
     canvas.addEventListener('pointercancel', () => { dragging = false; });
@@ -533,6 +546,8 @@ void main(){vec4 c=texture2D(tex,v_uv);if(c.a<cut)discard;gl_FragColor=vec4(c.rg
       setSkin,
       setCape,
       setAnimated(v) { animated = !still && !!v; requestDraw(); },
+      setElytra(v) { elytra = !!v; requestDraw(); },
+      setLayer(id, visible) { if (visible) hiddenLayers.delete(id); else hiddenLayers.add(id); requestDraw(); },
       trigger,
       destroy() { alive = false; cancelAnimationFrame(raf); }
     };

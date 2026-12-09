@@ -25,13 +25,25 @@
   let panel = null;
   const idleTimers = new Map();
 
-  // El avance de lo que se descarga se ve solo en la barra de abajo (#novabar); este botón solo abre el historial.
+  // El botón de arriba es el único sitio donde se ve el avance: se rellena con el porcentaje de lo que va más atrasado.
   function paintButton() {
     const b = $('top-dl'), t = $('top-dl-text');
     if (!b || !t) return;
-    b.classList.remove('busy');
-    t.hidden = true;
-    b.style.removeProperty('--p');
+    const busy = [...tasks.values()].filter((x) => !x.quiet);
+    if (!busy.length) {
+      b.classList.remove('busy');
+      t.hidden = true;
+      b.style.removeProperty('--p');
+      b.setAttribute('aria-label', 'Descargas');
+      return;
+    }
+    const known = busy.filter((x) => x.pct >= 0).map((x) => x.pct);
+    const pct = known.length ? Math.round(Math.min(...known)) : -1;
+    b.classList.add('busy');
+    b.style.setProperty('--p', `${Math.max(0, pct)}%`);
+    t.hidden = false;
+    t.textContent = pct >= 0 ? `${pct}%` : '…';
+    b.setAttribute('aria-label', pct >= 0 ? `Descargas, ${pct}%` : 'Descargas en curso');
   }
 
   function paintPanel() {
@@ -50,13 +62,14 @@
     panel.append(mk('div', 'dl-sec', 'En curso'));
     if (!tasks.size) panel.append(mk('div', 'dl-empty', 'No hay nada descargándose.'));
     for (const t of tasks.values()) {
-      const row = mk('div', 'dl-item');
+      const row = mk(t.open ? 'button' : 'div', 'dl-item');
+      if (t.open) { row.type = 'button'; row.classList.add('dl-open'); row.addEventListener('click', t.open); }
       row.append(mk('div', 'dl-title', t.title));
       if (t.text) row.append(mk('div', 'dl-text', t.text));
       const bar = mk('progress');
       bar.max = 100;
       if (t.pct >= 0) bar.value = t.pct; else bar.removeAttribute('value');
-      row.append(bar);
+      if (!t.quiet) row.append(bar);
       panel.append(row);
     }
 
@@ -76,10 +89,17 @@
   function repaint() { paintButton(); paintPanel(); }
 
   // Avance de una tarea. pct < 0 = no se sabe cuánto falta.
-  function progress(id, title, text, pct) {
+  // open (opcional): qué hacer al pulsar la tarea en la lista. quiet: sale en la lista pero no rellena el botón.
+  function progress(id, title, text, pct, open, quiet) {
     const prev = tasks.get(id);
-    tasks.set(id, { title: title || (prev && prev.title) || 'Descarga', text: clean(text), pct: Number.isFinite(pct) ? Math.max(-1, Math.min(100, pct)) : -1, started: prev ? prev.started : Date.now() });
+    tasks.set(id, { title: title || (prev && prev.title) || 'Descarga', text: clean(text), pct: Number.isFinite(pct) ? Math.max(-1, Math.min(100, pct)) : -1, started: prev ? prev.started : Date.now(), open: typeof open === 'function' ? open : (prev && prev.open) || null, quiet: quiet === true });
     repaint();
+  }
+
+  // Quita una tarea sin pasarla al historial (por ejemplo, «Preparando…» al empezar la partida).
+  function clear(id) {
+    clearTimeout(idleTimers.get(id)); idleTimers.delete(id);
+    if (tasks.delete(id)) repaint();
   }
 
   // Termina una tarea y la pasa al historial.
@@ -92,6 +112,8 @@
     history = history.slice(0, MAX_HISTORY);
     save();
     repaint();
+    // «Sonido al terminar una descarga» (Ajustes > Notificaciones).
+    if (ok !== false && !(window.novaPrefs && window.novaPrefs.doneSound === false)) { try { if (window.NovaSound) window.NovaSound.event('ok'); } catch {} }
   }
 
   // Para descargas que solo avisan de su avance: si pasan unos segundos sin noticias, se dan por terminadas.
@@ -123,5 +145,5 @@
   }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel && !panel.hidden) toggle(false); });
 
-  window.Downloads = { progress, progressAuto, done, toggle, active: () => tasks.size };
+  window.Downloads = { progress, progressAuto, done, clear, toggle, active: () => tasks.size };
 })();

@@ -3,7 +3,7 @@
  * números mediante patrones). Lo que no esté en el paquete se queda en español. Cambiar de idioma no reinicia nada.
  */
 (function () {
-  const ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
+  const ATTRS = ['placeholder', 'title', 'aria-label', 'alt', 'label'];
   let strings = new Map();
   let patterns = [];
   let active = 'es';

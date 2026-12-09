@@ -108,7 +108,7 @@ async function renderHero() {
     else hero.style.removeProperty('--hero-image');
     const chips = $('hero-chips');
     chips.replaceChildren();
-    if (eventActive) chips.append(el('span', 'chip', `Minecraft ${m.minecraftVersion}`));
+    if (eventActive && m.minecraftVersion) chips.append(el('span', 'chip', `Minecraft ${m.minecraftVersion}`));
     const loader = String((m.loader && m.loader.type) || 'vanilla').toLowerCase();
     const loaderNames = { vanilla: 'Vanilla', fabric: 'Fabric', forge: 'Forge' };
     if (eventActive) chips.append(el('span', 'chip', loaderNames[loader] || loader));
@@ -212,12 +212,15 @@ function iconTint(url) {
   });
 }
 let lpPackId = null;
+let lpPack = null;
 function renderLaunchpad(packs) {
   renderCover();
   const last = packs.slice().sort((x, y) => String(y.lastPlayedAt || y.installedAt || '').localeCompare(String(x.lastPlayedAt || x.installedAt || '')))[0];
   lpPackId = last ? last.id : null;
+  lpPack = last || null;
   $('lp-play').disabled = !last;
-  $('lp-play-sub').textContent = last ? `${last.title} · ${last.mcVersion} · ${LOADER_NAMES[last.loader && last.loader.type] || 'Vanilla'}` : 'Instala o crea un modpack para jugar';
+  $('lp-play').hidden = !last;
+  $('lp-manage').hidden = !last;
   // El arte es el del modpack reciente; el del evento solo se usa si todavía no hay ningún modpack.
   const img = $('lp-img');
   const artBox = $('lp-pack-art');
@@ -225,7 +228,9 @@ function renderLaunchpad(packs) {
   const hero = $('lp-hero');
   hero.classList.toggle('has-pack', !!last);
   if (last) {
-    $('lp-kicker').textContent = last.lastPlayedAt ? `Última partida · ${ago(last.lastPlayedAt)}` : 'Listo para jugar';
+    const T = window.NovaTiempo;
+    const total = T && last.play && last.play.total ? ` · ${T.texto(last.play.total)} en total` : '';
+    $('lp-kicker').textContent = last.lastPlayedAt ? `Seguir jugando · ${ago(last.lastPlayedAt)}${total}` : 'Listo para jugar';
     $('lp-pack-title').textContent = last.title;
     // El fondo ya no es el icono ampliado y borroso: es un degradado limpio con el color principal del icono.
     hero.style.removeProperty('--lp-bg');
@@ -244,6 +249,7 @@ function renderLaunchpad(packs) {
     artBox.textContent = '🎮';
     img.hidden = true;
     hero.style.removeProperty('--lp-bg');
+    hero.style.removeProperty('--lp-tint');
   }
   const chips = $('lp-chips');
   chips.replaceChildren();
@@ -253,26 +259,25 @@ function renderLaunchpad(packs) {
   }
 }
 
-// Portada de Inicio: siempre arriba y a todo el ancho; con la imagen del evento o, si no hay, el logo de NovaPX.
+// La tarjeta del evento acompaña a la partida reciente en Inicio.
 function renderCover() {
-  const w = $('hc-welcome');
-  const nick = ($('player-name').textContent || '').replace('Sin sesión', '').trim();
-  w.replaceChildren(document.createTextNode(nick ? 'Bienvenido, ' : 'Bienvenido'));
-  if (nick) w.append(el('span', 'pii', nick));
-  // La portada de Inicio es siempre la imagen fija de NovaPX (que ya trae el logo); la imagen del evento se ve en la pestaña Evento.
   const img = $('hc-img');
   const cover = $('home-cover');
-  cover.classList.remove('has-img');
-  cover.classList.add('default-cover');
-  const shown = 'images/portada-bienvenida.png';
-  if (img.getAttribute('src') !== shown) img.src = shown;
-  img.hidden = false;
-  $('hc-logo').hidden = true;
-  $('lp-event').textContent = eventActive ? 'Evento activo →' : 'Próximo evento →';
-  $('lp-event').classList.toggle('live', !!eventActive);
+  const art = eventInfo.image || '';
+  if (art && img.getAttribute('src') !== art) {
+    img.hidden = false;
+    img.src = art;
+  } else if (!art) {
+    img.hidden = true;
+    img.removeAttribute('src');
+  }
+  const live = eventActive && !!eventInfo.mc;
+  cover.classList.toggle('is-live', live);
+  $('hc-welcome').textContent = eventInfo.name === 'Evento' ? 'Evento de Nova PX' : eventInfo.name;
+  $('hc-status').textContent = eventState === 'ended' ? 'Evento finalizado' : live ? 'En curso' : 'Eventos';
 }
-$('hc-img').addEventListener('error', () => { $('hc-img').hidden = true; $('home-cover').classList.remove('has-img', 'default-cover'); $('hc-logo').hidden = false; });
-// La portada ocupa el alto visible del área principal; al bajar se va con el resto.
+$('hc-img').addEventListener('error', () => { $('hc-img').hidden = true; });
+// Pexy ajusta la casa al espacio disponible del panel principal.
 (() => {
   const main = document.querySelector('main');
   if (!main) return;
@@ -281,6 +286,12 @@ $('hc-img').addEventListener('error', () => { $('hc-img').hidden = true; $('home
   try { new ResizeObserver(fit).observe(main); } catch { window.addEventListener('resize', fit); }
 })();
 $('lp-play').addEventListener('click', () => { if (lpPackId) playPack(lpPackId); });
+// «Gestionar» abre la ficha de la instancia que está arriba, no la biblioteca entera.
+$('lp-manage').addEventListener('click', () => {
+  if (!lpPack) return;
+  goTo('modpacks');
+  openDetail(lpPack);
+});
 $('lp-event').addEventListener('click', () => goTo('event'));
 
 async function renderContinue() {
@@ -291,30 +302,17 @@ async function renderContinue() {
     packs = await window.api.modpackInstalled();
   } catch {}
   box.replaceChildren();
-  // El evento es una tarjeta aparte, marcada, que lleva a su pestaña (no se mezcla con los modpacks).
-  const ev = el('button', 'continue-card event');
-  ev.type = 'button';
-  const evIcon = el('img', 'np-icon');
-  evIcon.alt = '';
-  evIcon.src = eventInfo.image || eventInfo.logo || 'images/logo.png';
-  if (eventInfo.image) evIcon.classList.add('is-art');
-  const evBody = el('div', 'mod-body');
-  evBody.append(el('span', 'tag', 'Evento'), el('strong', '', eventInfo.name), el('span', 'muted', eventActive ? 'Disponible para jugar' : 'Próximamente'));
-  const evGo = el('span', 'cont-when', eventActive ? 'Ver evento →' : 'Ver detalles →');
-  ev.append(evIcon, evBody, evGo);
-  ev.addEventListener('click', () => goTo('event'));
-  if (eventActive) box.append(ev); // con evento activo va arriba; si no, después de tus modpacks
-
   renderRecent(packs);
   renderLaunchpad(packs);
-  // «Tus partidas»: portadas con el tiempo jugado (últimas dos semanas y total), como una estantería.
+  // «Vuelve a donde lo dejaste»: las demás partidas (la más reciente ya está arriba), con el tiempo jugado.
   const T = window.NovaTiempo;
-  packs
+  const shelf = packs
     .slice()
     .sort((x, y) => String(y.lastPlayedAt || y.installedAt || '').localeCompare(String(x.lastPlayedAt || x.installedAt || '')))
-    .slice(0, 6)
-    .forEach((p, i) => {
-      const card = el('div', i === 0 && !eventActive ? 'tp-card tp-first nv-cut' : 'tp-card nv-cut');
+    .slice(1, 7);
+  box.closest('.continue').hidden = !shelf.length && packs.length > 0;
+  shelf.forEach((p) => {
+      const card = el('div', 'tp-card');
       card.append(packIcon(p, 'tp-cover'));
       const shade = el('div', 'tp-shade');
       const body = el('div', 'tp-body');
@@ -343,15 +341,9 @@ async function renderContinue() {
       card.append(shade, body, play, more);
       box.append(card);
     });
-  if (window.novaBarRefresh) window.novaBarRefresh();
-  if (!eventActive && eventState !== 'ended') box.append(ev);
   if (!packs.length) {
     const hint = el('div', 'continue-card empty');
-    hint.append(el('span', 'muted', 'Aún no tienes modpacks. Instala uno en la pestaña Modpacks y aparecerá aquí.'));
-    const go = el('button', '', 'Buscar modpacks');
-    go.type = 'button';
-    go.addEventListener('click', () => goTo('modpacks'));
-    hint.append(go);
+    hint.append(el('span', 'muted', 'Tus modpacks instalados aparecerán aquí.'));
     box.append(hint);
   }
 }

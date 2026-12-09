@@ -3,17 +3,20 @@
    NovaCtx.attach(elemento, () => [ { label, icon, onClick, danger, disabled, hint } | 'sep' ]) */
 (function () {
   let menu = null;
+  let returnFocus = null;
   function close() {
     if (!menu) return;
     menu.remove();
     menu = null;
+    returnFocus = null;
     window.removeEventListener('blur', close);
     window.removeEventListener('resize', close);
   }
-  function open(x, y, items) {
+  function open(x, y, items, anchor = null) {
     close();
     const list = (items || []).filter(Boolean);
     if (!list.length) return;
+    returnFocus = anchor;
     menu = document.createElement('div');
     menu.className = 'ctx-menu';
     menu.setAttribute('role', 'menu');
@@ -46,7 +49,13 @@
   document.addEventListener('wheel', close, { passive: true });
   document.addEventListener('keydown', (e) => {
     if (!menu) return;
-    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      const anchor = returnFocus;
+      close();
+      anchor?.focus({ preventScroll: true });
+      return;
+    }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       const items = [...menu.querySelectorAll('.ctx-item:not(:disabled)')];
