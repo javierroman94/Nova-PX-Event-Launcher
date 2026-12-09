@@ -20,6 +20,16 @@ async function copyToClipboard(text) {
 // Skins por nick (sirve para premium y no premium; si no existe, muestra la skin de Steve).
 const skinBust = (nick) => `https://minotar.net/armor/bust/${encodeURIComponent(nick)}/160.png`;
 const skinHead = (nick) => `https://minotar.net/helm/${encodeURIComponent(nick)}/64.png`;
+// Skin por defecto. «Steve» es un jugador real con otra skin; MHF_Steve es la cuenta de Mojang con la de Steve.
+const STEVE = 'MHF_Steve';
+const VALID_NICK = /^[A-Za-z0-9_]{1,16}$/;
+const bustOrSteve = (nick) => skinBust(VALID_NICK.test(String(nick || '')) ? nick : STEVE);
+let steveTex = null;
+// Textura de Steve para nicks no premium, mal escritos o sin skin (se pide una sola vez).
+function steveTexture() {
+  if (!steveTex) steveTex = window.api.skinTexture(STEVE).catch(() => null).then((r) => { if (!r) steveTex = null; return r; });
+  return steveTex;
+}
 
 /* ---------- animación de inicio ---------- */
 // El launcher se muestra cuando termina de cargar (mínimo ~3,2 s para que se vea la animación, máximo 6 s).
@@ -103,6 +113,13 @@ async function loadHomeSkin(nick, fresh) {
   try {
     const r = await window.api.skinTexture(nick, !!fresh);
     if (seq !== skinLoadSeq) return;
+    const st = r ? null : await steveTexture();
+    if (seq !== skinLoadSeq) return;
+    if (!r && st) {
+      homeViewer.setSkin(await loadImageUrl(st.dataUrl), false);
+      homeViewer.setCape(null);
+      return;
+    }
     if (!r) {
       homeViewer.setSkin(null, false);
       homeViewer.setCape(null);
@@ -134,8 +151,13 @@ function imageUrl(path) {
 }
 
 // Si una skin no carga (sin internet, nick inexistente), oculta el icono de imagen rota.
+// Si es una cabeza o busto de minotar, primero se prueba con Steve en vez de dejar el hueco.
 document.addEventListener('error', (e) => {
-  if (e.target.tagName === 'IMG') e.target.style.visibility = 'hidden';
+  const img = e.target;
+  if (img.tagName !== 'IMG') return;
+  const m = /^https:\/\/minotar\.net\/(armor\/bust|helm)\/([^/]+)\/(\d+)\.png$/.exec(img.src || '');
+  if (m && decodeURIComponent(m[2]) !== STEVE) { img.src = `https://minotar.net/${m[1]}/${STEVE}/${m[3]}.png`; return; }
+  img.style.visibility = 'hidden';
 }, true);
 document.addEventListener('load', (e) => {
   if (e.target.tagName === 'IMG') e.target.style.visibility = '';

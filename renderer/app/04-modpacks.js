@@ -1836,7 +1836,7 @@ function profileCard(m, preview) {
   const face = el('img', 'pf-avatar'); face.alt = '';
   const nick = String(m.nick || '').trim();
   if (avatarSrc) face.src = avatarSrc;
-  else { face.classList.add('is-bust'); face.src = /^[A-Za-z0-9_]{1,16}$/.test(nick) ? skinBust(nick) : 'images/logo.png'; }
+  else { face.classList.add('is-bust'); face.src = bustOrSteve(nick); }
   ring.append(face);
   const body = el('div', 'pf-body');
   body.append(el('h3', 'pf-name', m.name || nick || 'Nueva persona'));
@@ -1886,19 +1886,20 @@ async function textureFor(p) {
     const r = await window.api.skinCustom(imageUrl(p.skin));
     if (r) return { dataUrl: r.dataUrl, slim: !!p.slim, cape: null };
   }
-  return window.api.skinTexture(p.nick);
+  const r = VALID_NICK.test(String(p.nick || '')) ? await window.api.skinTexture(p.nick) : null;
+  return r || steveTexture();
 }
 // Cabeza (cara + capa exterior) dibujada desde una skin subida; si no hay, el busto de siempre.
 function personFace(p) {
   if (!p.skin && !p.forceCanvas) {
-    const img = el('img'); img.alt = `Skin de ${p.nick}`; img.loading = 'lazy'; img.src = skinBust(p.nick);
+    const img = el('img'); img.alt = `Skin de ${p.nick}`; img.loading = 'lazy'; img.src = bustOrSteve(p.nick);
     return img;
   }
   const c = el('canvas'); c.width = 64; c.height = 64;
   c.setAttribute('aria-label', `Skin de ${p.nick}`);
   const fallback = () => {
     if (!c.isConnected) return;
-    const img = el('img'); img.alt = `Skin de ${p.nick}`; img.loading = 'lazy'; img.src = skinBust(p.nick);
+    const img = el('img'); img.alt = `Skin de ${p.nick}`; img.loading = 'lazy'; img.src = bustOrSteve(p.nick);
     c.replaceWith(img);
   };
   textureFor(p).then(async (r) => {
@@ -1937,7 +1938,7 @@ function head3d(p, size) {
   const nick = String(p.nick || '').trim();
   // Sin nick se usa MHF_Steve (la cuenta de Mojang con la skin por defecto). «Steve» es un jugador
   // real con su propia skin, y por eso aparecía una cabeza ajena.
-  textureFor({ ...p, nick: nick || 'MHF_Steve' })
+  textureFor({ ...p, nick: nick || STEVE })
     .then((r) => (r && r.dataUrl ? loadImageUrl(r.dataUrl).then(paint) : loadImageUrl('images/logo.png').then(paint)))
     .catch(() => loadImageUrl('images/logo.png').then(paint).catch(() => {}));
   return wrap;
@@ -1982,7 +1983,7 @@ function teamCard(m, index, featured) {
     canvas.remove();
     const img = el('img');
     img.alt = `Skin de ${m.nick}`;
-    img.src = skinBust(m.nick);
+    img.src = bustOrSteve(m.nick);
     stage.append(img);
   }
 
