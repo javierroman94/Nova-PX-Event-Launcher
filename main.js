@@ -396,7 +396,11 @@ function sha1OfBuffer(buf) {
 function send(channel, payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
   // La ventana compacta solo necesita saber que algo cambió (partidas o juego abierto/cerrado) para volver a pedir su estado.
-  if (MINI_TRIGGERS.has(channel) && miniWin && !miniWin.isDestroyed()) miniWin.webContents.send('mini:update');
+  if (MINI_TRIGGERS.has(channel)) notifyMini();
+}
+// Avisa a la ventana compacta de que vuelva a pedir su estado (también cuando una partida falla al prepararse).
+function notifyMini() {
+  if (miniWin && !miniWin.isDestroyed()) miniWin.webContents.send('mini:update');
 }
 
 // IPs que no deben verse en la consola del launcher (la del servidor del evento).
@@ -612,11 +616,21 @@ function openMini() {
   miniWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   miniWin.loadFile(path.join(__dirname, 'renderer', 'mini.html'));
   miniWin.once('ready-to-show', () => { if (miniWin && !miniWin.isDestroyed()) miniWin.show(); });
-  miniWin.on('closed', () => { miniWin = null; });
+  // Si se cierra con la X y la ventana principal sigue escondida, se vuelve a mostrar: nunca queda el launcher sin ventana.
+  miniWin.on('closed', () => {
+    miniWin = null;
+    if (!quitting && mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) showWindow();
+  });
 }
 ipcMain.handle('mini:open', () => {
   openMini();
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
+  return true;
+});
+// La ventana principal pide mostrarse cuando abre algo que necesita al jugador (un diálogo, el inicio de sesión)
+// mientras está escondida por la ventana compacta o la bandeja.
+ipcMain.handle('win:needsUser', () => {
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) showWindow();
   return true;
 });
 ipcMain.handle('mini:state', () => {
@@ -4070,7 +4084,7 @@ ipcMain.handle('game:kill', () => {
   const child = gameChild;
   if (!child || !child.pid) {
     // Sin proceso conocido (el arranque falló o ya se cerró): se libera el bloqueo para poder editar el modpack.
-    launching = false;
+    launching = false; notifyMini();
     return { killed: false };
   }
   try {
@@ -4105,7 +4119,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
   await refreshRemote();
   const blocked = remote.blockReason(remoteCfg, app.getVersion(), { admin: await adminEligible() });
   if (blocked) throw new Error(blocked);
-  launching = true;
+  launching = true; notifyMini();
 
   try {
     // Un modpack instalado desde Modrinth se lanza con su propia carpeta y sin servidor.
@@ -4223,7 +4237,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
     launcher.on('debug', (m) => pushLog('launcher', String(m)));
     launcher.on('data', (m) => pushLog('minecraft', String(m).trimEnd()));
     launcher.on('close', (code) => {
-      launching = false;
+      launching = false; notifyMini();
       gameChild = null;
       currentTarget = null;
       // Cuánto duró la partida: si se cerró casi al instante, el motivo suele estar en los archivos del propio juego.
@@ -4289,7 +4303,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
       for (const [k, v] of Object.entries(envBackup)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
     }
     if (!child) {
-      launching = false;
+      launching = false; notifyMini();
       throw new Error('No se pudo iniciar Minecraft. Revisa la consola para ver el motivo.');
     }
     // Se anota el proceso del juego en la carpeta temporal: así otra limpieza no le borra los mods en plena partida.
@@ -4309,7 +4323,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
     enterGameMode();
     return true;
   } catch (err) {
-    launching = false;
+    launching = false; notifyMini();
     // Si falla antes de abrir Minecraft (Java, loader, contraseña), no se dejan mods descifrados.
     try { cleanupProtected(protectedRun); } catch {}
     protectedRun = false;

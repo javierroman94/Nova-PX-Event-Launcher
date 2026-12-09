@@ -235,6 +235,7 @@ contextBridge.exposeInMainWorld('api', {
   onShortcutPlay: (cb) => ipcRenderer.on('shortcut:play', (_e, d) => cb(d)),
   shortcutCreate: (id) => ipcRenderer.invoke('shortcut:create', id),
   miniOpen: () => ipcRenderer.invoke('mini:open'),
+  winNeedsUser: () => ipcRenderer.invoke('win:needsUser'),
   onModpackProgress: (cb) => ipcRenderer.on('modpack:progress', (_e, d) => cb(d)),
   installUpdate: () => ipcRenderer.invoke('update:install'),
 

@@ -386,6 +386,21 @@ $('mp-go-discover').addEventListener('click', async () => {
 /* --- ventana compacta (una columna aparte para tener junto al juego) --- */
 if ($('mini-open')) $('mini-open').addEventListener('click', () => { window.api.miniOpen().catch(() => toast('No se pudo abrir la ventana compacta.', 'error')); });
 
+// Si se abre un diálogo o el inicio de sesión mientras esta ventana está escondida (por la compacta o la bandeja),
+// se pide al proceso principal que la muestre: si no, la partida esperaría una respuesta que nadie ve.
+(function surfaceWhenNeeded() {
+  // El proceso principal solo la muestra si de verdad está escondida.
+  const ask = () => { if (window.api.winNeedsUser) window.api.winNeedsUser().catch(() => {}); };
+  new MutationObserver((muts) => {
+    for (const m of muts) {
+      const t = m.target;
+      if (m.type === 'attributes' && m.attributeName === 'open' && t.tagName === 'DIALOG' && t.open) return ask();
+      if (m.type === 'attributes' && m.attributeName === 'class' && t === document.body && document.body.classList.contains('auth-gate')) return ask();
+      if (m.type === 'childList' && [...m.addedNodes].some((n) => n.tagName === 'DIALOG' && n.open)) return ask();
+    }
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'class'] });
+})();
+
 /* --- barra lateral compacta (solo iconos) --- */
 (function rail() {
   const root = document.documentElement;

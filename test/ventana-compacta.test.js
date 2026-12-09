@@ -30,4 +30,15 @@ assert.doesNotMatch(leer('renderer', 'mini.js'), /innerHTML/);
 // El preload solo expone los cuatro accesos de la ventana compacta.
 const pre = leer('renderer', 'mini-preload.js');
 assert.deepStrictEqual([...pre.matchAll(/invoke\('([a-z:]+)'/g)].map((m) => m[1]).sort(), ['mini:full', 'mini:play', 'mini:state']);
+// Nunca queda el launcher sin ventana: al cerrar la compacta con la X vuelve la principal si estaba escondida.
+assert.match(block, /if \(!quitting && mainWindow && !mainWindow\.isDestroyed\(\) && !mainWindow\.isVisible\(\)\) showWindow\(\);/);
+// Si al jugar hace falta el jugador (un diálogo o iniciar sesión), la ventana principal se muestra.
+assert.match(main, /ipcMain\.handle\('win:needsUser', \(\) => \{\n {2}if \(mainWindow && !mainWindow\.isDestroyed\(\) && !mainWindow\.isVisible\(\)\) showWindow\(\);/);
+const menu = leer('renderer', 'app', '09-ajustes-menu.js');
+assert.match(menu, /t\.tagName === 'DIALOG' && t\.open\) return ask\(\)/);
+assert.match(menu, /classList\.contains\('auth-gate'\)\) return ask\(\)/);
+// Cada cambio del estado de juego (también un fallo al preparar) avisa a la compacta.
+const cambios = main.match(/^\s*launching = (true|false);.*$/gm) || [];
+assert.ok(cambios.length >= 4);
+for (const l of cambios) assert.match(l, /notifyMini\(\);/, l);
 console.log('ventana-compacta: ok');
