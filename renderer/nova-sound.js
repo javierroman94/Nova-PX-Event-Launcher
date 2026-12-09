@@ -275,7 +275,7 @@
     } finally { db.close(); }
   }
   const clipGet = (kind) => clipTx('readonly', (st) => st.get(kind)).catch(() => null);
-  // Recorta a 10 s, mezcla a mono a 22 050 Hz y deja el pico en 0,8 para que ningún audio suene más fuerte que los tonos.
+  // Recorta a 10 s y mezcla a mono a 22 050 Hz.
   async function saveClip(kind, file) {
     if (!ALERT_KINDS.includes(kind)) throw new Error('Aviso desconocido.');
     if (!file || !file.size) throw new Error('El archivo está vacío.');
@@ -288,7 +288,8 @@
     const src = off.createBufferSource(); src.buffer = decoded; src.connect(off.destination); src.start(0, 0, secs);
     const samples = (await off.startRendering()).getChannelData(0).slice();
     let peak = 0; for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
-    if (peak > 0) { const k = 0.8 / peak; for (let i = 0; i < samples.length; i++) samples[i] *= k; }
+    // Mismo nivel que los tonos incluidos (picos de 0,05 a 0,1): pico en 0,12 y sin subir más de 8 veces un audio casi mudo.
+    if (peak > 0) { const k = Math.min(8, 0.12 / peak); for (let i = 0; i < samples.length; i++) samples[i] *= k; }
     const name = String(file.name || 'audio').replace(/[\u0000-\u001f]/g, '').slice(0, 60);
     await clipTx('readwrite', (st) => st.put({ rate: CLIP_RATE, samples, secs, name }, kind));
     return { name, secs };
@@ -313,7 +314,7 @@
         const buf = a.createBuffer(1, c.samples.length, c.rate);
         buf.copyToChannel(c.samples, 0);
         const src = a.createBufferSource(); src.buffer = buf;
-        const g = a.createGain(); g.gain.value = 0.5;
+        const g = a.createGain(); g.gain.value = 1;
         src.connect(g).connect(out(a)); src.start();
         playing[kind] = src;
         return;

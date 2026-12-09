@@ -322,6 +322,12 @@ try { ({ chromium } = require('playwright')); } catch {
   })();
   await fila.locator('input[type="file"]').setInputFiles({ name: 'mi-aviso.wav', mimeType: 'audio/wav', buffer: wav });
   await fila.getByText('mi-aviso.wav · 10 s').waitFor({ timeout: 6000 }).catch(() => errors.push('El audio propio no se recortó a 10 s ni se guardó.'));
+  const picoPropio = await page.evaluate(() => new Promise((resolve) => {
+    const r = indexedDB.open('novapx-sonidos', 1);
+    r.onsuccess = () => { const q = r.result.transaction('clips').objectStore('clips').get('message'); q.onsuccess = () => { const c = q.result; let m = 0; if (c) for (const v of c.samples) m = Math.max(m, Math.abs(v)); r.result.close(); resolve(m); }; q.onerror = () => resolve(-1); };
+    r.onerror = () => resolve(-1);
+  }));
+  if (!(picoPropio > 0.1 && picoPropio <= 0.121)) errors.push('El audio propio no quedó al nivel de los tonos (pico ' + picoPropio + ').');
   if (await page.locator('#page-settings .save-row').isVisible()) errors.push('Los sonidos de aviso muestran «Cambios sin guardar» aunque se guardan solos.');
   await page.locator('.alert-sounds').scrollIntoViewIfNeeded();
   await page.waitForTimeout(3500);
