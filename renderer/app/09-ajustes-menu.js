@@ -356,7 +356,21 @@ $('mp-f-sort').addEventListener('change', () => { mp.fSort = $('mp-f-sort').valu
 $('mp-go-discover').addEventListener('click', async () => {
   if ($('mp-f-mc').options.length > 1) return;
   await loadMcVersions();
-  (mcList || []).slice(0, 60).forEach((v) => { const o = el('option', '', v); o.value = v; $('mp-f-mc').append(o); });
+  // Primero las versiones de tus instancias, para encontrar rápido lo que te sirve; después todas.
+  const mine = [...new Set((mp.installed || []).map((p) => p.mcVersion).filter((v) => typeof v === 'string' && v))];
+  const all = (mcList || []).slice(0, 60);
+  const sel = $('mp-f-mc');
+  if (mine.length) {
+    const g1 = document.createElement('optgroup');
+    g1.label = 'Tus instancias';
+    mine.forEach((v) => { const o = el('option', '', v); o.value = v; g1.append(o); });
+    const g2 = document.createElement('optgroup');
+    g2.label = 'Todas las versiones';
+    all.filter((v) => !mine.includes(v)).forEach((v) => { const o = el('option', '', v); o.value = v; g2.append(o); });
+    sel.append(g1, g2);
+  } else {
+    all.forEach((v) => { const o = el('option', '', v); o.value = v; sel.append(o); });
+  }
 });
 
 /* --- barra lateral compacta (solo iconos) --- */

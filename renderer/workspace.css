@@ -691,3 +691,7 @@ body.auth-gate .login-split { max-width: none; min-height: min(640px, calc(100dv
 #page-skins .official-skin canvas { width: 48px; height: 48px; border-radius: 8px; image-rendering: pixelated; }
 #page-skins .official-skin span { font-size: 12px; }
 #page-skins .official-skin:hover, #page-skins .official-skin:focus-visible { border-color: var(--accent); }
+
+/* Eventos: Evento actual, Historial y Equipo en una sola sección con pestañas. */
+.ev-tabs { display: inline-flex; gap: 4px; margin-bottom: 18px; }
+.ev-tabs button { white-space: nowrap; }
