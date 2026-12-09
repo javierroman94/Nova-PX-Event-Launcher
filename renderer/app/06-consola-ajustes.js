@@ -55,33 +55,42 @@ function focusSetting(id) {
   input.focus();
 }
 
-// packId: el perfil que se estaba jugando ('' si era el evento).
-function crashFixButton(kind, packId) {
-  const pack = packId ? mp.installed.find((x) => x.id === packId) : null;
+// Si el perfil tiene su propia RAM o su propio Java, eso es lo que hay que cambiar: el ajuste global no lo afecta.
+async function openPackSetting(pack, section, inputId) {
+  goTo('modpacks');
+  openDetail(pack);
+  await renderPackSettings();
+  psSection(section);
+  $('ps-modal').showModal();
+  const input = $(inputId);
+  if (input) { input.scrollIntoView({ block: 'center' }); input.focus(); }
+}
+
+// target: { pack: true/false, packId }. Un perfil que no se pudo identificar no ofrece arreglos: no se adivina.
+function crashFixButton(kind, target) {
+  const pack = target.pack && target.packId ? mp.installed.find((x) => x.id === target.packId) : null;
+  if (target.pack && !pack) return null;
+  const own = (pack && pack.settings) || {};
   const make = (label, onClick) => {
     const b = el('button', 'primary', label);
     b.type = 'button';
     b.addEventListener('click', onClick);
     return b;
   };
-  if (kind === 'ram') return make('Ajustar la memoria', () => focusSetting('ram'));
-  if (kind === 'java') return make('Elegir Java', () => focusSetting('auto-java'));
+  if (kind === 'ram') return make('Ajustar la memoria', () => (own.ramGb ? openPackSetting(pack, 'java', 'ps-ram-range') : focusSetting('ram')));
+  if (kind === 'java') return make('Elegir Java', () => (own.javaPath ? openPackSetting(pack, 'java', 'ps-java') : focusSetting('auto-java')));
   if (kind === 'repair') {
-    if (pack) return make('Reparar perfil', () => { openDetail(pack); $('mp-repair').click(); });
-    if (packId) return null;
+    if (pack) return make('Reparar perfil', () => { goTo('modpacks'); openDetail(pack); $('mp-repair').click(); });
     return make('Reparar instalación', () => { goTo('settings'); $('repair-install').click(); });
   }
   if (kind === 'folder' && pack) {
     return make('Abrir carpeta del perfil', () => window.api.modpackFolder(pack.id).catch((e) => toast(cleanError(e), 'error')));
   }
-  if (kind === 'retry') {
-    if (pack) return make('Volver a intentar', () => playPack(pack.id));
-    if (!packId) return make('Volver a intentar', () => $('play-btn').click());
-  }
+  if (kind === 'retry') return make('Volver a intentar', () => (pack ? playPack(pack.id) : $('play-btn').click()));
   return null;
 }
 
-function showCrash(list, packId = '') {
+function showCrash(list, target = { pack: false, packId: '' }) {
   const box = $('crash');
   box.replaceChildren();
   if (!list || !list.length) {
@@ -93,7 +102,7 @@ function showCrash(list, packId = '') {
   });
   const actions = el('div', 'crash-actions');
   const kinds = [...new Set(list.map((c) => CRASH_FIX[c.id]).filter(Boolean))];
-  kinds.forEach((k) => { const b = crashFixButton(k, packId); if (b) actions.append(b); });
+  kinds.forEach((k) => { const b = crashFixButton(k, target); if (b) actions.append(b); });
   const more = el('button', '', 'Ver consola');
   more.type = 'button';
   more.addEventListener('click', () => goTo('console'));
@@ -196,7 +205,7 @@ window.api.onClose((d) => {
   $('progress').hidden = true;
   $('np-progress').hidden = true;
   const wasPack = launchTarget && launchTarget.kind === 'pack';
-  const crashPackId = (wasPack && launchTarget.packId) || '';
+  const crashTarget = { pack: !!wasPack, packId: (wasPack && launchTarget.packId) || '' };
   if (!wasPack) $('status').textContent =
     d.code === 0 ? 'Minecraft se cerró' : `Minecraft se cerró con el código ${d.code}. Revisa la consola.`;
   else $('status').textContent = eventActive ? 'Listo para jugar' : eventState === 'ended' ? 'Este evento ya finalizó' : 'Todavía no hay un evento activo';
@@ -204,7 +213,7 @@ window.api.onClose((d) => {
   setPlaying(false);
   if (window.NovaMascot) window.NovaMascot.notify('game-end', { code: d.code });
   renderContinue();
-  showCrash(d.code === 0 ? null : d.crash, crashPackId);
+  showCrash(d.code === 0 ? null : d.crash, crashTarget);
   refreshPlaytime();
 });
 

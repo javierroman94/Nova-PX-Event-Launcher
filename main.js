@@ -4331,7 +4331,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
     gamePackId = pack ? pack.id : '';
     gameLabel = pack ? { name: pack.title || pack.name || 'Modpack', kind: 'pack' } : { name: (manifest.event && manifest.event.name) || 'Evento', kind: 'event' };
     currentTarget = pack
-      ? { kind: 'pack', title: pack.title, icon: pack.icon || '' }
+      ? { kind: 'pack', id: pack.id, title: pack.title, icon: pack.icon || '' }
       : { kind: 'event', title: (manifest.event && manifest.event.name) || 'Evento', icon: '' };
     if (pack) {
       try { writeModpacks(readModpacks().map((x) => (x.id === pack.id ? { ...x, lastPlayedAt: new Date().toISOString() } : x))); } catch {}

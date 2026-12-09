@@ -65,7 +65,7 @@
     window.api.authExpiredNotice().then((v) => { if (v) toast('Tu sesión premium caducó (30 días). Inicia sesión con Microsoft otra vez.'); }).catch(() => {});
   }
   if (st.playing) {
-    if (st.target) launchTarget = { kind: st.target.kind, title: st.target.title, icon: st.target.icon || '' };
+    if (st.target) launchTarget = { kind: st.target.kind, packId: st.target.kind === 'pack' ? String(st.target.id || '') : '', title: st.target.title, icon: st.target.icon || '' };
     setPlaying(true);
     $('np-status').textContent = 'Minecraft en ejecución';
     if (!launchTarget || launchTarget.kind === 'event') $('status').textContent = 'Minecraft en ejecución';
