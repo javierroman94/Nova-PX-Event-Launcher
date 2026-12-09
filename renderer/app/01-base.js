@@ -167,6 +167,9 @@ function setNavMore(open, remember) {
   btn.addEventListener('click', () => { setNavMore($('nav-more').hidden, true); moveIndicator(); });
 })();
 
+// Páginas a las que puede volver «Donde lo dejé la última vez» al abrir el launcher (nada de Ajustes, Admin ni Cuenta).
+const START_PAGES = ['home', 'modpacks', 'servers', 'event', 'events', 'team', 'friends', 'skins', 'versions', 'shots', 'stats', 'console', 'whatsnew'];
+
 function moveIndicator() {
   const active = document.querySelector('.tab-btn.active');
   const ind = $('tab-ind');
@@ -295,6 +298,7 @@ function goTo(tab) {
   }
   navHist.skip = false;
   setTimeout(navButtons, 0);
+  try { if (START_PAGES.includes(tab)) localStorage.setItem('novapx-last-page', tab); } catch {}
   // Los mods del evento, el historial y el equipo cuelgan de «Eventos» en el menú.
   const navTab = ['mods', 'events', 'team'].includes(tab) ? 'event' : tab;
   document.querySelectorAll('.ev-tabs [data-tab]').forEach((b) => {

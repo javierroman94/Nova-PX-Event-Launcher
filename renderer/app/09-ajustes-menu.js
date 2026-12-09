@@ -9,7 +9,7 @@
     ['Visualización', ['Apariencia', 'Idioma']],
     ['Juego', ['Memoria y Java', 'Ventana del juego', 'Al jugar']],
     ['Conexiones', ['Discord', 'Notificaciones']],
-    ['Sistema', ['Actualizaciones', 'Archivos del juego']]
+    ['Sistema', ['Inicio y bandeja', 'Descargas', 'Rendimiento', 'Actualizaciones', 'Archivos del juego']]
   ];
   const sets = [...root.querySelectorAll(':scope > fieldset')];
   const byName = new Map(sets.map((f) => [f.querySelector('legend').textContent.trim(), f]));
@@ -32,6 +32,10 @@
   const show = (name) => {
     items.forEach((it) => it.btn.classList.toggle('active', it.name === name));
     byName.forEach((f, n) => (f.dataset.on = n === name ? '1' : ''));
+    // Cada sección empieza arriba: si no, una sección corta se queda fuera de la vista tras una larga.
+    body.scrollTop = 0;
+    const panel = root.closest('.so-panel');
+    if (panel) panel.scrollTop = 0;
   };
   GROUPS.forEach(([group, names]) => {
     const present = names.filter((n) => byName.has(n));
@@ -95,7 +99,10 @@
     'Actualizaciones': '<path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/>',
     'Discord': '<path d="M7 7c3-1.2 7-1.2 10 0 2 3 3 6 3 9-1.5 1.2-3 1.8-4.5 2l-1-2c-1 .3-3 .3-4 0l-1 2c-1.5-.2-3-.8-4.5-2 0-3 1-6 3-9z"/><circle cx="9.5" cy="12.5" r="1"/><circle cx="14.5" cy="12.5" r="1"/>',
     'Notificaciones': '<path d="M6 16V11a6 6 0 1112 0v5l2 2H4z"/><path d="M10 21h4"/>',
-    'Archivos del juego': '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>'
+    'Archivos del juego': '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
+    'Inicio y bandeja': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15h18M16 18h2"/>',
+    'Descargas': '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    'Rendimiento': '<path d="M4 18a8 8 0 1116 0"/><path d="M12 18l4-6"/>'
   };
   const DESC = {
     'Mi cuenta': 'Tu perfil de jugador y cómo entras al juego',
@@ -108,8 +115,11 @@
     'Al jugar': 'Qué pasa cuando pulsas Jugar',
     'Actualizaciones': 'Mantén el launcher al día',
     'Discord': 'Muestra a tus amigos a qué estás jugando',
-    'Notificaciones': 'Avisos de eventos',
-    'Archivos del juego': 'Carpeta de datos, espacio usado y reparación'
+    'Notificaciones': 'Avisos y sonidos',
+    'Archivos del juego': 'Carpeta de datos, espacio usado y reparación',
+    'Inicio y bandeja': 'Abrir con el sistema y seguir junto al reloj',
+    'Descargas': 'Precarga de eventos y límite de velocidad',
+    'Rendimiento': 'Cómo dibuja el launcher su ventana'
   };
   const svg = (inner) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'set-ico'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = inner; return s; };
 

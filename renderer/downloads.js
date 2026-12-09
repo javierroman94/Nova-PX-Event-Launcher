@@ -112,6 +112,8 @@
     history = history.slice(0, MAX_HISTORY);
     save();
     repaint();
+    // «Sonido al terminar una descarga» (Ajustes > Notificaciones).
+    if (ok !== false && !(window.novaPrefs && window.novaPrefs.doneSound === false)) { try { if (window.NovaSound) window.NovaSound.event('ok'); } catch {} }
   }
 
   // Para descargas que solo avisan de su avance: si pasan unos segundos sin noticias, se dan por terminadas.

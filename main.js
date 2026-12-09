@@ -270,7 +270,12 @@ function cleanSettings(s) {
     closeToTray: s.closeToTray !== false,
     trayNoticeShown: s.trayNoticeShown === true,
     autoPreload: s.autoPreload !== false,
-    downloadLimitMbps: [0, 1, 2, 5, 10, 20, 50].includes(Number(s.downloadLimitMbps)) ? Number(s.downloadLimitMbps) : 0
+    downloadLimitMbps: [0, 1, 2, 5, 10, 20, 50].includes(Number(s.downloadLimitMbps)) ? Number(s.downloadLimitMbps) : 0,
+    startPage: ['home', 'modpacks', 'last'].includes(s.startPage) ? s.startPage : 'home',
+    consoleOnPlay: s.consoleOnPlay === true,
+    doneSound: s.doneSound !== false,
+    mutePlaying: s.mutePlaying !== false,
+    hwAccel: s.hwAccel !== false
   };
 }
 
@@ -742,6 +747,10 @@ function applyDiscordSetting() {
   }
 }
 app.on('before-quit', () => rpc.stop());
+
+// Aceleración por hardware: si el jugador la apagó en Ajustes (ventana en negro o parpadeos), se desactiva antes de
+// que Electron esté listo; por eso el cambio vale desde la siguiente vez que se abre el launcher.
+try { if (readSettings().hwAccel === false) app.disableHardwareAcceleration(); } catch {}
 
 app.whenReady().then(() => {
   if (!gotLock) return;

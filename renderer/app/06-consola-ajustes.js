@@ -305,7 +305,12 @@ function readSettingsForm() {
     startWithWindows: $('start-with-windows').checked,
     closeToTray: $('close-to-tray').checked,
     autoPreload: $('auto-preload').checked,
-    downloadLimitMbps: Number($('download-limit').value) || 0
+    downloadLimitMbps: Number($('download-limit').value) || 0,
+    startPage: $('start-page').value,
+    consoleOnPlay: $('console-on-play').checked,
+    doneSound: $('done-sound').checked,
+    mutePlaying: $('mute-playing').checked,
+    hwAccel: $('hw-accel').checked
   };
 }
 
@@ -332,6 +337,13 @@ function fillSettingsForm(s) {
   $('auto-preload').checked = s.autoPreload !== false;
   $('download-limit').value = String(s.downloadLimitMbps || 0);
   $('res-w').disabled = $('res-h').disabled = s.fullscreen;
+  $('start-page').value = ['home', 'modpacks', 'last'].includes(s.startPage) ? s.startPage : 'home';
+  $('console-on-play').checked = s.consoleOnPlay === true;
+  $('done-sound').checked = s.doneSound !== false;
+  $('mute-playing').checked = s.mutePlaying !== false;
+  $('hw-accel').checked = s.hwAccel !== false;
+  // Otras partes del launcher (sonidos, descargas, al jugar) leen estas preferencias de aquí.
+  window.novaPrefs = { consoleOnPlay: s.consoleOnPlay === true, doneSound: s.doneSound !== false, mutePlaying: s.mutePlaying !== false };
 }
 
 // En Microsoft Store y en Linux no se puede abrir con el sistema desde el launcher: se oculta la opción.
