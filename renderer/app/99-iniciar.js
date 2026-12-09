@@ -55,6 +55,9 @@
 
   // Recupera la sesión guardada (o, si la ventana se cerró mientras jugabas, la sesión, el estado y la consola).
   $('chip-name').textContent = 'Conectando…';
+  // Se lee antes de recuperar la sesión, porque eso vuelve a Inicio y pisaría la última página.
+  let lastPage = null;
+  try { lastPage = localStorage.getItem('novapx-last-page'); } catch {}
   const st = await window.api.appState();
   if (st.session) setSession(st.session);
   else {
@@ -66,6 +69,12 @@
     setPlaying(true);
     $('np-status').textContent = 'Minecraft en ejecución';
     if (!launchTarget || launchTarget.kind === 'event') $('status').textContent = 'Minecraft en ejecución';
+  }
+  // «Página al abrir el launcher» (Ajustes > Apariencia).
+  if (st.session && !st.playing) {
+    let start = settings.startPage === 'modpacks' ? 'modpacks' : null;
+    if (settings.startPage === 'last') start = lastPage;
+    if (start && START_PAGES.includes(start) && start !== 'home') { try { goTo(start); } catch {} }
   }
   if (st.log && st.log.length) {
     st.log.forEach((l) => logLines.push(l));

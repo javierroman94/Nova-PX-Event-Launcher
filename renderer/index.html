@@ -1751,6 +1751,14 @@
           <label class="check"><input id="fun-sound" type="checkbox" /> Sonidos al pasar el cursor (solo con los temas Nova Eclipse y Vice Sunset)</label>
           <label class="check fun-volume-row">Volumen de los sonidos <input id="fun-volume" type="range" min="0" max="100" step="1" value="35" /></label>
           <label class="check"><input id="intro-on" type="checkbox" /> Animación de inicio con el logo de Nova PX</label>
+          <div class="field">
+            <label for="start-page">Página al abrir el launcher</label>
+            <select id="start-page">
+              <option value="home">Inicio</option>
+              <option value="modpacks">Biblioteca</option>
+              <option value="last">Donde lo dejé la última vez</option>
+            </select>
+          </div>
           <label class="check" hidden><input id="intro-sound" type="checkbox" /> Sonido de la animación de inicio</label>
           <small id="theme-msg" class="msg" role="status"></small>
         </fieldset>
@@ -1776,6 +1784,7 @@
           <label class="check"><input id="auto-backup" type="checkbox" /> Copiar mis mundos automáticamente al jugar (guarda las 3 últimas copias de cada mundo)</label>
           <label class="check"><input id="share-usage" type="checkbox" /> Contar mi uso para las estadísticas del equipo</label>
           <label class="check"><input id="share-activity" type="checkbox" /> Mostrar a mis amigos qué estoy jugando y mis horas jugadas</label>
+          <label class="check"><input id="console-on-play" type="checkbox" /> Abrir la consola al iniciar el juego (para ver qué pasa si algo falla)</label>
           <small class="muted">Solo se envía un número de instalación al azar, tu nick (si iniciaste sesión), si eres premium, la versión del launcher y tu sistema operativo. Nunca tu IP, tu contraseña ni tus archivos.</small>
           <div class="field">
             <label for="behavior">Launcher mientras juego</label>
@@ -1821,6 +1830,8 @@
           <label class="check"><input id="notify-events" type="checkbox" /> Avisarme cuando un evento esté por empezar</label>
           <label class="check"><input id="notify-friends" type="checkbox" /> Avisarme de mensajes, solicitudes e invitaciones de amigos</label>
           <label class="check"><input id="notify-friends-online" type="checkbox" /> Avisarme cuando un amigo se conecta</label>
+          <label class="check"><input id="done-sound" type="checkbox" /> Sonido al terminar una descarga</label>
+          <label class="check"><input id="mute-playing" type="checkbox" /> Silenciar los sonidos del launcher mientras juego</label>
           <small class="muted">Te llega un aviso del sistema unos minutos antes de cada evento.</small>
         </fieldset>
 
@@ -1831,6 +1842,12 @@
             <small id="update-line" class="muted" role="status"></small>
             <button id="update-check" type="button">Buscar actualizaciones</button>
           </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Rendimiento</legend>
+          <label class="check"><input id="hw-accel" type="checkbox" /> Aceleración por hardware (apágala si ves la ventana del launcher en negro o parpadeando)</label>
+          <small class="muted">Este cambio se aplica la próxima vez que abras Nova PX.</small>
         </fieldset>
 
         <fieldset>

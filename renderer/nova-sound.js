@@ -126,6 +126,8 @@
   // Sonidos de eventos para todos los temas (suaves): confirmar, avisar, error y bienvenida. El tema clásico usa su propio timbre.
   function playEvent(name) {
     if (!on || document.documentElement.classList.contains('no-fx')) return;
+    // «Silenciar mientras juego» (Ajustes > Notificaciones): nada suena con Minecraft abierto.
+    if (window.novaPlaying && (!window.novaPrefs || window.novaPrefs.mutePlaying !== false)) return;
     const a = audio(); if (!a) return;
     const t = a.currentTime; const cl = document.documentElement.dataset.theme;
     const ev = core.EVENTS;

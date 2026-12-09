@@ -286,7 +286,10 @@ $('logout-btn').addEventListener('click', async () => {
 let playing = false;
 function setPlaying(value) {
   if (value && !playing && window.NovaMascot) window.NovaMascot.notify('game-start');
+  // «Abrir la consola al iniciar el juego» (Ajustes > Al jugar).
+  if (value && !playing && window.novaPrefs && window.novaPrefs.consoleOnPlay) { try { goTo('console'); } catch {} }
   playing = value;
+  window.novaPlaying = !!value;
   $('play-btn').disabled = value || !eventActive;
   const other = value && launchTarget && launchTarget.kind === 'pack';
   $('play-label').textContent = value ? (other ? 'Jugando otro modpack' : 'Iniciando…') : eventActive ? 'Jugar' : eventState === 'ended' ? 'Finalizado' : 'Próximamente';
