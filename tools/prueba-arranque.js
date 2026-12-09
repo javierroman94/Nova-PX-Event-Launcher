@@ -304,6 +304,30 @@ try { ({ chromium } = require('playwright')); } catch {
   // Pexy está desactivado desde la 1.2.1: no debe quedar ni su botón ni su ventana ni su globo.
   const pexy = await page.evaluate(() => ['#pet-chip', '#pet-bubble', '#pet-hit', 'dialog.pl-care', '#fun-pet'].filter((q) => document.querySelector(q)).concat(window.NovaMascot ? ['NovaMascot'] : []));
   if (pexy.length) errors.push('Quedan restos de Pexy: ' + pexy.join(', ') + '.');
+  // Sonidos de aviso: tres avisos con su tono y la opción de un audio propio (se recorta a 10 s).
+  const avisosPorDefecto = await page.evaluate(() => window.NovaSound.alerts.prefs());
+  if (JSON.stringify(avisosPorDefecto) !== JSON.stringify({ download: 'campana', message: 'burbuja', online: 'silencio' })) errors.push('Sonidos de aviso por defecto: ' + JSON.stringify(avisosPorDefecto));
+  await page.locator('.tab-btn[data-tab="settings"]').first().click();
+  await page.locator('.set-nav .set-item[data-sec="Notificaciones"]').click();
+  const filas = page.locator('.alert-sounds .alert-row');
+  if (await filas.count() !== 3) errors.push('Se esperaban 3 sonidos de aviso en Ajustes.');
+  const fila = filas.filter({ hasText: 'Mensaje de un amigo' });
+  await fila.locator('select').selectOption('propio');
+  const wav = (() => {
+    const rate = 8000; const secs = 12; const n = rate * secs; const b = Buffer.alloc(44 + n * 2);
+    b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+    b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+    for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / 8) * 8000), 44 + i * 2);
+    return b;
+  })();
+  await fila.locator('input[type="file"]').setInputFiles({ name: 'mi-aviso.wav', mimeType: 'audio/wav', buffer: wav });
+  await fila.getByText('mi-aviso.wav · 10 s').waitFor({ timeout: 6000 }).catch(() => errors.push('El audio propio no se recortó a 10 s ni se guardó.'));
+  if (await page.locator('#page-settings .save-row').isVisible()) errors.push('Los sonidos de aviso muestran «Cambios sin guardar» aunque se guardan solos.');
+  await page.locator('.alert-sounds').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(3500);
+  await capture('nova-sonidos-aviso');
+  await fila.locator('select').selectOption('burbuja');
+  await page.keyboard.press('Escape');
   const overlay = await browser.newPage({ viewport: { width: 260, height: 190 }, reducedMotion: 'reduce' });
   await overlay.addInitScript(() => {
     window.ov = { onUpdate: (update) => update({ text: 'Nova PX · Mensaje de prueba del juego' }) };

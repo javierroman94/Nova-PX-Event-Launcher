@@ -450,6 +450,26 @@
     "¡Hola! ¿Qué hacemos hoy?": "やあ！今日は何する？",
     "¡Jiji, me haces cosquillas!": "くすぐったいよ！",
     "¡Me encantan los mimos!": "なでなで大好き！",
+    "Sonidos de aviso": "通知音",
+    "Descarga terminada": "ダウンロード完了",
+    "Mensaje de un amigo": "フレンドからのメッセージ",
+    "Un amigo se conecta": "フレンドがオンラインに",
+    "Campana": "ベル",
+    "Cristal": "クリスタル",
+    "Burbuja": "バブル",
+    "Arpa": "ハープ",
+    "Pop": "ポップ",
+    "Mi sonido…": "自分の音…",
+    "Sin sonido": "音なし",
+    "Probar": "試す",
+    "Elegir audio…": "音声を選ぶ…",
+    "Elige un audio: se usan sus primeros 10 segundos.": "音声を選んでください。最初の10秒が使われます。",
+    "Preparando el audio…": "音声を準備中…",
+    "Los tonos se crean en el launcher. Tu audio se guarda solo en este equipo. «Silenciar los sonidos del launcher mientras juego» también los calla.": "通知音はランチャーが作ります。自分の音声はこのPCにだけ保存されます。「プレイ中はランチャーの音を消す」でこれらも消えます。",
+    "El archivo está vacío.": "ファイルが空です。",
+    "El archivo pesa demasiado (máximo 15 MB).": "ファイルが大きすぎます（最大15 MB）。",
+    "Este equipo no puede reproducir audio.": "このPCでは音声を再生できません。",
+    "No se pudo leer ese audio. Prueba con un MP3, OGG o WAV.": "その音声を読み込めませんでした。MP3、OGG、WAVを試してください。",
     "Ventana compacta": "コンパクトウィンドウ",
     "Ventana compacta: una columna para tener junto al juego": "コンパクトウィンドウ：ゲームの横に置ける1列表示",
     "No se pudo abrir la ventana compacta.": "コンパクトウィンドウを開けませんでした。",
@@ -683,6 +703,7 @@
     {
       "match": "^(.+) \\(Tú\\)$",
       "to": "$1（あなた）"
-    }
+    },
+    {"match": "^Listo: «(.+)» suena en «(.+)»\\.$", "to": "完了：「$2」で「$1」が鳴ります。"}
   ]
 }
