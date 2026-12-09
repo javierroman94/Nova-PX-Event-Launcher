@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+<title>Nova PX</title>
+<link rel="stylesheet" href="mini.css" />
+</head>
+<body>
+<main class="mini">
+  <header class="mini-head">
+    <img src="images/logo.png" alt="" width="24" height="24" />
+    <b>Nova PX</b>
+    <span class="mini-sp"></span>
+    <button type="button" id="mini-full" title="Abrir la ventana completa" aria-label="Abrir la ventana completa">⤢</button>
+  </header>
+  <section class="mini-cur" aria-live="polite">
+    <div class="mini-ico" id="mini-ico" aria-hidden="true"></div>
+    <div class="mini-tx"><strong id="mini-name">Sin partidas</strong><small id="mini-meta"></small></div>
+  </section>
+  <p class="mini-run" id="mini-run" hidden></p>
+  <button type="button" class="mini-play" id="mini-play" disabled>Jugar</button>
+  <p class="mini-msg" id="mini-msg" role="status"></p>
+  <h2 class="mini-h" id="mini-others-h" hidden>Otras partidas</h2>
+  <div class="mini-list" id="mini-list"></div>
+</main>
+<script src="mini.js"></script>
+</body></html>

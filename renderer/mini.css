@@ -1,0 +1,28 @@
+/* Ventana compacta de Nova PX: fondo oscuro, cian de la marca y nada más. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #14111d; color: #ece9f4; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid #38d6ff; outline-offset: 2px; }
+.mini { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px 16px; min-height: 100%; }
+.mini-head { display: flex; align-items: center; gap: 8px; }
+.mini-head img { padding: 2px; border-radius: 7px; background: #fff; }
+.mini-sp { flex: 1; }
+.mini-head button { width: 30px; height: 30px; border: 1px solid #2e2940; border-radius: 8px; background: transparent; }
+.mini-head button:hover { border-color: #38d6ff; }
+.mini-cur { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #241f33; border-radius: 12px; background: #1a1626; }
+.mini-ico { width: 44px; height: 44px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 10px; font-weight: 800; font-size: 18px; background: linear-gradient(145deg, #7a5cd6, #38d6ff); color: #0d0b14; }
+.mini-ico.sm { width: 26px; height: 26px; font-size: 12px; border-radius: 6px; }
+.mini-tx { display: grid; min-width: 0; }
+.mini-tx strong { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-tx small { color: #9a94ad; }
+.mini-run { margin: 0; padding: 8px 12px; border-radius: 10px; font-size: 12px; color: #7ee2a8; background: rgba(69, 212, 131, .1); }
+.mini-play { height: 48px; border: 0; border-radius: 12px; background: #38d6ff; color: #06222c; font-weight: 800; font-size: 16px; }
+.mini-play:disabled { opacity: .55; cursor: default; }
+.mini-msg { margin: 0; min-height: 1em; font-size: 12px; color: #9a94ad; }
+.mini-h { margin: 4px 0 0; font-size: 11px; font-weight: 600; color: #6f6984; }
+.mini-list { display: grid; gap: 2px; }
+.mini-item { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px; border: 0; border-radius: 9px; background: transparent; text-align: left; }
+.mini-item:hover, .mini-item:focus-visible { background: #1f1a2d; }
+.mini-item-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-item small { color: #9a94ad; font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -696,6 +696,11 @@ body.auth-gate .login-split { max-width: none; min-height: min(640px, calc(100dv
 .ev-tabs { display: inline-flex; gap: 4px; margin-bottom: 18px; }
 .ev-tabs button { white-space: nowrap; }
 
+/* Pie del menú: plegar el menú y abrir la ventana compacta, uno al lado del otro. */
+.sidebar-foot .foot-tools { display: flex; justify-content: center; gap: 8px; }
+.sidebar-foot .mini-open { padding: 4px 10px; }
+:root.rail .sidebar-foot .foot-tools { flex-direction: column; align-items: center; }
+
 /* Consola: cuántos avisos y errores hay, en las fichas del filtro. */
 #page-console .seg-n { margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; background: color-mix(in srgb, currentColor 16%, transparent); }
 #page-console [data-log-filter="error"] .seg-n { color: #ff8a9a; }
