@@ -2,6 +2,18 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.15
+- Rediseño del launcher: el menú lateral se ordena en Jugar, Tú y tus amigos, «Más» y Sistema, y el inicio de sesión ocupa toda la ventana con el banner de Nova PX.
+- Ya no está la barra de abajo con las teclas 1-9: el avance de las descargas y de «Preparando…» se ve en el botón de descargas de arriba.
+- Inicio con «Seguir jugando» y «Vuelve a donde lo dejaste», botón «Gestionar» y tarjeta para crear un modpack en la biblioteca.
+- Versiones con «Lanzamientos» y «Con versiones de prueba», y etiqueta «Instalada» en lo que ya tienes.
+- Skins: élitros, segunda capa por partes, animaciones de caminar y saludar, y las skins oficiales de Minecraft leídas de tu juego instalado.
+- Eventos junta Evento actual, Historial y Equipo con pestañas. En Explorar salen primero las versiones de tus partidas.
+- Ajustes nuevos: página al abrir el launcher, consola al jugar, sonido al terminar una descarga, silencio mientras juegas y aceleración por hardware. «Inicio y bandeja» y «Descargas» ya se pueden abrir.
+- La consola muestra cuántos avisos y errores hay.
+- Ventana compacta para tener junto al juego, desde el pie del menú o la bandeja.
+- Accesos directos de partidas en el escritorio, control con mando, datapacks por mundo y mejor aplicación de cambios compartidos de un modpack.
+
 ## 1.2.14
 - Los cuartos de la casa de mascotas ahora están hechos de bloques en 3D pixelado, al estilo Minecraft.
 - Nueva comida en pixel art: manzana, sandía, filete, pollo asado, pan, pastel, galleta, tarta de calabaza, manzana dorada y más. Lo que ya tenías en la despensa pasa a su equivalente nuevo.
