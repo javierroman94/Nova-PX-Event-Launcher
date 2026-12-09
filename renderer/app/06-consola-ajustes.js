@@ -37,7 +37,51 @@ function askPassword(wrong) {
   });
 }
 
-function showCrash(list) {
+// Qué botón ofrece cada causa (lib/crash.js) para arreglarla sin buscar en los menús.
+const CRASH_FIX = {
+  memory: 'ram', heap: 'ram', 'java-version': 'java',
+  'corrupt-file': 'repair', 'mod-linkage': 'repair', 'quick-exit': 'repair',
+  'mod-conflict': 'folder', 'mod-dependencies': 'folder', mixin: 'folder',
+  network: 'retry'
+};
+
+function focusSetting(id) {
+  goTo('settings');
+  const input = $(id);
+  if (!input) return;
+  const section = input.closest('fieldset');
+  if (section && section.dataset.sec && window.showSettingsSection) window.showSettingsSection(section.dataset.sec);
+  input.scrollIntoView({ block: 'center' });
+  input.focus();
+}
+
+// packId: el perfil que se estaba jugando ('' si era el evento).
+function crashFixButton(kind, packId) {
+  const pack = packId ? mp.installed.find((x) => x.id === packId) : null;
+  const make = (label, onClick) => {
+    const b = el('button', 'primary', label);
+    b.type = 'button';
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  if (kind === 'ram') return make('Ajustar la memoria', () => focusSetting('ram'));
+  if (kind === 'java') return make('Elegir Java', () => focusSetting('auto-java'));
+  if (kind === 'repair') {
+    if (pack) return make('Reparar perfil', () => { openDetail(pack); $('mp-repair').click(); });
+    if (packId) return null;
+    return make('Reparar instalación', () => { goTo('settings'); $('repair-install').click(); });
+  }
+  if (kind === 'folder' && pack) {
+    return make('Abrir carpeta del perfil', () => window.api.modpackFolder(pack.id).catch((e) => toast(cleanError(e), 'error')));
+  }
+  if (kind === 'retry') {
+    if (pack) return make('Volver a intentar', () => playPack(pack.id));
+    if (!packId) return make('Volver a intentar', () => $('play-btn').click());
+  }
+  return null;
+}
+
+function showCrash(list, packId = '') {
   const box = $('crash');
   box.replaceChildren();
   if (!list || !list.length) {
@@ -47,10 +91,14 @@ function showCrash(list) {
   list.forEach((c) => {
     box.append(el('strong', '', c.title), el('p', '', c.advice));
   });
+  const actions = el('div', 'crash-actions');
+  const kinds = [...new Set(list.map((c) => CRASH_FIX[c.id]).filter(Boolean))];
+  kinds.forEach((k) => { const b = crashFixButton(k, packId); if (b) actions.append(b); });
   const more = el('button', '', 'Ver consola');
   more.type = 'button';
   more.addEventListener('click', () => goTo('console'));
-  box.append(more);
+  actions.append(more);
+  box.append(actions);
   box.hidden = false;
 }
 
@@ -148,6 +196,7 @@ window.api.onClose((d) => {
   $('progress').hidden = true;
   $('np-progress').hidden = true;
   const wasPack = launchTarget && launchTarget.kind === 'pack';
+  const crashPackId = (wasPack && launchTarget.packId) || '';
   if (!wasPack) $('status').textContent =
     d.code === 0 ? 'Minecraft se cerró' : `Minecraft se cerró con el código ${d.code}. Revisa la consola.`;
   else $('status').textContent = eventActive ? 'Listo para jugar' : eventState === 'ended' ? 'Este evento ya finalizó' : 'Todavía no hay un evento activo';
@@ -155,7 +204,7 @@ window.api.onClose((d) => {
   setPlaying(false);
   if (window.NovaMascot) window.NovaMascot.notify('game-end', { code: d.code });
   renderContinue();
-  showCrash(d.code === 0 ? null : d.crash);
+  showCrash(d.code === 0 ? null : d.crash, crashPackId);
   refreshPlaytime();
 });
 

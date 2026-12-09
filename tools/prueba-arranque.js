@@ -304,6 +304,28 @@ try { ({ chromium } = require('playwright')); } catch {
   // Pexy está desactivado desde la 1.2.1: no debe quedar ni su botón ni su ventana ni su globo.
   const pexy = await page.evaluate(() => ['#pet-chip', '#pet-bubble', '#pet-hit', 'dialog.pl-care', '#fun-pet'].filter((q) => document.querySelector(q)).concat(window.NovaMascot ? ['NovaMascot'] : []));
   if (pexy.length) errors.push('Quedan restos de Pexy: ' + pexy.join(', ') + '.');
+  // Al cerrarse el juego con error, cada causa trae su botón para arreglarla.
+  const botonesCrash = async (lista, packId) => {
+    await page.evaluate(([l, id]) => window.showCrash(l, id), [lista, packId]);
+    return page.locator('#crash .crash-actions button').allTextContents();
+  };
+  const crashPack = await botonesCrash([
+    { id: 'memory', title: 'Minecraft se quedó sin memoria', advice: 'Sube la memoria.' },
+    { id: 'mod-conflict', title: 'Estos mods no son compatibles entre sí', advice: 'Quita uno.' }
+  ], 'cumbres');
+  if (crashPack.join('|') !== 'Ajustar la memoria|Abrir carpeta del perfil|Ver consola') errors.push('Botones del error en un perfil: ' + crashPack.join(', '));
+  const crashEvento = await botonesCrash([{ id: 'corrupt-file', title: 'Un archivo del juego está dañado', advice: 'Repara.' }], '');
+  if (crashEvento.join('|') !== 'Reparar instalación|Ver consola') errors.push('Botones del error en el evento: ' + crashEvento.join(', '));
+  const crashProtegido = await botonesCrash([{ id: 'protected', title: 'El juego se cerró con un error', advice: 'Avisa.' }], '');
+  if (crashProtegido.join('|') !== 'Ver consola') errors.push('Un evento protegido no debe ofrecer arreglos: ' + crashProtegido.join(', '));
+  await botonesCrash([{ id: 'heap', title: 'No se pudo reservar la memoria pedida', advice: 'Bájala.' }], 'cumbres');
+  await capture('nova-error-con-arreglo');
+  await page.locator('#crash').getByRole('button', { name: 'Ajustar la memoria' }).click();
+  if (await page.evaluate(() => document.activeElement && document.activeElement.id) !== 'ram') errors.push('«Ajustar la memoria» no lleva al control de RAM.');
+  await page.evaluate(() => window.showCrash(null));
+  await page.keyboard.press('Escape');
+  await page.locator('#page-settings.open').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
+  if (await page.locator('#page-settings.open').count()) errors.push('Ajustes no se cerró con Escape.');
   const overlay = await browser.newPage({ viewport: { width: 260, height: 190 }, reducedMotion: 'reduce' });
   await overlay.addInitScript(() => {
     window.ov = { onUpdate: (update) => update({ text: 'Nova PX · Mensaje de prueba del juego' }) };

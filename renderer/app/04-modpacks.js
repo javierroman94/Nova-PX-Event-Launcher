@@ -402,7 +402,7 @@ async function playPack(id, extra = {}) {
   if (window.novaModeBeforePlay && !(await window.novaModeBeforePlay(p))) return;
   p = mp.installed.find((x) => x.id === id) || p;
   // La pantalla de carga de un modpack usa su propia portada (o la de su versión), no el logo del evento.
-  launchTarget = { kind: 'pack', title: p.title || 'Modpack', icon: packCover(p) || '', preset: p.preset || '' };
+  launchTarget = { kind: 'pack', packId: p.id || id, title: p.title || 'Modpack', icon: packCover(p) || '', preset: p.preset || '' };
   setPlaying(true);
   showCrash(null);
   // Si el jugador pidió ver la consola al jugar, setPlaying ya la abrió: no se vuelve a Inicio.
