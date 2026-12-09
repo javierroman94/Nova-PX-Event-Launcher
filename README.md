@@ -2,7 +2,7 @@
 
 <img src="docs/img/banner.png" alt="Nova PX Event Launcher" width="100%" />
 
-# Nova PX Event Launcher
+<h1><img src="docs/img/titulo.png" alt="Nova PX Event Launcher" width="78%" /></h1>
 
 **El launcher de Minecraft para los eventos de la comunidad Nova PX.**<br />
 Instálalo una vez y juega: eventos, modpacks, Nova Client, skins, capas y amigos en un solo lugar.
