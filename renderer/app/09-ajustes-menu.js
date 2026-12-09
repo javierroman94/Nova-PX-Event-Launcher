@@ -383,6 +383,9 @@ $('mp-go-discover').addEventListener('click', async () => {
   }
 });
 
+/* --- ventana compacta (una columna aparte para tener junto al juego) --- */
+if ($('mini-open')) $('mini-open').addEventListener('click', () => { window.api.miniOpen().catch(() => toast('No se pudo abrir la ventana compacta.', 'error')); });
+
 /* --- barra lateral compacta (solo iconos) --- */
 (function rail() {
   const root = document.documentElement;

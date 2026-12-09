@@ -695,3 +695,8 @@ body.auth-gate .login-split { max-width: none; min-height: min(640px, calc(100dv
 /* Eventos: Evento actual, Historial y Equipo en una sola sección con pestañas. */
 .ev-tabs { display: inline-flex; gap: 4px; margin-bottom: 18px; }
 .ev-tabs button { white-space: nowrap; }
+
+/* Pie del menú: plegar el menú y abrir la ventana compacta, uno al lado del otro. */
+.sidebar-foot .foot-tools { display: flex; justify-content: center; gap: 8px; }
+.sidebar-foot .mini-open { padding: 4px 10px; }
+:root.rail .sidebar-foot .foot-tools { flex-direction: column; align-items: center; }

@@ -395,6 +395,8 @@ function sha1OfBuffer(buf) {
 
 function send(channel, payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
+  // La ventana compacta solo necesita saber que algo cambió (partidas o juego abierto/cerrado) para volver a pedir su estado.
+  if (MINI_TRIGGERS.has(channel) && miniWin && !miniWin.isDestroyed()) miniWin.webContents.send('mini:update');
 }
 
 // IPs que no deben verse en la consola del launcher (la del servidor del evento).
@@ -594,9 +596,55 @@ function showWindow() {
   mainWindow.focus();
 }
 
+/* ---------- ventana compacta ---------- */
+// Una columna de 380 px para tener junto al juego: la partida elegida, el botón Jugar y tus otras partidas.
+// Jugar se manda a la ventana principal (como un acceso directo), así que pasa por el mismo flujo y las mismas comprobaciones.
+const MINI_TRIGGERS = new Set(['modpacks:changed', 'game:close', 'game:status']);
+let miniWin = null;
+function openMini() {
+  if (miniWin && !miniWin.isDestroyed()) { miniWin.show(); miniWin.focus(); return; }
+  miniWin = new BrowserWindow({
+    width: 380, height: 560, minWidth: 340, minHeight: 420, maxWidth: 520,
+    title: config.launcherName, backgroundColor: '#14111d', autoHideMenuBar: true, show: false,
+    webPreferences: { preload: path.join(__dirname, 'renderer', 'mini-preload.js'), webSecurity: true, contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
+  });
+  lockWindow(miniWin.webContents);
+  miniWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  miniWin.loadFile(path.join(__dirname, 'renderer', 'mini.html'));
+  miniWin.once('ready-to-show', () => { if (miniWin && !miniWin.isDestroyed()) miniWin.show(); });
+  miniWin.on('closed', () => { miniWin = null; });
+}
+ipcMain.handle('mini:open', () => {
+  openMini();
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
+  return true;
+});
+ipcMain.handle('mini:state', () => {
+  // Solo lo que se muestra: nada de rutas, cuentas ni tokens.
+  const packs = readModpacks()
+    .filter((p) => p && typeof p.id === 'string' && PLAY_ARG.test(`--jugar=${p.id}`))
+    .sort((a, b) => String(b.lastPlayedAt || b.installedAt || '').localeCompare(String(a.lastPlayedAt || a.installedAt || '')))
+    .slice(0, 20)
+    .map((p) => ({ id: p.id, title: String(p.title || p.id).slice(0, 60), mcVersion: String(p.mcVersion || '').slice(0, 20), loader: String(p.loader || '').slice(0, 20) }));
+  return { packs, playing: !!launching };
+});
+ipcMain.handle('mini:play', (_e, id) => {
+  if (typeof id !== 'string' || !PLAY_ARG.test(`--jugar=${id}`)) throw new Error('Partida no válida.');
+  if (!readModpacks().some((p) => p && p.id === id)) throw new Error('Esa partida ya no está instalada.');
+  if (!mainWindow || mainWindow.isDestroyed()) { pendingPlay = id; createWindow(); return true; }
+  openPlay(id);
+  return true;
+});
+ipcMain.handle('mini:full', () => {
+  showWindow();
+  if (miniWin && !miniWin.isDestroyed()) miniWin.close();
+  return true;
+});
+
 function trayMenu() {
   return Menu.buildFromTemplate([
     { label: `Abrir ${config.launcherName}`, click: showWindow },
+    { label: 'Ventana compacta', click: openMini },
     { type: 'separator' },
     { label: 'Salir', click: () => { quitting = true; app.quit(); } }
   ]);
