@@ -559,6 +559,7 @@ function createWindow(opts = {}) {
     return { action: 'deny' };
   });
   lockWindow(mainWindow.webContents);
+  keepTitleBar(mainWindow);
   // Si la ventana se vuelve a abrir (después de cerrarla con el juego en marcha), no se repite la intro.
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'), windowShownBefore ? { query: { resume: '1' } } : undefined);
   windowShownBefore = true;
@@ -3237,10 +3238,24 @@ ipcMain.handle('system:info', () => ({
 }));
 
 // Estado que la interfaz recupera al abrirse (también cuando la ventana se vuelve a abrir tras jugar).
+// Último color pedido para los botones de la ventana (minimizar, maximizar, cerrar). Windows a veces los vuelve a
+// pintar con un color viejo al maximizar, restaurar o volver a mostrar la ventana: por eso se reaplica en esos momentos.
+let titleBarColors = { color: '#0d0f16', symbolColor: '#e8eaf2' };
+function applyTitleBar(win) {
+  if (process.platform !== 'win32' || !win || win.isDestroyed()) return false;
+  try { win.setTitleBarOverlay({ ...titleBarColors, height: 52 }); return true; } catch { return false; }
+}
+function keepTitleBar(win) {
+  if (process.platform !== 'win32' || !win) return;
+  for (const ev of ['maximize', 'unmaximize', 'restore', 'show', 'enter-full-screen', 'leave-full-screen']) {
+    win.on(ev, () => setTimeout(() => applyTitleBar(win), 50));
+  }
+}
 ipcMain.handle('win:overlay', (_e, c = {}) => {
   if (process.platform !== 'win32' || !mainWindow || mainWindow.isDestroyed()) return false;
   const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? v : d);
-  try { mainWindow.setTitleBarOverlay({ color: hex(c.color, '#0d0f16'), symbolColor: hex(c.symbol, '#e8eaf2'), height: 52 }); return true; } catch { return false; }
+  titleBarColors = { color: hex(c.color, '#0d0f16'), symbolColor: hex(c.symbol, '#e8eaf2') };
+  return applyTitleBar(mainWindow);
 });
 
 ipcMain.handle('app:state', async () => {

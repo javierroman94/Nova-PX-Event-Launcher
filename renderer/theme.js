@@ -97,7 +97,10 @@
     if (!m || m.length < 3) return null;
     return '#' + m.slice(0, 3).map((n) => Math.round(Number(n)).toString(16).padStart(2, '0')).join('');
   }
-  window.addEventListener('nova-splash-closed', () => syncTitleBar());
+  // Al cerrar la intro (que pinta los botones de blanco) se vuelve al color del tema, y otra vez un momento después
+  // por si el aviso blanco de la intro llegó tarde. También al volver a la ventana.
+  window.addEventListener('nova-splash-closed', () => { syncTitleBar(); setTimeout(syncTitleBar, 1500); });
+  window.addEventListener('focus', () => { if (!document.getElementById('splash')) syncTitleBar(); });
   function syncTitleBar() {
     setTimeout(() => {
       try {
