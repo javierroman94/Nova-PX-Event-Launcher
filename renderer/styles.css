@@ -464,6 +464,7 @@ button.ghost { background: none; }
 .crash[hidden] { display: none; }
 .crash strong { display: block; }
 .crash p { margin: 2px 0 8px; }
+.crash-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 
 /* ---------- ventana de contraseña ---------- */
 .modal {
