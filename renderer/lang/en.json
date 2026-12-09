@@ -721,6 +721,19 @@
     "¡Hola! ¿Qué hacemos hoy?": "Hi! What shall we do today?",
     "¡Jiji, me haces cosquillas!": "Hehe, that tickles!",
     "¡Me encantan los mimos!": "I love cuddles!",
+    "Caminar": "Walk",
+    "Élitros": "Elytra",
+    "Segunda capa": "Second layer",
+    "Cabeza": "Head",
+    "Torso": "Torso",
+    "Brazo derecho": "Right arm",
+    "Brazo izquierdo": "Left arm",
+    "Pierna derecha": "Right leg",
+    "Pierna izquierda": "Left leg",
+    "Oficiales de Minecraft": "Official Minecraft skins",
+    "Se leen del juego que tienes instalado.": "Read from the game you have installed.",
+    "Instala y abre una versión de Minecraft para ver aquí las skins oficiales.": "Install and open a Minecraft version to see the official skins here.",
+    "Vista de la skin": "Skin view",
     "Gestionar": "Manage",
     "Vuelve a donde lo dejaste": "Pick up where you left off",
     "Crear o instalar un modpack": "Create or install a modpack",
@@ -832,6 +845,10 @@
     "¡Listo! ¡Qué alivio!": "All done! What a relief!"
   },
   "patterns": [
+    {
+      "match": "^Se leen de tu Minecraft (.+) instalado\\.$",
+      "to": "Read from your installed Minecraft $1."
+    },
     {
       "match": "^Seguir jugando · (.+)$",
       "to": "Keep playing · $1"

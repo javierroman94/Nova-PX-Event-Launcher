@@ -81,6 +81,8 @@ contextBridge.exposeInMainWorld('api', {
   // skins y capas
   skinsProfile: () => ipcRenderer.invoke('skins:profile'),
   skinsPick: () => ipcRenderer.invoke('skins:pick'),
+  skinsOfficialList: () => ipcRenderer.invoke('skins:official:list'),
+  skinsOfficialPick: (id) => ipcRenderer.invoke('skins:official:pick', id),
   skinsSavedList: () => ipcRenderer.invoke('skins:saved:list'),
   skinsSavedAdd: (o) => ipcRenderer.invoke('skins:saved:add', o),
   skinsSavedRename: (id, name) => ipcRenderer.invoke('skins:saved:rename', id, name),

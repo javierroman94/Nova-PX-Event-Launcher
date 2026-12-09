@@ -1497,6 +1497,20 @@
             <figure class="flat" hidden><canvas id="skin-back" width="128" height="256" aria-label="Skin vista de espalda"></canvas><figcaption>Espalda</figcaption></figure>
           </div>
           <div id="skin-name" class="muted skin-name"></div>
+          <div class="skin-tools" id="skin-tools" role="group" aria-label="Vista de la skin">
+            <button type="button" data-skin-pose="walk">Caminar</button>
+            <button type="button" data-skin-pose="wave">Saludar</button>
+            <label class="check"><input type="checkbox" id="skin-elytra" /> Élitros</label>
+          </div>
+          <fieldset class="skin-layers" id="skin-layers">
+            <legend>Segunda capa</legend>
+            <label class="check"><input type="checkbox" data-skin-layer="head" checked /> Cabeza</label>
+            <label class="check"><input type="checkbox" data-skin-layer="body" checked /> Torso</label>
+            <label class="check"><input type="checkbox" data-skin-layer="rArm" checked /> Brazo derecho</label>
+            <label class="check"><input type="checkbox" data-skin-layer="lArm" checked /> Brazo izquierdo</label>
+            <label class="check"><input type="checkbox" data-skin-layer="rLeg" checked /> Pierna derecha</label>
+            <label class="check"><input type="checkbox" data-skin-layer="lLeg" checked /> Pierna izquierda</label>
+          </fieldset>
         </div>
         <div class="skin-panel" id="skin-panel">
           <fieldset>
@@ -1514,6 +1528,9 @@
               </div>
               <h4 class="saved-title">Mis skins guardadas</h4>
               <div id="saved-skins" class="saved-skins"></div>
+              <h4 class="saved-title">Oficiales de Minecraft</h4>
+              <small id="official-note" class="muted">Se leen del juego que tienes instalado.</small>
+              <div id="official-skins" class="saved-skins official-skins"></div>
             </div>
           </fieldset>
           <fieldset id="cape-box">

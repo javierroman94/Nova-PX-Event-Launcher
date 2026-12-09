@@ -450,6 +450,19 @@
     "¡Hola! ¿Qué hacemos hoy?": "Salut ! On fait quoi aujourd'hui ?",
     "¡Jiji, me haces cosquillas!": "Hihi, ça chatouille !",
     "¡Me encantan los mimos!": "J'adore les câlins !",
+    "Caminar": "Marcher",
+    "Élitros": "Élytres",
+    "Segunda capa": "Deuxième couche",
+    "Cabeza": "Tête",
+    "Torso": "Torse",
+    "Brazo derecho": "Bras droit",
+    "Brazo izquierdo": "Bras gauche",
+    "Pierna derecha": "Jambe droite",
+    "Pierna izquierda": "Jambe gauche",
+    "Oficiales de Minecraft": "Officielles de Minecraft",
+    "Se leen del juego que tienes instalado.": "Lues depuis le jeu installé.",
+    "Instala y abre una versión de Minecraft para ver aquí las skins oficiales.": "Installe et lance une version de Minecraft pour voir ici les skins officiels.",
+    "Vista de la skin": "Aperçu du skin",
     "Gestionar": "Gérer",
     "Vuelve a donde lo dejaste": "Reprends là où tu t'es arrêté",
     "Crear o instalar un modpack": "Créer ou installer un modpack",
@@ -563,6 +576,10 @@
     "¡Listo! ¡Qué alivio!": "C'est fait ! Quel soulagement !"
   },
   "patterns": [
+    {
+      "match": "^Se leen de tu Minecraft (.+) instalado\\.$",
+      "to": "Lues depuis ton Minecraft $1 installé."
+    },
     {
       "match": "^Seguir jugando · (.+)$",
       "to": "Continuer à jouer · $1"

@@ -450,6 +450,19 @@
     "¡Hola! ¿Qué hacemos hoy?": "やあ！今日は何する？",
     "¡Jiji, me haces cosquillas!": "くすぐったいよ！",
     "¡Me encantan los mimos!": "なでなで大好き！",
+    "Caminar": "歩く",
+    "Élitros": "エリトラ",
+    "Segunda capa": "2枚目のレイヤー",
+    "Cabeza": "頭",
+    "Torso": "胴",
+    "Brazo derecho": "右腕",
+    "Brazo izquierdo": "左腕",
+    "Pierna derecha": "右脚",
+    "Pierna izquierda": "左脚",
+    "Oficiales de Minecraft": "Minecraft公式",
+    "Se leen del juego que tienes instalado.": "インストール済みのゲームから読み込みます。",
+    "Instala y abre una versión de Minecraft para ver aquí las skins oficiales.": "公式スキンを表示するにはMinecraftのバージョンをインストールして起動してください。",
+    "Vista de la skin": "スキンの表示",
     "Gestionar": "管理",
     "Vuelve a donde lo dejaste": "前回の続きから",
     "Crear o instalar un modpack": "Modpackを作成・インストール",
@@ -563,6 +576,10 @@
     "¡Listo! ¡Qué alivio!": "すっきり！ほっとした！"
   },
   "patterns": [
+    {
+      "match": "^Se leen de tu Minecraft (.+) instalado\\.$",
+      "to": "インストール済みのMinecraft $1から読み込みます。"
+    },
     {
       "match": "^Seguir jugando · (.+)$",
       "to": "続けてプレイ · $1"
