@@ -2,6 +2,56 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.15
+- Rediseño del launcher: el menú lateral se ordena en Jugar, Tú y tus amigos, «Más» y Sistema, y el inicio de sesión ocupa toda la ventana con el banner de Nova PX.
+- Ya no está la barra de abajo con las teclas 1-9: el avance de las descargas y de «Preparando…» se ve en el botón de descargas de arriba.
+- Inicio con «Seguir jugando» y «Vuelve a donde lo dejaste», botón «Gestionar» y tarjeta para crear un modpack en la biblioteca.
+- Versiones con «Lanzamientos» y «Con versiones de prueba», y etiqueta «Instalada» en lo que ya tienes.
+- Skins: élitros, segunda capa por partes, animaciones de caminar y saludar, y las skins oficiales de Minecraft leídas de tu juego instalado.
+- Eventos junta Evento actual, Historial y Equipo con pestañas. En Explorar salen primero las versiones de tus partidas.
+- Ajustes nuevos: página al abrir el launcher, consola al jugar, sonido al terminar una descarga, silencio mientras juegas y aceleración por hardware. «Inicio y bandeja» y «Descargas» ya se pueden abrir.
+- La consola muestra cuántos avisos y errores hay.
+- Ventana compacta para tener junto al juego, desde el pie del menú o la bandeja.
+- Accesos directos de partidas en el escritorio, control con mando, datapacks por mundo y mejor aplicación de cambios compartidos de un modpack.
+
+## 1.2.14
+- Los cuartos de la casa de mascotas ahora están hechos de bloques en 3D pixelado, al estilo Minecraft.
+- Nueva comida en pixel art: manzana, sandía, filete, pollo asado, pan, pastel, galleta, tarta de calabaza, manzana dorada y más. Lo que ya tenías en la despensa pasa a su equivalente nuevo.
+- La mesa de la cocina, la cama, la lámpara, la ducha y el váter también tienen forma de bloque.
+
+## 1.2.13
+- Inicio con portada de Nova PX y un menú lateral ordenado en Jugar, Tu perfil, Comunidad y Sistema.
+- Pexy vuelve a la casa de mascotas: puedes adoptarlo junto al perro y el gato.
+- Las mascotas ahora tienen estilo Minecraft, hechas de bloques y píxeles.
+- Cuentan chistes, te asustan, se enojan si las molestas y puedes agarrarlas y lanzarlas con el mouse.
+
+## 1.2.12
+- La casa de mascotas se renueva: ahora adoptas un perro o un gato en 3D, le pones nombre y lo cuidas en habitaciones ilustradas (sala, cocina, baño, dormitorio, juegos y armario).
+- Reacciona según dónde lo toques, tiene lámpara en el dormitorio y un mercado con categorías y saldo a la vista.
+- La casa nueva empieza desde el nivel 1, con cero monedas y experiencia, y con su propia tabla de récords entre amigos. La partida anterior no se borra.
+
+## 1.2.11
+- Biblioteca de modpacks con búsqueda, filtros, perfiles fijados y vistas de lista y cuadrícula. El catálogo y la ficha de cada instancia también se renovaron.
+- Interfaz del launcher renovada, incluidas las ventanas flotantes y los accesos de la barra superior.
+- Servidores con búsqueda y filtros. Versiones con filtros, detalles y portadas oficiales de Mojang cuando están disponibles.
+- Selección de temas simplificada en Ajustes.
+- Las actualizaciones de mods de eventos públicos conservan los archivos instalados si se interrumpe la descarga. Se reforzó la validación de firmas cuando está configurada como obligatoria.
+
+## 1.2.10
+- En Versiones aparecen ahora 1.7.10, 1.8.9 y 1.12.2 con los loaders Nova y Fabric (Legacy Fabric). Nova Client en esas versiones es experimental: menú, HUD y pantalla de inicio, sin Sodium ni Iris.
+
+## 1.2.9
+- Búsqueda rápida (Ctrl + K) más completa: además de páginas y modpacks, encuentra cada sección de Ajustes y la abre directamente, también con el launcher en otro idioma.
+- Nuevo centro de avisos en la campana: historial de la sesión (hasta 50 avisos), filtros por errores, advertencias e información, contador de no leídos, botón para borrar el historial y acceso directo a Ajustes → Notificaciones. El historial no se guarda en el disco.
+- En modo streamer, el historial de avisos también oculta tu nick.
+- Arreglado: abrir una sección de Ajustes desde la búsqueda con Enter la cerraba al instante.
+- Arreglado: las tarjetas del resumen de Ajustes no abrían su sección con el launcher en otro idioma.
+
+## 1.2.8
+- El launcher puede instalar Fabric en versiones antiguas de Minecraft (1.7.10, 1.8.9, 1.12.2…) mediante Legacy Fabric, además de las versiones modernas.
+- Si el perfil fija una versión de Fabric ya instalada, se reutiliza sin consultar la red.
+- Nova Client añade soporte experimental para 1.7.10, 1.8.9 y 1.12.2: menú, HUD y pantalla de inicio. Aún sin pruebas amplias en Windows.
+
 ## 1.2.7
 - La casa de Pexy, renovada a pantalla completa: Pexy ahora es un panda 3D que respira, parpadea, te sigue con la mirada y reacciona según dónde lo toques.
 - Habitaciones propias: en la cocina le das de comer arrastrando la comida hasta su boca (o con el teclado), en el baño lo enjabonas con espuma y burbujas, y en el dormitorio apagas la luz para que recupere energía.

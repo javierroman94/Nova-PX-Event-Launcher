@@ -30,6 +30,7 @@ Instálalo una vez y juega: eventos, modpacks, Nova Client, skins, capas y amigo
 
 | Versión | Qué trae |
 |---|---|
+| **1.2.7** | **Pexy en 3D**: la casa renovada a pantalla completa con un panda 3D animado, cocina con comida que se arrastra, baño con espuma, dormitorio, mercado, armario y camino de niveles 1–20. |
 | **1.2.6** | **La casa de Pexy**: cinco habitaciones, ocho minijuegos con dificultades, monedas, misión diaria, tienda de accesorios y **récords con tus amigos** · el launcher pasa a **Electron 45**. |
 | **1.2.5** | **Galería de 18 temas** con buscador y filtros · **decoraciones de temporada** (Navidad, Halloween, Año Nuevo, San Valentín, Carnaval, Día de la Madre, 10 de Agosto) · interfaz renovada. |
 | **1.2.4** | Botón «Cerrar Minecraft» si se cuelga y añadir mods, texturas y shaders con el juego abierto. |
@@ -115,7 +116,7 @@ La lista se revisa cada semana para cada versión de Minecraft: si un mod todav�
 
 ## 🖼️ Capturas
 
-<p align="center"><img src="docs/img/pexy.png" alt="La casa de Pexy" width="92%" /><br /><sub><b>La casa de Pexy</b> · habitaciones, necesidades, minijuegos y récords con tus amigos</sub></p>
+<p align="center"><img src="docs/img/pexy.png" alt="La casa de Pexy" width="92%" /><br /><sub><b>La casa de Pexy</b> · habitaciones, necesidades, panda 3D, minijuegos y récords con tus amigos</sub></p>
 
 <table>
 <tr>

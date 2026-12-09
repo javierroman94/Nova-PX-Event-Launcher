@@ -66,6 +66,7 @@ const streamer = require('./lib/streamer');
 const packLock = require('./lib/lock');
 const importers = require('./lib/importers');
 const { readZip } = require('./lib/zip');
+const riesgoModpack = require('./lib/riesgo-modpack');
 const { installJava, findJavaBinary } = require('./lib/javaRuntime');
 
 const config = JSON.parse(
@@ -108,6 +109,19 @@ function openImportFile(file) {
   else pendingImportFile = file;
 }
 
+// Acceso directo de una instancia en el escritorio: abre el launcher con --jugar=<id> y la juega.
+// El id se vuelve a comprobar en la interfaz contra las instancias instaladas; aquí solo se acepta su formato.
+const PLAY_ARG = /^--jugar=([a-z0-9][a-z0-9._-]{0,59})$/i;
+function playFromArgv(argv) {
+  for (const a of (argv || []).slice(1)) { const m = PLAY_ARG.exec(String(a)); if (m) return m[1]; }
+  return null;
+}
+let pendingPlay = playFromArgv(process.argv);
+function openPlay(id) {
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading()) send('shortcut:play', { id });
+  else pendingPlay = id;
+}
+
 // Solo una copia del launcher a la vez (cada copia gasta memoria).
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -117,6 +131,8 @@ if (!gotLock) {
     showWindow();
     const f = novapxFromArgv(argv);
     if (f) openImportFile(f);
+    const play = playFromArgv(argv);
+    if (play) openPlay(play);
   });
 }
 
@@ -134,6 +150,23 @@ async function refreshRemote() {
   } catch {}
 }
 ipcMain.handle('remote:get', () => remoteCfg);
+
+// Tamaño de la interfaz (Ajustes → Apariencia): zoom de la ventana. Al agrandarla también sube el tamaño mínimo,
+// para que el diseño tenga el mismo espacio que a 100 %, sin pasar del área útil de la pantalla.
+const UI_SCALES = [0.9, 1, 1.1, 1.25];
+function applyUiScale(win, scale) {
+  if (!win || win.isDestroyed()) return;
+  const z = UI_SCALES.includes(Number(scale)) ? Number(scale) : 1;
+  try { win.webContents.setZoomFactor(z); } catch {}
+  try {
+    const { screen } = require('electron');
+    const area = screen.getDisplayMatching(win.getBounds()).workAreaSize;
+    const w = Math.min(Math.round(940 * Math.max(1, z)), area.width), h = Math.min(Math.round(620 * Math.max(1, z)), area.height);
+    win.setMinimumSize(w, h);
+    const [cw, ch] = win.getSize();
+    if (!win.isMaximized() && !win.isFullScreen() && (cw < w || ch < h)) win.setSize(Math.max(cw, w), Math.max(ch, h));
+  } catch {}
+}
 
 function defaultSettings() {
   return {
@@ -153,6 +186,7 @@ function defaultSettings() {
     design: 2,
     lang: 'auto',
     season: 'auto',
+    uiScale: 1,
     bgDim: 55,
     bgBlur: 6,
     effects: true,
@@ -217,6 +251,7 @@ function cleanSettings(s) {
     bgDim: num(s.bgDim, 0, 90, d.bgDim),
     bgBlur: num(s.bgBlur, 0, 24, d.bgBlur),
     effects: s.effects !== false,
+    uiScale: UI_SCALES.includes(Number(s.uiScale)) ? Number(s.uiScale) : 1,
     discordRpc: s.discordRpc !== false,
     notifyEvents: s.notifyEvents !== false,
     shareUsage: s.shareUsage !== false,
@@ -235,7 +270,12 @@ function cleanSettings(s) {
     closeToTray: s.closeToTray !== false,
     trayNoticeShown: s.trayNoticeShown === true,
     autoPreload: s.autoPreload !== false,
-    downloadLimitMbps: [0, 1, 2, 5, 10, 20, 50].includes(Number(s.downloadLimitMbps)) ? Number(s.downloadLimitMbps) : 0
+    downloadLimitMbps: [0, 1, 2, 5, 10, 20, 50].includes(Number(s.downloadLimitMbps)) ? Number(s.downloadLimitMbps) : 0,
+    startPage: ['home', 'modpacks', 'last'].includes(s.startPage) ? s.startPage : 'home',
+    consoleOnPlay: s.consoleOnPlay === true,
+    doneSound: s.doneSound !== false,
+    mutePlaying: s.mutePlaying !== false,
+    hwAccel: s.hwAccel !== false
   };
 }
 
@@ -308,29 +348,41 @@ async function fetchDataVerified(base, name) {
     name,
     getText: async (file) => (await fetchWithTimeout(`${base}/${file}?t=${Date.now()}`, 4000)).text(),
     pub: nova ? NOVA_PUB : FIRMA_PUB,
-    obligatoria: nova ? !!NOVA_PUB && NOVA_OBLIGATORIA : !!config.firmaObligatoria,
+    obligatoria: nova ? NOVA_OBLIGATORIA : !!config.firmaObligatoria,
     known
   });
 }
 async function loadDataFresh(name) {
+  const requireNovaSignature = NOVA_OBLIGATORIA && firmaLib.FIRMADOS_NOVA.includes(name);
   if (config.remoteBase) {
     const cacheFile = path.join(DATA_CACHE_DIR, `${name}.json`);
     try {
-      const { data: remote, sig } = await fetchDataVerified(config.remoteBase.replace(/\/$/, ''), name);
+      const { data: remote, sig, text } = await fetchDataVerified(config.remoteBase.replace(/\/$/, ''), name);
       try {
         fs.mkdirSync(DATA_CACHE_DIR, { recursive: true });
-        fs.writeFileSync(cacheFile, JSON.stringify(remote));
+        fs.writeFileSync(cacheFile, text ?? JSON.stringify(remote));
         if (sig) fs.writeFileSync(path.join(DATA_CACHE_DIR, `${name}.firma.json`), JSON.stringify(sig));
       } catch {}
       return remote;
     } catch (err) {
       console.warn(`No se pudo leer ${name} remoto:`, err.message);
       try {
-        return JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+        const text = fs.readFileSync(cacheFile, 'utf8');
+        if (requireNovaSignature) {
+          const sig = JSON.parse(fs.readFileSync(path.join(DATA_CACHE_DIR, `${name}.firma.json`), 'utf8'));
+          firmaLib.verificar(name, text, sig, NOVA_PUB);
+        }
+        return JSON.parse(text);
       } catch {}
+      if (requireNovaSignature) throw err;
     }
   }
-  return JSON.parse(fs.readFileSync(path.join(__dirname, 'data', `${name}.json`), 'utf8'));
+  const text = fs.readFileSync(path.join(__dirname, 'data', `${name}.json`), 'utf8');
+  if (requireNovaSignature) {
+    const sig = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', `${name}.firma.json`), 'utf8'));
+    firmaLib.verificar(name, text, sig, NOVA_PUB);
+  }
+  return JSON.parse(text);
 }
 
 function sha1OfFile(file) {
@@ -343,6 +395,12 @@ function sha1OfBuffer(buf) {
 
 function send(channel, payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
+  // La ventana compacta solo necesita saber que algo cambió (partidas o juego abierto/cerrado) para volver a pedir su estado.
+  if (MINI_TRIGGERS.has(channel)) notifyMini();
+}
+// Avisa a la ventana compacta de que vuelva a pedir su estado (también cuando una partida falla al prepararse).
+function notifyMini() {
+  if (miniWin && !miniWin.isDestroyed()) miniWin.webContents.send('mini:update');
 }
 
 // IPs que no deben verse en la consola del launcher (la del servidor del evento).
@@ -501,10 +559,13 @@ function createWindow(opts = {}) {
     return { action: 'deny' };
   });
   lockWindow(mainWindow.webContents);
+  keepTitleBar(mainWindow);
   // Si la ventana se vuelve a abrir (después de cerrarla con el juego en marcha), no se repite la intro.
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'), windowShownBefore ? { query: { resume: '1' } } : undefined);
   windowShownBefore = true;
   mainWindow.webContents.on('did-finish-load', () => {
+    if (pendingPlay) { send('shortcut:play', { id: pendingPlay }); pendingPlay = null; }
+    applyUiScale(mainWindow, readSettings().uiScale);
     if (pendingImportFile) {
       send('import:open', { path: pendingImportFile });
       pendingImportFile = null;
@@ -540,9 +601,65 @@ function showWindow() {
   mainWindow.focus();
 }
 
+/* ---------- ventana compacta ---------- */
+// Una columna de 380 px para tener junto al juego: la partida elegida, el botón Jugar y tus otras partidas.
+// Jugar se manda a la ventana principal (como un acceso directo), así que pasa por el mismo flujo y las mismas comprobaciones.
+const MINI_TRIGGERS = new Set(['modpacks:changed', 'game:close', 'game:status']);
+let miniWin = null;
+function openMini() {
+  if (miniWin && !miniWin.isDestroyed()) { miniWin.show(); miniWin.focus(); return; }
+  miniWin = new BrowserWindow({
+    width: 380, height: 560, minWidth: 340, minHeight: 420, maxWidth: 520,
+    title: config.launcherName, backgroundColor: '#14111d', autoHideMenuBar: true, show: false,
+    webPreferences: { preload: path.join(__dirname, 'renderer', 'mini-preload.js'), webSecurity: true, contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
+  });
+  lockWindow(miniWin.webContents);
+  miniWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  miniWin.loadFile(path.join(__dirname, 'renderer', 'mini.html'));
+  miniWin.once('ready-to-show', () => { if (miniWin && !miniWin.isDestroyed()) miniWin.show(); });
+  // Si se cierra con la X y la ventana principal sigue escondida, se vuelve a mostrar: nunca queda el launcher sin ventana.
+  miniWin.on('closed', () => {
+    miniWin = null;
+    if (!quitting && mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) showWindow();
+  });
+}
+ipcMain.handle('mini:open', () => {
+  openMini();
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
+  return true;
+});
+// La ventana principal pide mostrarse cuando abre algo que necesita al jugador (un diálogo, el inicio de sesión)
+// mientras está escondida por la ventana compacta o la bandeja.
+ipcMain.handle('win:needsUser', () => {
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) showWindow();
+  return true;
+});
+ipcMain.handle('mini:state', () => {
+  // Solo lo que se muestra: nada de rutas, cuentas ni tokens.
+  const packs = readModpacks()
+    .filter((p) => p && typeof p.id === 'string' && PLAY_ARG.test(`--jugar=${p.id}`))
+    .sort((a, b) => String(b.lastPlayedAt || b.installedAt || '').localeCompare(String(a.lastPlayedAt || a.installedAt || '')))
+    .slice(0, 20)
+    .map((p) => ({ id: p.id, title: String(p.title || p.id).slice(0, 60), mcVersion: String(p.mcVersion || '').slice(0, 20), loader: String(p.loader || '').slice(0, 20) }));
+  return { packs, playing: !!launching };
+});
+ipcMain.handle('mini:play', (_e, id) => {
+  if (typeof id !== 'string' || !PLAY_ARG.test(`--jugar=${id}`)) throw new Error('Partida no válida.');
+  if (!readModpacks().some((p) => p && p.id === id)) throw new Error('Esa partida ya no está instalada.');
+  if (!mainWindow || mainWindow.isDestroyed()) { pendingPlay = id; createWindow(); return true; }
+  openPlay(id);
+  return true;
+});
+ipcMain.handle('mini:full', () => {
+  showWindow();
+  if (miniWin && !miniWin.isDestroyed()) miniWin.close();
+  return true;
+});
+
 function trayMenu() {
   return Menu.buildFromTemplate([
     { label: `Abrir ${config.launcherName}`, click: showWindow },
+    { label: 'Ventana compacta', click: openMini },
     { type: 'separator' },
     { label: 'Salir', click: () => { quitting = true; app.quit(); } }
   ]);
@@ -693,6 +810,10 @@ function applyDiscordSetting() {
   }
 }
 app.on('before-quit', () => rpc.stop());
+
+// Aceleración por hardware: si el jugador la apagó en Ajustes (ventana en negro o parpadeos), se desactiva antes de
+// que Electron esté listo; por eso el cambio vale desde la siguiente vez que se abre el launcher.
+try { if (readSettings().hwAccel === false) app.disableHardwareAcceleration(); } catch {}
 
 app.whenReady().then(() => {
   if (!gotLock) return;
@@ -1095,6 +1216,30 @@ ipcMain.handle('modpacks:create', async (_e, p = {}) => {
 });
 
 // Cambia nombre, icono, notas, ajustes propios y (solo en las propias) versión de Minecraft y loader.
+// Acceso directo en el escritorio para jugar una instancia con un doble clic (Windows y Linux).
+ipcMain.handle('shortcut:create', (_e, id) => {
+  const { entry } = packRoot(id);
+  if (!/^[a-z0-9][a-z0-9._-]{0,59}$/i.test(entry.id)) throw new Error('Esa instancia no admite acceso directo.');
+  const name = cleanStr(entry.title, 60).replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim() || 'Minecraft';
+  const desktop = app.getPath('desktop');
+  // En desarrollo (electron .) hay que pasar la carpeta de la app antes del argumento.
+  const args = [...(process.defaultApp ? [app.getAppPath()] : []), `--jugar=${entry.id}`];
+  if (process.platform === 'win32') {
+    const file = path.join(desktop, `${name} - Nova PX.lnk`);
+    const ok = shell.writeShortcutLink(file, 'create', { target: process.execPath, args: args.map((a) => `"${a}"`).join(' '), description: `Jugar ${name} con Nova PX`, icon: process.execPath, iconIndex: 0 });
+    if (!ok) throw new Error('Windows no dejó crear el acceso directo.');
+    return { file: path.basename(file) };
+  }
+  if (process.platform === 'linux') {
+    const exe = process.env.APPIMAGE || process.execPath;
+    const q = (v) => `"${String(v).replace(/(["\\`$])/g, '\\$1')}"`;
+    const file = path.join(desktop, `nova-px-${entry.id}.desktop`);
+    fs.writeFileSync(file, ['[Desktop Entry]', 'Type=Application', `Name=${name} (Nova PX)`, `Exec=${[exe, ...args].map(q).join(' ')}`, `Icon=${ICON}`, 'Terminal=false', 'Categories=Game;', ''].join('\n'), { mode: 0o755 });
+    return { file: path.basename(file) };
+  }
+  throw new Error('En Mac todavía no se pueden crear accesos directos desde el launcher.');
+});
+
 ipcMain.handle('modpacks:update', (_e, p = {}) => {
   const list = readModpacks();
   const entry = list.find((x) => x.id === cleanStr(p.id, 60));
@@ -1220,8 +1365,8 @@ ipcMain.handle('mojang:versionArt', async () => {
       for (const [k, v] of Object.entries(wiki)) if (!art[k]) art[k] = v;
     }
   } catch {}
-  mojangArtCache = art;
-  return mojangArtCache;
+  if (Object.keys(art).length) mojangArtCache = art;
+  return art;
 });
 
 
@@ -1465,7 +1610,21 @@ ipcMain.handle('instance:updatesUndoInfo', (_e, id) => reparar.lastBackup(packRo
 ipcMain.handle('instance:updatesUndo', (_e, id) => {
   assertEditable();
   if (launching) throw new Error('Cierra Minecraft antes de deshacer la actualización.');
-  return reparar.undoLast(packRoot(id).root);
+  const { entry, root } = packRoot(id);
+  const r = reparar.undoLast(root);
+  // Si venía de «Aplicar cambios» de un código, el perfil vuelve a la revisión de antes.
+  const sh = r.meta && r.meta.share;
+  if (sh && Array.isArray(sh.shareFiles)) {
+    writeModpacks(readModpacks().map((x) => (x.id === entry.id ? {
+      ...x,
+      shareRev: Number.isSafeInteger(sh.shareRev) && sh.shareRev > 0 ? sh.shareRev : 1,
+      shareFiles: sh.shareFiles.slice(0, 2000),
+      ...(typeof sh.title === 'string' && sh.title ? { title: sh.title.slice(0, 80) } : {}),
+      ...(typeof sh.mcVersion === 'string' && /^[0-9][0-9a-zA-Z.\-]{0,20}$/.test(sh.mcVersion) ? { mcVersion: sh.mcVersion } : {}),
+      ...(sh.loader && typeof sh.loader === 'object' ? { loader: { type: String(sh.loader.type || 'vanilla').slice(0, 20), version: String(sh.loader.version || '').slice(0, 40) } } : {})
+    } : x)));
+  }
+  return { restored: r.restored };
 });
 
 // Reparar perfil: vuelve a bajar lo que falta o está dañado del modpack, aparta los .jar rotos y revisa Minecraft.
@@ -2666,6 +2825,14 @@ ipcMain.handle('modpacks:import', async (_e, p = {}) => {
     src = res.filePaths[0];
   }
   if (!path.isAbsolute(src) || !fs.existsSync(src)) throw new Error('No encuentro ese archivo.');
+  // Un archivo con mods o programas dentro (no descargados de Modrinth o CurseForge) pide confirmación antes.
+  if (p.confirmed !== true && fs.statSync(src).isFile()) {
+    // El mismo límite que el importador, antes de leer nada (un archivo enorme no entra en memoria).
+    if (fs.statSync(src).size > 1.5 * 1024 ** 3) throw new Error('Ese archivo es demasiado grande para importarlo.');
+    let report = null;
+    try { report = riesgoModpack.revisarZip(readZip(fs.readFileSync(src))); } catch {}
+    if (report && report.total) return { needsConfirm: true, path: src, message: riesgoModpack.aviso(report), total: report.total };
+  }
   installingPack = true;
   try {
     const entry = await importFromPath(src);
@@ -2756,6 +2923,25 @@ function typeOf(t) {
   content.typeInfo(t);
   return t;
 }
+// Carpeta de un mundo de la instancia: el nombre tiene que ser uno de sus mundos tal cual (nada de rutas).
+function worldDir(root, world) {
+  // Sin recorrer todos los mundos (calcular su tamaño bloquearía la ventana con partidas grandes).
+  const name = cleanStr(world, 200);
+  const saves = path.join(root, 'saves');
+  if (!name || name.startsWith('.') || name !== path.basename(name) || /[\\/\0]/.test(name)) throw new Error('Elige un mundo de esta instancia.');
+  const dir = path.join(saves, name);
+  if (path.dirname(dir) !== saves) throw new Error('Ese mundo no es válido.');
+  let st = null;
+  try { st = fs.lstatSync(dir); } catch { /* no existe */ }
+  if (!st || !st.isDirectory()) throw new Error('Elige un mundo de esta instancia.');
+  return dir;
+}
+// Dónde va un tipo de contenido: la instancia o, para datapacks, el mundo elegido.
+function contentRoot(p) {
+  const { entry, root } = packRoot(p.id);
+  const type = typeOf(p.type);
+  return { entry, type, instRoot: root, root: content.TYPES[type].perWorld ? worldDir(root, p.world) : root };
+}
 // Añadir archivos nuevos es seguro con el juego abierto (no toca los que ya están cargados); quitar, desactivar o actualizar no.
 function assertEditable({ adding = false } = {}) {
   if (launching && !adding) throw new Error('Cierra Minecraft antes de cambiar el contenido del modpack. Si se quedó colgado, usa «Cerrar Minecraft» en la pantalla de juego.');
@@ -2764,7 +2950,7 @@ function assertEditable({ adding = false } = {}) {
 ipcMain.handle('instance:content', async (_e, id) => {
   const { root } = packRoot(id);
   const items = [];
-  for (const type of Object.keys(content.TYPES)) {
+  for (const type of content.INSTANCE_TYPES) {
     for (const it of content.listContent(root, type)) {
       items.push({ ...it, hash: await cachedSha1(path.join(content.contentDir(root, type), it.file)) });
     }
@@ -2784,19 +2970,23 @@ ipcMain.handle('instance:content', async (_e, id) => {
 
 ipcMain.handle('instance:toggle', (_e, p = {}) => {
   assertEditable();
-  const { root } = packRoot(p.id);
-  return content.toggleContent(root, typeOf(p.type), cleanStr(p.file, 200));
+  const { root, type } = contentRoot(p);
+  return content.toggleContent(root, type, cleanStr(p.file, 200));
 });
 ipcMain.handle('instance:remove', (_e, p = {}) => {
   assertEditable();
-  const { root } = packRoot(p.id);
-  if (isBase(root, typeOf(p.type), cleanStr(p.file, 200))) throw new Error('Eso viene con el modpack y está protegido. Instala contenido extra aparte si quieres cambiar algo.');
-  content.removeContent(root, typeOf(p.type), cleanStr(p.file, 200));
+  const { root, type } = contentRoot(p);
+  if (!content.TYPES[type].perWorld && isBase(root, type, cleanStr(p.file, 200))) throw new Error('Eso viene con el modpack y está protegido. Instala contenido extra aparte si quieres cambiar algo.');
+  content.removeContent(root, type, cleanStr(p.file, 200));
+});
+// Datapacks de un mundo: { items: [{ file, enabled, size, mtime }] }.
+ipcMain.handle('instance:datapacks', (_e, p = {}) => {
+  const { root } = contentRoot({ ...p, type: 'datapack' });
+  return { items: content.listContent(root, 'datapack').sort((a, b) => a.file.localeCompare(b.file)) };
 });
 ipcMain.handle('instance:addLocal', async (_e, p = {}) => {
   assertEditable({ adding: true });
-  const { root } = packRoot(p.id);
-  const type = typeOf(p.type);
+  const { root, type } = contentRoot(p);
   const info = content.typeInfo(type);
   const res = await dialog.showOpenDialog(mainWindow, {
     title: `Elige archivos ${info.ext} para ${info.label.toLowerCase()}`,
@@ -2816,16 +3006,17 @@ ipcMain.handle('instance:addLocal', async (_e, p = {}) => {
   return { added, errors, running: launching };
 });
 
-function searchTarget(p) {
-  const { entry, root } = packRoot(p.id);
+function searchTarget(p, { needWorld = true } = {}) {
+  const { entry, root: instRoot } = packRoot(p.id);
   const type = typeOf(p.type);
   if (type === 'mod' && (!entry.loader || entry.loader.type === 'vanilla')) {
     throw new Error('Este modpack es Vanilla (sin Fabric, Forge ni NeoForge), así que no admite mods.');
   }
+  const root = content.TYPES[type].perWorld && needWorld ? worldDir(instRoot, p.world) : instRoot;
   return { entry, root, type, loader: entry.loader && entry.loader.type };
 }
 ipcMain.handle('instance:search', async (_e, p = {}) => {
-  const t = searchTarget(p);
+  const t = searchTarget(p, { needWorld: false });
   return content.searchContent(apiRequest, { type: t.type, mc: t.entry.mcVersion, loader: t.loader, query: cleanStr(p.query, 80), offset: p.offset });
 });
 // Explorar contenido suelto (mods, texturas, shaders) sin elegir aún la instancia.
@@ -2972,6 +3163,7 @@ ipcMain.handle('lang:openFolder', async () => {
 ipcMain.handle('settings:save', (_e, s) => {
   const clean = cleanSettings({ ...readSettings(), ...s, playSeconds: readSettings().playSeconds });
   writeSettings(clean);
+  applyUiScale(mainWindow, clean.uiScale);
   downloadLimit = clean.downloadLimitMbps;
   applyDiscordSetting();
   applyAutostart();
@@ -3049,10 +3241,24 @@ ipcMain.handle('system:info', () => ({
 }));
 
 // Estado que la interfaz recupera al abrirse (también cuando la ventana se vuelve a abrir tras jugar).
+// Último color pedido para los botones de la ventana (minimizar, maximizar, cerrar). Windows a veces los vuelve a
+// pintar con un color viejo al maximizar, restaurar o volver a mostrar la ventana: por eso se reaplica en esos momentos.
+let titleBarColors = { color: '#0d0f16', symbolColor: '#e8eaf2' };
+function applyTitleBar(win) {
+  if (process.platform !== 'win32' || !win || win.isDestroyed()) return false;
+  try { win.setTitleBarOverlay({ ...titleBarColors, height: 52 }); return true; } catch { return false; }
+}
+function keepTitleBar(win) {
+  if (process.platform !== 'win32' || !win) return;
+  for (const ev of ['maximize', 'unmaximize', 'restore', 'show', 'enter-full-screen', 'leave-full-screen']) {
+    win.on(ev, () => setTimeout(() => applyTitleBar(win), 50));
+  }
+}
 ipcMain.handle('win:overlay', (_e, c = {}) => {
   if (process.platform !== 'win32' || !mainWindow || mainWindow.isDestroyed()) return false;
   const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? v : d);
-  try { mainWindow.setTitleBarOverlay({ color: hex(c.color, '#0d0f16'), symbolColor: hex(c.symbol, '#e8eaf2'), height: 52 }); return true; } catch { return false; }
+  titleBarColors = { color: hex(c.color, '#0d0f16'), symbolColor: hex(c.symbol, '#e8eaf2') };
+  return applyTitleBar(mainWindow);
 });
 
 ipcMain.handle('app:state', async () => {
@@ -3414,6 +3620,26 @@ ipcMain.handle('skins:pick', async () => {
   return { name: path.basename(file), width: size.width, height: size.height, dataUrl: `data:image/png;base64,${buf.toString('base64')}` };
 });
 
+// Skins por defecto de Mojang, leídas del .jar del juego instalado (no van en el repositorio).
+const skinsOficiales = require('./lib/skins-oficiales');
+let officialSkins = null;
+function loadOfficialSkins() {
+  if (!officialSkins || !officialSkins.skins.length) officialSkins = skinsOficiales.readOfficialSkins(GAME_DIR);
+  return officialSkins;
+}
+ipcMain.handle('skins:official:list', () => {
+  const r = loadOfficialSkins();
+  return { version: r.version, skins: r.skins.map((s) => ({ id: s.id, name: s.name, slim: s.slim, dataUrl: `data:image/png;base64,${s.buf.toString('base64')}` })) };
+});
+ipcMain.handle('skins:official:pick', (_e, id) => {
+  if (typeof id !== 'string' || !/^[a-z]{3,8}-(wide|slim)$/.test(id)) throw new Error('Skin oficial no válida.');
+  const s = loadOfficialSkins().skins.find((x) => x.id === id);
+  if (!s) throw new Error('Esa skin oficial no está en tu juego instalado.');
+  skinsApi.validateSkinPng(s.buf);
+  pendingSkin = s.buf;
+  return { name: s.name, slim: s.slim, dataUrl: `data:image/png;base64,${s.buf.toString('base64')}` };
+});
+
 ipcMain.handle('skins:apply', async (_e, variant) => {
   const token = premiumToken();
   if (!pendingSkin) throw new Error('Primero elige un archivo de skin.');
@@ -3730,7 +3956,7 @@ ipcMain.handle('event:checkPassword', async (_e, password) => {
 const extras = require('./lib/main/ipc-extras')({
   ipcMain, fs, path, app, shell, dialog, clipboard: require('electron').clipboard, ClipboardItem: require('electron').ClipboardItem, nativeImage, GAME_DIR, USAGE_URL,
   readModpacks, writeModpacks, packRoot, instanceDir, instanceId, loadData, readSettings, send, pushLog,
-  apiRequest, downloadBuffer, cachedSha1, content, planAllUpdates, assertEditable, getMainWindow: () => mainWindow, packEntryFrom
+  apiRequest, downloadBuffer, cachedSha1, content, planAllUpdates, assertEditable, getMainWindow: () => mainWindow, packEntryFrom, safeStorage
 });
 
 // Loader Nova: lista fija de mods, "Actualizar Nova" y gráficos según la PC (lib/main/ipc-nova.js).
@@ -3750,9 +3976,15 @@ async function runPreload({ password = '', auto = false } = {}) {
   if (preloadJob) return preloadJob;
   if (launching) throw new Error('Cierra Minecraft antes de precargar el evento.');
   preloadJob = (async () => {
+    let stage = 'manifest';
+    const step = (next, text) => {
+      stage = next;
+      setPreloadState({ state: 'running', stage, text });
+      status(text);
+    };
     const status = (text) => { send('preload:status', { text }); };
     try {
-      setPreloadState({ state: 'running', text: 'Leyendo el evento…' });
+      step('manifest', 'Leyendo el evento…');
       const manifest = await loadData('manifest');
       const estado = require('./lib/evento-estado').estadoEfectivo(manifest.event);
       if (estado === 'ended') throw new Error('Este evento ya terminó.');
@@ -3762,14 +3994,15 @@ async function runPreload({ password = '', auto = false } = {}) {
       if (!loaders.SUPPORTED_LOADERS.includes(loaderType)) throw new Error(`El loader "${loaderType}" todavía no está soportado.`);
       fs.mkdirSync(eventDir, { recursive: true });
       // 1. Mods (primero, porque pueden pedir la contraseña).
-      status('Bajando los mods del evento…');
+      step('mods', 'Paso 1 de 4 · Bajando los mods del evento…');
       const m = await preloadMods(manifest, password, eventDir);
       // 2. Java, loader y Minecraft.
       const st = readSettings();
-      status('Preparando Java…');
+      step('java', 'Paso 2 de 4 · Preparando Java…');
       const javaPath = await preferJavaw(await resolveJava(manifest, loaderType, st));
+      step('loader', 'Paso 3 de 4 · Preparando el loader…');
       const { customId, forgeInstaller } = await prepareLoader({ manifest, loaderType, pack: null, eventDir, javaPath, status });
-      status('Bajando Minecraft…');
+      step('minecraft', 'Paso 4 de 4 · Bajando Minecraft…');
       await precarga.precargarMinecraft(mclc().Client, {
         root: GAME_DIR,
         version: { number: manifest.minecraftVersion, type: 'release', ...(customId ? { custom: customId } : {}) },
@@ -3787,8 +4020,9 @@ async function runPreload({ password = '', auto = false } = {}) {
       pushLog('launcher', `[Nova] Precarga ${auto ? 'automática ' : ''}del evento terminada${m.mods ? '' : ' (sin los mods protegidos)'}.`);
       return preloadState;
     } catch (err) {
-      setPreloadState({ state: 'error', error: cleanErr(err) });
-      throw err;
+      const error = redact(cleanErr(err));
+      setPreloadState({ state: 'error', stage, error });
+      return preloadState;
     } finally {
       preloadJob = null;
     }
@@ -3868,7 +4102,7 @@ ipcMain.handle('game:kill', () => {
   const child = gameChild;
   if (!child || !child.pid) {
     // Sin proceso conocido (el arranque falló o ya se cerró): se libera el bloqueo para poder editar el modpack.
-    launching = false;
+    launching = false; notifyMini();
     return { killed: false };
   }
   try {
@@ -3903,7 +4137,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
   await refreshRemote();
   const blocked = remote.blockReason(remoteCfg, app.getVersion(), { admin: await adminEligible() });
   if (blocked) throw new Error(blocked);
-  launching = true;
+  launching = true; notifyMini();
 
   try {
     // Un modpack instalado desde Modrinth se lanza con su propia carpeta y sin servidor.
@@ -4021,7 +4255,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
     launcher.on('debug', (m) => pushLog('launcher', String(m)));
     launcher.on('data', (m) => pushLog('minecraft', String(m).trimEnd()));
     launcher.on('close', (code) => {
-      launching = false;
+      launching = false; notifyMini();
       gameChild = null;
       currentTarget = null;
       // Cuánto duró la partida: si se cerró casi al instante, el motivo suele estar en los archivos del propio juego.
@@ -4087,7 +4321,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
       for (const [k, v] of Object.entries(envBackup)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
     }
     if (!child) {
-      launching = false;
+      launching = false; notifyMini();
       throw new Error('No se pudo iniciar Minecraft. Revisa la consola para ver el motivo.');
     }
     // Se anota el proceso del juego en la carpeta temporal: así otra limpieza no le borra los mods en plena partida.
@@ -4107,7 +4341,7 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
     enterGameMode();
     return true;
   } catch (err) {
-    launching = false;
+    launching = false; notifyMini();
     // Si falla antes de abrir Minecraft (Java, loader, contraseña), no se dejan mods descifrados.
     try { cleanupProtected(protectedRun); } catch {}
     protectedRun = false;

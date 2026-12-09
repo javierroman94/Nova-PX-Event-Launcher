@@ -3,7 +3,12 @@
   const root = document.documentElement;
   const g = (id) => document.getElementById(id);
   const PRESETS = ['#35d6ff', '#f2b84b', '#9d6bff', '#4cc9f0', '#5fd38d', '#ff6b8b', '#ff8a3d'];
-  const THEMES = new Set(['nova', 'dark', 'light', 'oled', 'catppuccin', 'tokyonight', 'dracula', 'rosepine', 'synthwave', 'cyberpunk', 'sakura', 'deepdark', 'nether', 'end', 'eclipse', 'vicesunset', 'xp', 'win7']);
+  const THEMES = new Set(['nova', 'dark', 'light', 'oled', 'contraste', 'catppuccin', 'tokyonight', 'dracula', 'rosepine', 'synthwave', 'cyberpunk', 'sakura', 'deepdark', 'nether', 'end', 'eclipse', 'vicesunset', 'xp', 'win7']);
+  const RETIRED = {
+    catppuccin: 'tokyonight', dracula: 'end', rosepine: 'sakura', synthwave: 'end',
+    cyberpunk: 'nova', deepdark: 'oled', eclipse: 'nether', vicesunset: 'sakura',
+    xp: 'light', win7: 'light'
+  };
   const SEASONS = new Set(['auto', 'off', 'navidad', 'halloween', 'anio', 'sanvalentin', 'carnaval', 'madres', 'ecuador']);
   // Animaciones: la casilla «Efectos animados» de Ajustes las apaga todas (.no-fx). Además, si Windows pide
   // reducir el movimiento, se quitan las partículas y las transiciones (.reduce-motion) y se sigue el cambio en vivo.
@@ -92,7 +97,10 @@
     if (!m || m.length < 3) return null;
     return '#' + m.slice(0, 3).map((n) => Math.round(Number(n)).toString(16).padStart(2, '0')).join('');
   }
-  window.addEventListener('nova-splash-closed', () => syncTitleBar());
+  // Al cerrar la intro (que pinta los botones de blanco) se vuelve al color del tema, y otra vez un momento después
+  // por si el aviso blanco de la intro llegó tarde. También al volver a la ventana.
+  window.addEventListener('nova-splash-closed', () => { syncTitleBar(); setTimeout(syncTitleBar, 1500); });
+  window.addEventListener('focus', () => { if (!document.getElementById('splash')) syncTitleBar(); });
   function syncTitleBar() {
     setTimeout(() => {
       try {
@@ -591,6 +599,8 @@
 
     if (g('effects')) g('effects').addEventListener('change', (e) => change({ effects: e.target.checked }));
     if (g('season-select')) g('season-select').addEventListener('change', (e) => change({ season: e.target.value }));
+    // Tamaño de la interfaz: lo aplica el proceso principal (zoom de la ventana) al guardarse.
+    if (g('ui-scale')) g('ui-scale').addEventListener('change', (e) => window.api.saveSettings({ uiScale: Number(e.target.value) }));
   }
 
   window.NovaTheme = {
@@ -604,7 +614,9 @@
     },
     async init(settings) {
       bindControls();
-      apply(settings);
+      const replacement = Object.hasOwn(RETIRED, settings?.theme) ? RETIRED[settings.theme] : null;
+      apply(replacement ? { ...settings, theme: replacement } : settings);
+      if (g('ui-scale')) g('ui-scale').value = String([0.9, 1, 1.1, 1.25].includes(Number(settings && settings.uiScale)) ? Number(settings.uiScale) : 1);
       setBackground(null);
     }
   };

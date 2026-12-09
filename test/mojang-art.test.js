@@ -10,7 +10,8 @@ const m = buildArtMap({ entries: [
   { type: 'release', version: '../x', image: { url: '/v2/images/a.jpg' } },
   { type: 'release', version: '1.18' }
 ] });
-assert.deepStrictEqual(Object.keys(m), ['1.21']);
+assert.deepStrictEqual(Object.keys(m), ['1.21', '26.4-snapshot-1']);
+assert.strictEqual(m['26.4-snapshot-1'].source, 'mojang');
 assert.strictEqual(m['1.21'].image, 'https://launchercontent.mojang.com/v2/images/121540x540.jpg');
 assert.deepStrictEqual(buildArtMap(null), {});
 const { wikiUrl, buildWikiMap, missingWikiKeys } = require('../lib/mojang-art');
@@ -21,6 +22,7 @@ const w = buildWikiMap({ query: { pages: {
   3: { title: 'Otra cosa', thumbnail: { source: 'https://minecraft.wiki/images/a.png' } }
 } } });
 assert.deepStrictEqual(Object.keys(w), ['1.12']);
+assert.strictEqual(w['1.12'].source, 'wiki');
 console.log('mojang-art.test OK');
 
 const missing = missingWikiKeys({ versions: [

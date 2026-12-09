@@ -186,9 +186,23 @@ function logRow(line) {
   return row;
 }
 
+// Cuántos avisos y errores hay, para mostrarlo en las fichas del filtro (se lleva la cuenta al añadir y quitar líneas).
+const logLevels = { warn: 0, error: 0 };
+function logTally(line, d) { const lv = logLevel(line); if (lv !== 'info') logLevels[lv] = Math.max(0, logLevels[lv] + d); }
+function logRecount() { logLevels.warn = 0; logLevels.error = 0; logLines.forEach((l) => logTally(l, 1)); }
+
 function logCount() {
   const n = logBox.querySelectorAll('.log-line').length;
   $('log-count').textContent = logLines.length ? `${n} de ${logLines.length} líneas` : '';
+  document.querySelectorAll('[data-log-filter]').forEach((b) => {
+    const k = b.dataset.logFilter;
+    let badge = b.querySelector('.seg-n');
+    // «Avisos» muestra avisos y errores juntos (igual que su filtro).
+    const v = k === 'error' ? logLevels.error : k === 'warn' ? logLevels.warn + logLevels.error : 0;
+    if (k === 'all' || !v) { if (badge) badge.remove(); return; }
+    if (!badge) { badge = el('span', 'seg-n'); b.append(badge); }
+    badge.textContent = String(v);
+  });
 }
 
 function logFollow() {
@@ -196,6 +210,7 @@ function logFollow() {
 }
 
 function logRender() {
+  logRecount();
   logBox.replaceChildren();
   if (!logLines.length) {
     logBox.append(el('p', 'log-empty', 'Aquí aparecerá el registro cuando inicies el juego.'));
@@ -212,7 +227,8 @@ function logRender() {
 function logAdd(line) {
   if (window.NovaGameEvents && window.NovaGameEvents.feed) { try { window.NovaGameEvents.feed(line); } catch {} }
   logLines.push(line);
-  if (logLines.length > MAX_LOG_LINES) logLines.shift();
+  logTally(line, 1);
+  if (logLines.length > MAX_LOG_LINES) logTally(logLines.shift(), -1);
   if (logLines.length === 1 || logBox.querySelector('.log-empty')) return logRender();
   if (logVisible(line)) {
     logBox.append(logRow(line));
@@ -238,12 +254,15 @@ $('log-search').addEventListener('input', logRender);
 
 $('log-clear').addEventListener('click', () => {
   logLines.length = 0;
+  logRecount();
   logRender();
 });
 
+// Lo que sale de la consola (copiar, reporte o guardar) va sin datos personales: ver renderer/privacidad-log.js.
+const sinDatos = (text) => (window.NovaPrivacidad ? window.NovaPrivacidad.tapar(text, { nick: currentUser && currentUser.name }) : text);
 $('log-copy').addEventListener('click', async () => {
   const btn = $('log-copy');
-  btn.textContent = (await copyToClipboard(logLines.join('\n'))) ? 'Copiado' : 'No se pudo copiar';
+  btn.textContent = (await copyToClipboard(sinDatos(logLines.join('\n')))) ? 'Copiado' : 'No se pudo copiar';
   setTimeout(() => (btn.textContent = 'Copiar'), 1500);
 });
 
@@ -266,13 +285,13 @@ $('log-report').addEventListener('click', async () => {
     ...tail,
     '```'
   ].join('\n');
-  btn.textContent = (await copyToClipboard(maskNick(text))) ? 'Copiado ✓' : 'No se pudo copiar';
+  btn.textContent = (await copyToClipboard(sinDatos(text))) ? 'Copiado ✓' : 'No se pudo copiar';
   setTimeout(() => (btn.textContent = 'Copiar reporte'), 1800);
 });
 
 $('log-save').addEventListener('click', () => {
   if (!logLines.length) return toast('No hay registro para guardar todavía.', 'error');
-  const url = URL.createObjectURL(new Blob([logLines.join('\n')], { type: 'text/plain' }));
+  const url = URL.createObjectURL(new Blob([sinDatos(logLines.join('\n'))], { type: 'text/plain' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = `novapx-registro-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.txt`;
@@ -303,7 +322,12 @@ function readSettingsForm() {
     startWithWindows: $('start-with-windows').checked,
     closeToTray: $('close-to-tray').checked,
     autoPreload: $('auto-preload').checked,
-    downloadLimitMbps: Number($('download-limit').value) || 0
+    downloadLimitMbps: Number($('download-limit').value) || 0,
+    startPage: $('start-page').value,
+    consoleOnPlay: $('console-on-play').checked,
+    doneSound: $('done-sound').checked,
+    mutePlaying: $('mute-playing').checked,
+    hwAccel: $('hw-accel').checked
   };
 }
 
@@ -330,6 +354,13 @@ function fillSettingsForm(s) {
   $('auto-preload').checked = s.autoPreload !== false;
   $('download-limit').value = String(s.downloadLimitMbps || 0);
   $('res-w').disabled = $('res-h').disabled = s.fullscreen;
+  $('start-page').value = ['home', 'modpacks', 'last'].includes(s.startPage) ? s.startPage : 'home';
+  $('console-on-play').checked = s.consoleOnPlay === true;
+  $('done-sound').checked = s.doneSound !== false;
+  $('mute-playing').checked = s.mutePlaying !== false;
+  $('hw-accel').checked = s.hwAccel !== false;
+  // Otras partes del launcher (sonidos, descargas, al jugar) leen estas preferencias de aquí.
+  window.novaPrefs = { consoleOnPlay: s.consoleOnPlay === true, doneSound: s.doneSound !== false, mutePlaying: s.mutePlaying !== false };
 }
 
 // En Microsoft Store y en Linux no se puede abrir con el sistema desde el launcher: se oculta la opción.

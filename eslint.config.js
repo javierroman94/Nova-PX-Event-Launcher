@@ -72,7 +72,7 @@ module.exports = [
   },
   {
     // Fuente del panda 3D de Pexy: módulo de navegador que se empaqueta en renderer/vendor/ (generado, sin revisar).
-    files: ['tools/pexy-3d/pexy-3d.src.js'],
+    files: ['tools/pexy-3d/pexy-3d.src.js', 'tools/pexy-3d/cuartos.src.js'],
     languageOptions: { sourceType: 'module', globals: { ...globals.browser } }
   },
   {

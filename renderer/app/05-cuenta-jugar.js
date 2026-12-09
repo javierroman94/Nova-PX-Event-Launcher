@@ -81,6 +81,7 @@ function applyStreamer(v) {
   const st = $('streamer-state');
   if (st) st.textContent = streamerOn ? (v.detected ? 'Activo: directo detectado' : 'Activo') : 'Inactivo';
   logRender();
+  document.dispatchEvent(new Event('nova-streamer')); // repinta lo que ya muestra el nick (p. ej. el centro de avisos abierto)
   renderAccountRows();
 }
 function renderAccountRows() {
@@ -218,7 +219,7 @@ function setSession(info) {
     $('chip-name').textContent = 'Iniciar sesión';
     $('chip-mode').textContent = '';
     chipAvatar.hidden = true;
-    bust.src = skinBust('Steve');
+    bust.src = skinBust(STEVE);
     loadHomeSkin(null);
     $('player-name').textContent = 'Sin sesión';
     $('player-mode').textContent = 'Elige cómo quieres entrar';
@@ -229,6 +230,25 @@ function setSession(info) {
 }
 
 $('player-action').addEventListener('click', () => goTo('account'));
+
+// Revisa el nick mientras se escribe, con las mismas reglas que comprueba el proceso principal al entrar.
+const NICK_OK = /^[A-Za-z0-9_]{3,16}$/;
+function checkNick() {
+  const v = $('offline-nick').value.trim();
+  const hint = $('offline-nick-hint');
+  let text = 'De 3 a 16 caracteres.';
+  let state = '';
+  if (v && /[^A-Za-z0-9_]/.test(v)) { text = 'Solo letras sin tildes, números y guion bajo.'; state = 'bad'; }
+  else if (v && v.length < 3) { text = `Te faltan ${3 - v.length} ${3 - v.length === 1 ? 'carácter' : 'caracteres'}.`; state = 'bad'; }
+  else if (NICK_OK.test(v)) { text = 'Nick válido.'; state = 'ok'; }
+  hint.textContent = text;
+  hint.dataset.state = state;
+  $('offline-nick').setAttribute('aria-invalid', String(state === 'bad'));
+  $('login-offline').disabled = !NICK_OK.test(v);
+}
+$('offline-nick').addEventListener('input', checkNick);
+$('offline-nick').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('login-offline').disabled) $('login-offline').click(); });
+checkNick();
 
 $('login-offline').addEventListener('click', async () => {
   try {
@@ -266,7 +286,10 @@ $('logout-btn').addEventListener('click', async () => {
 let playing = false;
 function setPlaying(value) {
   if (value && !playing && window.NovaMascot) window.NovaMascot.notify('game-start');
+  // «Abrir la consola al iniciar el juego» (Ajustes > Al jugar).
+  if (value && !playing && window.novaPrefs && window.novaPrefs.consoleOnPlay) { try { goTo('console'); } catch {} }
   playing = value;
+  window.novaPlaying = !!value;
   $('play-btn').disabled = value || !eventActive;
   const other = value && launchTarget && launchTarget.kind === 'pack';
   $('play-label').textContent = value ? (other ? 'Jugando otro modpack' : 'Iniciando…') : eventActive ? 'Jugar' : eventState === 'ended' ? 'Finalizado' : 'Próximamente';

@@ -5,7 +5,7 @@
 // Opcional: binding "LIMITER" (Rate Limiting de Cloudflare). Sin él se usa el límite en memoria de worker/limit.mjs.
 
 import { createLimiter } from './limit.mjs';
-import { createPack, getPack } from './pack.mjs';
+import { createPack, getPack, updatePack } from './pack.mjs';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NICK = /^[A-Za-z0-9_]{0,16}$/;
@@ -142,7 +142,7 @@ const MAX_PARTY = 8;
 const INVITE_MS = 30 * 60 * 1000;
 const STATUSES = new Set(['online', 'away', 'dnd', 'invisible']);
 const PET_GAMES = new Set(['stars', 'whack', 'memory', 'runner', 'orbit', 'skyrace', 'dunk', 'connect']);
-const OPS = new Set(['sync', 'leave', 'request', 'accept', 'remove', 'send', 'poll', 'status', 'block', 'unblock', 'invite', 'dismiss', 'party', 'challenge', 'verify', 'signup', 'signups', 'played', 'petrecord', 'petrecords', 'group', 'cosmetic', 'linkcode', 'linkclaim', 'unlinkall']);
+const OPS = new Set(['sync', 'leave', 'request', 'accept', 'remove', 'send', 'poll', 'status', 'block', 'unblock', 'invite', 'dismiss', 'party', 'challenge', 'verify', 'signup', 'signups', 'played', 'petrecord', 'petrecords', 'petrecordhome', 'petrecordshome', 'group', 'cosmetic', 'linkcode', 'linkclaim', 'unlinkall']);
 function cleanPetScores(value) {
   const out = {};
   if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
@@ -686,28 +686,30 @@ export class Presence {
 
     if (op === 'leave') { me.seen = 0; await this.save(me); if (me.st !== 'invisible') this.pushFriends(me, { t: 'presence', nick: me.n, on: false }); return json({ ok: true }); }
 
-    if (op === 'petrecord') {
+    if (op === 'petrecord' || op === 'petrecordhome') {
       const game = String(b.game || '');
       const score = Number(b.score);
       if (!PET_GAMES.has(game) || !Number.isSafeInteger(score) || score < 0 || score > 40) return json({ error: 'bad_record' }, 400);
       if (this.limited('pr:' + low(me.n), 40, 10 * 60000)) return json({ error: 'slow' }, 429);
-      const records = cleanPetScores(me.px);
+      const field = op === 'petrecordhome' ? 'houseRecords' : 'px';
+      const records = cleanPetScores(me[field]);
       const previous = records[game] ? records[game].score : -1;
       const improved = score > previous;
       if (improved) {
         records[game] = { score, at: now };
-        me.px = records;
+        me[field] = records;
         await this.save(me);
         this.pushFriends(me, { t: 'petrecord', nick: me.n });
       }
       return json({ ok: true, improved, best: Math.max(0, previous, score) });
     }
-    if (op === 'petrecords') {
+    if (op === 'petrecords' || op === 'petrecordshome') {
       if (this.limited('prs:' + low(me.n), 30, 60000)) return json({ error: 'slow' }, 429);
-      const players = [{ nick: me.n, me: true, records: cleanPetScores(me.px) }];
+      const field = op === 'petrecordshome' ? 'houseRecords' : 'px';
+      const players = [{ nick: me.n, me: true, records: cleanPetScores(me[field]) }];
       for (const nick of me.f) {
         const friend = await this.user(nick);
-        players.push({ nick: friend.n, me: false, records: cleanPetScores(friend.px) });
+        players.push({ nick: friend.n, me: false, records: cleanPetScores(friend[field]) });
       }
       return json({ players });
     }
@@ -974,6 +976,8 @@ export default {
     if (request.method === 'POST' && url.pathname.startsWith('/presence/') && OPS.has(url.pathname.slice(10))) { if (!(await allow(request, env, 'presence', 120, 60000))) return tooMany(); return presence(request, env, url.pathname.slice(10)); }
     // Códigos para compartir modpacks: crear tiene límite estricto (cada uno es una escritura en KV), leer es más libre.
     if (request.method === 'POST' && url.pathname === '/pack') { if (!(await allow(request, env, 'packpost', 6, 60 * 60 * 1000))) return tooMany(); return createPack(request, env); }
+    // Publicar cambios en un código: lo hace solo quien lo creó (llave de edición). 20 por hora y por IP.
+    if (request.method === 'PUT' && url.pathname.startsWith('/pack/')) { if (!(await allow(request, env, 'packput', 20, 60 * 60 * 1000))) return tooMany(); return updatePack(url.pathname.slice(6), request, env); }
     if (request.method === 'GET' && url.pathname.startsWith('/pack/')) { if (!(await allow(request, env, 'packget', 40, 60000))) return tooMany(); return getPack(url.pathname.slice(6), env); }
     if (request.method === 'POST' && url.pathname === '/ads/track') {
       if (!(await allow(request, env, 'ads', 20, 60000))) return tooMany();
