@@ -1,9 +1,9 @@
 # Nova Native — prototipo MIT
 
-Núcleo experimental propio, sin código de CubicLauncher ni dependencias externas. No reemplaza Electron ni se distribuye con el Launcher actual.
+Núcleo experimental propio, sin código de CubicLauncher; usa bibliotecas Rust externas para TLS, SHA-256 y archivos temporales. No reemplaza Electron ni se distribuye con el Launcher actual.
 
 ```sh
-cargo test --manifest-path native/Cargo.toml --offline
+cargo test --manifest-path native/Cargo.toml
 cargo run --manifest-path native/Cargo.toml -- java 1.21.11
 ```
 
@@ -12,6 +12,12 @@ La biblioteca contiene reglas iniciales de Java para versiones numéricas conoci
 ## Validación de artefactos
 
 El módulo `artifact` valida nombres de archivo portables, formato de digest SHA-256 y tamaño de flujos de lectura con un límite explícito. No calcula el digest, no descarga ni instala archivos. Las pruebas cubren rutas peligrosas, nombres reservados de Windows, formatos de digest inválidos y exceso de tamaño. Estas comprobaciones son preparatorias; no sustituyen la verificación criptográfica ni los controles de extracción y escritura atómica.
+
+## Descargas e instalación verificada
+
+`install::install_verified` calcula SHA-256 mientras escribe en un archivo temporal, aplica un límite de tamaño, sincroniza y publica sin sobrescribir destinos existentes. El directorio debe estar controlado por el usuario de la aplicación.
+
+`download::download` añade HTTPS con TLS, orígenes explícitamente autorizados, sin credenciales, proxies ambientales ni redirecciones, tiempos límite y respuesta HTTP 200 obligatoria. El digest debe proceder de un manifiesto confiable independiente. La lista de dominios no debe venir de datos no confiables. No se implementan todavía reanudación, descargas concurrentes ni integración con Electron. No admite URLs de GitHub Releases que requieran redirecciones. Faltan pruebas reales de transporte TLS y un Cargo.lock versionado antes de distribuir.
 
 ## Ruta de migración
 
