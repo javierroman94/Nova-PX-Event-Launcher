@@ -17,7 +17,7 @@ struct Attributes {
     storage:Vec<usize>,
 }
 impl Attributes {
-    fn new(handle:&mut HANDLE)->io::Result<Self>{
+    fn new(handles:&mut [HANDLE])->io::Result<Self>{
         let mut bytes=0usize;
         unsafe{InitializeProcThreadAttributeList(null_mut(),1,0,&mut bytes);}
         if bytes==0{return Err(io::Error::last_os_error());}
@@ -25,7 +25,7 @@ impl Attributes {
         let list=storage.as_mut_ptr().cast();
         if unsafe{InitializeProcThreadAttributeList(list,1,0,&mut bytes)}==0{return Err(io::Error::last_os_error());}
         let mut attrs=Self{storage};
-        if unsafe{UpdateProcThreadAttribute(attrs.ptr(),0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST as usize,(handle as *mut HANDLE).cast(),size_of::<HANDLE>(),null_mut(),null_mut())}==0{
+        if unsafe{UpdateProcThreadAttribute(attrs.ptr(),0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST as usize,handles.as_mut_ptr().cast(),std::mem::size_of_val(handles),null_mut(),null_mut())}==0{
             return Err(io::Error::last_os_error());
         }
         Ok(attrs)
@@ -38,9 +38,7 @@ impl Drop for Attributes{
     fn drop(&mut self){unsafe{DeleteProcThreadAttributeList(self.ptr());}}
 }
 // Java expects usable standard handles even for a console-less process.
-fn null_handle()->io::Result<Handle>{
-    use std::os::windows::io::AsRawHandle;
-    let file=std::fs::OpenOptions::new().read(true).write(true).open("NUL")?;
+fn inherited_handle(file:&impl std::os::windows::io::AsRawHandle)->io::Result<Handle>{
     let mut raw=null_mut();
     unsafe{
         let current=GetCurrentProcess();
@@ -104,15 +102,21 @@ pub(super) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration
         if SetInformationJobObject(job.0,JobObjectExtendedLimitInformation,(&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32)==0{
             return Err(io::Error::last_os_error());
         }
-        let nul=null_handle()?;
-        let mut inherited=nul.0;
+        let null_file=std::fs::OpenOptions::new().read(true).write(true).open("NUL")?;
+        let nul=inherited_handle(&null_file)?;
+        // Only the known, verified Java version probe captures diagnostics.
+        let diagnostic=executable.file_name().is_some_and(|n|n.eq_ignore_ascii_case("java.exe")) && args==["-version"];
+        let (mut reader,writer)=std::io::pipe()?;
+        let stderr=if diagnostic{Some(inherited_handle(&writer)?)}else{None};
+        let mut inherited=vec![nul.0];
+        if let Some(h)=&stderr{inherited.push(h.0);}
         let mut attrs=Attributes::new(&mut inherited)?;
         let mut startup:STARTUPINFOEXW=zeroed();
         startup.StartupInfo.cb=size_of::<STARTUPINFOEXW>() as u32;
         startup.StartupInfo.dwFlags=STARTF_USESTDHANDLES;
         startup.StartupInfo.hStdInput=nul.0;
         startup.StartupInfo.hStdOutput=nul.0;
-        startup.StartupInfo.hStdError=nul.0;
+        startup.StartupInfo.hStdError=stderr.as_ref().map_or(nul.0,|h|h.0);
         startup.lpAttributeList=attrs.ptr();
         let mut info:PROCESS_INFORMATION=zeroed();
         if CreateProcessW(app.as_ptr(),cmd.as_mut_ptr(),null(),null(),1,CREATE_SUSPENDED|CREATE_NO_WINDOW|CREATE_UNICODE_ENVIRONMENT|EXTENDED_STARTUPINFO_PRESENT,env.as_ptr().cast(),cwd.as_ptr(),&startup.StartupInfo,&mut info)==0{
@@ -127,12 +131,40 @@ pub(super) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration
             WaitForSingleObject(process.0,5000);
             return Err(error);
         }
+        // Drop all parent write ends and drain the pipe before resuming.
+        drop(attrs);
+        drop(stderr);
+        drop(writer);
+        let output=std::thread::spawn(move||{
+            use std::io::Read;
+            let mut captured=Vec::new();
+            let mut buffer=[0u8;1024];
+            while let Ok(n)=reader.read(&mut buffer){
+                if n==0{break;}
+                let keep=n.min(4096usize.saturating_sub(captured.len()));
+                captured.extend_from_slice(&buffer[..keep]);
+            }
+            captured
+        });
         if ResumeThread(thread.0)==u32::MAX{return Err(io::Error::last_os_error());}
         match WaitForSingleObject(process.0,timeout.as_millis().max(1) as u32){
             WAIT_OBJECT_0=>{
                 let mut code=0;
                 if GetExitCodeProcess(process.0,&mut code)==0{return Err(io::Error::last_os_error());}
-                // Closing the job also terminates any remaining associated children.
+                // Close the job before reading diagnostics; no child keeps the pipe open.
+                drop(job);
+                if diagnostic && code!=0{
+                    // Do not wait indefinitely for a pipe reader.
+                    let start=std::time::Instant::now();
+                    while !output.is_finished() && start.elapsed()<Duration::from_secs(2){
+                        std::thread::sleep(Duration::from_millis(10));
+                    }
+                    if output.is_finished(){
+                        let bytes=output.join().unwrap_or_default();
+                        let message:String=String::from_utf8_lossy(&bytes).chars().map(|c|if c.is_control(){' '}else{c}).collect();
+                        return Err(io::Error::other(format!("Java version probe exit {code}: {message}")));
+                    }
+                }
                 Ok(ExitStatus::from_raw(code))
             },
             WAIT_TIMEOUT=>{
