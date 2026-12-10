@@ -1,63 +1,56 @@
 # Nova Native — prototipo MIT
 
-Núcleo experimental propio, sin código de CubicLauncher; usa bibliotecas Rust externas para TLS, SHA-256 y archivos temporales. No reemplaza Electron ni se distribuye con el Launcher actual.
+Núcleo experimental propio de NOVA PX. No reemplaza Electron ni se distribuye con el Launcher estable. No incorpora código GPL de CubicLauncher o OneLauncher.
+
+## Compilar y probar
 
 ```sh
 cargo test --locked --manifest-path native/Cargo.toml
 cargo run --locked --manifest-path native/Cargo.toml -- java 1.21.11
+cargo run --release --locked --manifest-path native/Cargo.toml -- benchmark
+cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-temurin 21
+cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-modrinth
 ```
 
-La biblioteca contiene reglas iniciales de Java para versiones numéricas conocidas y clasificación básica de errores. No descarga Java, no instala mods, no ejecuta Minecraft ni procesa credenciales. Las reglas actuales del Launcher siguen siendo autoritativas; faltan pruebas de paridad, especialmente Forge y versiones no numéricas.
+Los comandos smoke descargan paquetes reales en directorios temporales. No ejecutan Minecraft ni mods. Los dos proyectos Rust tienen Cargo.lock versionado.
 
-## Validación de artefactos
+## Descarga, caché y reparación
 
-El módulo `artifact` valida nombres de archivo portables, formato de digest SHA-256 y tamaño de flujos de lectura con un límite explícito. No calcula el digest, no descarga ni instala archivos. Las pruebas cubren rutas peligrosas, nombres reservados de Windows, formatos de digest inválidos y exceso de tamaño. Estas comprobaciones son preparatorias; no sustituyen la verificación criptográfica ni los controles de extracción y escritura atómica.
+- `artifact`: nombres portables, SHA-256 y límites de lectura.
+- `install`: verificación SHA-256, archivo temporal y publicación sin sobrescritura.
+- `download`: HTTPS con orígenes explícitos, sin proxy ambiental ni redirecciones; descarga por lotes de hasta ocho trabajos.
+- `download_resumable`: hasta tres intentos dentro de una llamada, Range/If-Range con ETag fuerte, comprobación Content-Range y SHA-256 final. No persiste descargas parciales entre reinicios.
+- `repair` y `cache`: detección de ausencia/corrupción y sustitución verificada; el llamador controla y serializa el directorio.
 
-## Descargas e instalación verificada
+Los digests deben proceder de metadatos confiables. No equivalen a firmas de código. No se garantiza seguridad contra modificaciones concurrentes por procesos externos.
 
-`install::install_verified` calcula SHA-256 mientras escribe en un archivo temporal, aplica un límite de tamaño, sincroniza y publica sin sobrescribir destinos existentes. El directorio debe estar controlado por el usuario de la aplicación.
+## Java y archivos
 
-`download::download` añade HTTPS con TLS, orígenes explícitamente autorizados, sin credenciales, proxies ambientales ni redirecciones, tiempos límite y respuesta HTTP 200 obligatoria. El digest debe proceder de un manifiesto confiable independiente. La lista de dominios no debe venir de datos no confiables. Incluye descarga por lotes de hasta ocho trabajos y hasta dos reintentos por error transitorio de conexión. No implementa reanudación parcial ni integración con Electron. No admite URLs de GitHub Releases que requieran redirecciones. Faltan pruebas reales de transporte TLS antes de distribuir. Ambos proyectos Rust tienen Cargo.lock versionado y CI con --locked.
+`java` descubre instalaciones locales y valida metadatos de Java. La selección de versión es una heurística; falta comprobar paridad completa con Electron y lanzamiento de Minecraft.
 
-## Módulos adicionales
+`adoptium` consulta Eclipse Temurin (JRE, alternativa JDK) y Azul Zulu 8 para Linux x64 y macOS ARM64. Verifica SHA-256 y origen HTTPS. `archive` extrae ZIP/TAR.GZ en un directorio temporal con límites, rechaza rutas externas, colisiones y archivos especiales; materializa enlaces internos a archivos y directorios simples como copias, sin crear enlaces simbólicos. No admite todos los formatos de enlaces.
 
-- `batch`: concurrencia acotada y reintentos de errores transitorios.
-- `cache`: almacenamiento por SHA-256 y comprobación al consultar. El consumidor debe volver a verificar durante la instalación; no confiar en rutas modificables por terceros.
-- `java`: selección de versión compatible a partir de runtimes conocidos, con la regla especial de Forge antiguo; no descubre ni instala ejecutables.
-- `mods`: detección de duplicados, dependencias ausentes y conflictos por ID exacto; no resuelve rangos de versiones ni inspecciona archivos JAR.
+Versiones objetivo: 8, 16, 17, 21 y 25. La disponibilidad de Java 16 depende del proveedor y arquitectura; no se presume soporte actual. No instalar paquetes sin digest verificable.
 
-## Perfiles compartibles y rendimiento
+## Mods
 
-El módulo `profile` importa y exporta metadatos JSON con esquema 1, nombre, versión Minecraft, loader y lista de mods con SHA-256. Rechaza campos desconocidos, nombres de archivos inseguros, duplicados, más de 512 mods y documentos de más de 256 KiB. No contiene tokens, rutas locales, argumentos JVM ni URLs; no instala automáticamente archivos ni sincroniza mundos. Es un formato experimental propio, no compatible con OneLauncher.
+`providers` consulta Modrinth por versión Minecraft y loader, obtiene dependencias obligatorias transitivas con límites, y conecta el catálogo con `mods` para resolver versiones exactas. Opcionales y embebidas no se instalan automáticamente. Las dependencias sin ID de proyecto y conflictos específicos de versión no admitidos se rechazan. Se requiere aprobación del conjunto de mods antes de instalar. La instalación aislada verifica SHA-512 y tamaño y publica un directorio nuevo sin sobrescribir. No ejecuta JAR ni integra todavía el flujo de mods con Tauri. No interpreta todos los rangos Fabric/Forge ni inspecciona JAR.
 
-El módulo `benchmark` mide duraciones de operaciones internas con muestras ordenadas. No mide RAM, arranque de escritorio ni FPS de Minecraft. Para comparar Electron y un futuro prototipo nativo, utilizar el mismo equipo, perfiles, Java y condiciones, separar caché fría y caliente y registrar al menos 10 ejecuciones.
+## Perfiles, diagnóstico y escritorio
 
-## Referencias de arquitectura
+`profile` valida JSON esquema 1, sin credenciales, rutas locales ni URLs. `diagnostics` analiza registros locales con límite de 1 MiB y devuelve consejos estáticos.
 
-- [CubicLauncher](https://github.com/CubicLauncherDevs/CubicLauncher): referencia de separación entre interfaz y núcleo nativo.
-- [OneLauncher / OneClient](https://github.com/Polyfrost/OneLauncher): referencia de perfiles portables, organización modular y distribución multiplataforma firmada.
+`native-desktop/` es una vista Tauri 2 con frontend local, consulta y descarga Java a datos privados de la aplicación, diagnóstico y validación de perfiles. No expone rutas arbitrarias, shell, credenciales ni plugins. La prueba gráfica Linux activa el botón de instalación Java 21. Windows y macOS compilan, pero aún no tienen prueba gráfica equivalente. No genera instaladores ni lanza el juego.
 
-Ambos son referencias externas; no se incorpora su código GPL. Mantener MIT. No confundir el empaquetador cargo-packager de OneLauncher con una prueba de que use Tauri como interfaz actual. La elección de Tauri para Nova sigue pendiente de un prototipo comparativo.
+## Evidencia de fase 2
 
-## Ruta de migración
+- Commit `887b1dd`: [CI nativo](https://github.com/javierroman94/Nova-PX-Event-Launcher/actions/runs/48537574936). Windows y Linux: 46 pruebas por plataforma, Java 8/17/21/25 reales, Modrinth y reparación exitosos. macOS cancelado en la primera ejecución; requiere revalidación.
+- Commit `943c8ee`: Java 8/17/21/25 reales en macOS ARM64, incluido Zulu 8; Linux Java 8 falló entonces y se corrigió después.
+- Pruebas de reanudación con interrupción HTTP local y resolución transitiva mediante fixtures superadas en Windows y Linux. HTTPS real de Modrinth validado; no se simula una interrupción TLS.
+- SHA-256 en release: 8 MiB, 21 muestras; se registra la mediana y el rendimiento en CI. No permite afirmar mejoras de RAM, FPS o velocidad frente a Electron en hardware distinto.
 
-1. Medir arranque, memoria RSS, tamaño instalado y tiempos de descarga de Electron con datos reproducibles en el mismo equipo.
-2. Validar este núcleo en Windows, Linux y macOS; comparar reglas Java y diagnóstico con la implementación existente.
-3. Implementar descarga HTTPS con límite, reanudación segura, digest obligatorio y escritura atómica; probar con servidor local y archivos de ensayo.
-4. Añadir proveedores Java con manifiestos verificables y resolución de dependencias de mods; no sustituir el flujo existente sin paridad.
-5. Crear prototipo Tauri separado y evaluar permisos, IPC, actualización firmada, OAuth Microsoft y almacenamiento seguro. Nunca exponer secretos a la interfaz.
-6. Migrar eventos, amigos, perfiles, capas, Pexy y Nova Core gradualmente. Mantener Electron como alternativa hasta validar Windows y otras plataformas.
+## Antes de cerrar y publicar
 
-No hay resultados de rendimiento todavía. No se promete menor RAM, tamaño o más FPS sin medición. No publicar versiones ni fusionar automáticamente.
+Completar revalidación macOS, disponibilidad de Java 16, prueba real de un mod con dependencia obligatoria y revisión del inventario de licencias. Consultar [inventario Rust](LICENSE-INVENTORY.md), generar avisos para distribución y revisar dependencias nativas, MPL y licencias de runtimes. La fase 3 deberá probar lanzamiento real de Minecraft y motores separados. No fusionar ni publicar automáticamente.
 
-## Nova Desktop Preview
-
-El proyecto separado `native-desktop/` contiene una ventana Tauri 2 con frontend local y dos comandos explícitos: consultar Java y validar perfiles JSON. No incluye plugins, cuentas, lanzamiento de Minecraft ni permisos de archivos. La configuración restringe contenido remoto y no genera instaladores todavía. Compilar con `cargo check --locked --manifest-path native-desktop/Cargo.toml` o ejecutar con `cargo run --locked --manifest-path native-desktop/Cargo.toml` después de instalar los requisitos de Tauri de cada sistema. La comprobación inicial cargo check pasó en las tres plataformas. La compilación completa y la prueba gráfica IPC de Linux añadidas posteriormente requieren resultados del CI. No sustituye Electron.
-
-## Licencias y validación de distribución
-
-Consultar [inventario Rust](LICENSE-INVENTORY.md). Antes de publicar, generar avisos y textos de licencia para los componentes realmente distribuidos, revisar MPL y dependencias nativas de cada plataforma y ejecutar una auditoría de vulnerabilidades Rust. La prueba gráfica `--smoke` solo se usa en modo explícito y verifica respuestas IPC; no prueba lanzamiento de Minecraft. No publicar instaladores sin revisión y autorización.
-
-## Fase 2: reparación
-
-`repair::inspect` comprueba tamaño y SHA-256, distingue archivos ausentes, válidos o corruptos y rechaza enlaces simbólicos. `repair::repair` conserva el archivo válido y verifica el reemplazo temporal antes de publicar. `cache::ensure` reutiliza esta operación para la caché. El llamador debe controlar el directorio y serializar operaciones sobre el mismo destino; no es seguro contra escrituras concurrentes externas. No se integra todavía con la interfaz ni descarga por sí solo. Pruebas nuevas pendientes de CI.
+Referencias de arquitectura, sin incorporar código: [CubicLauncher](https://github.com/CubicLauncherDevs/CubicLauncher), [OneLauncher](https://github.com/Polyfrost/OneLauncher).
