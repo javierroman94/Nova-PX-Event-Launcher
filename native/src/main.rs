@@ -23,6 +23,9 @@ fn main() {
         [_, command] if command == "smoke-modrinth-dependencies" => {
             if let Err(e)=smoke_modrinth("modmenu",true){eprintln!("Modrinth dependency smoke: {e}");std::process::exit(1);}
         },
+        [_, command] if command == "smoke-horizon-download" => {
+            if let Err(e)=smoke_horizon_download(){eprintln!("Horizon download smoke: {e}");std::process::exit(1);}
+        },
         [_, command] if command == "probe-java16" => {
             if let Err(e)=probe_java16(){eprintln!("Java 16 probe: {e}");std::process::exit(1);}
         },
@@ -43,7 +46,7 @@ fn main() {
             let median = benchmark::median(&values).unwrap().as_secs_f64();
             println!("SHA256 bytes=8388608 samples=21 median_ms={:.3} throughput_MiB_s={:.2}", median*1000.0, 8.0/median.max(f64::EPSILON));
         },
-        _ => { eprintln!("Uso: nova-native java VERSION | diagnose | benchmark | smoke-temurin [MAJOR] | smoke-modrinth | smoke-modrinth-dependencies | probe-java16"); std::process::exit(2); }
+        _ => { eprintln!("Uso: nova-native java VERSION | diagnose | benchmark | smoke-temurin [MAJOR] | smoke-modrinth | smoke-modrinth-dependencies | probe-java16 | smoke-horizon-download"); std::process::exit(2); }
     }
 }
 
@@ -97,5 +100,19 @@ fn smoke_modrinth(project:&str,require_dependency:bool)->std::io::Result<()> {
         if std::fs::read(path)?!=bytes {return Err(std::io::Error::other("repair differs"));}
     }
     println!("NOVA_MODRINTH_SMOKE PASS {project}");
+    Ok(())
+}
+
+fn smoke_horizon_download()->std::io::Result<()> {
+    let root=tempfile::tempdir()?;
+    let a=nova_native::horizon::asset_for(std::env::consts::OS,std::env::consts::ARCH)
+        .ok_or(std::io::ErrorKind::Unsupported)?;
+    let path=nova_native::horizon::download(root.path(),true)?;
+    use sha2::{Digest,Sha256};
+    let bytes=std::fs::read(path)?;
+    if bytes.len() as u64!=a.size||format!("{:x}",Sha256::digest(&bytes))!=a.sha256 {
+        return Err(std::io::Error::other("Horizon archive verification failed"));
+    }
+    println!("NOVA_HORIZON_DOWNLOAD PASS {} {} bytes={}",nova_native::horizon::TAG,a.name,a.size);
     Ok(())
 }
