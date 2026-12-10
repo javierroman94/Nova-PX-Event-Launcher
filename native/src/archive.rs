@@ -105,7 +105,7 @@ fn resolve_link(path:&Path,links:&BTreeMap<PathBuf,PathBuf>,regular:&std::collec
     for _ in 0..32 {
         if regular.contains(current){return Ok(current.to_owned());}
         if !seen.insert(current.to_owned()){return Err(reason("cyclic TAR link"));}
-        current=links.get(current).map(PathBuf::as_path).ok_or_else(||reason("TAR link target missing or not a regular file"))?;
+        current=links.get(current).map(PathBuf::as_path).ok_or_else(||io::Error::new(io::ErrorKind::InvalidData,format!("TAR link target missing: {:?} -> {:?}",path,current)))?;
     }
     Err(reason("TAR link chain too long"))
 }
@@ -136,19 +136,47 @@ fn untar(reader:impl Read,root:&Path)->io::Result<()> {
             regular.insert(path);
         }
     }
-    // Resolve chains against the archive index, never against host symlinks.
+    // Resolve against the original archive index. Directory aliases are expanded
+    // into copies only when their subtree contains no other aliases.
+    let mut targets=regular.clone();
+    for (name,directory) in state.seen.values() {
+        if *directory {targets.insert(PathBuf::from(name));}
+    }
     for path in links.keys() {
-        let target=resolve_link(path,&links,&regular)?;
-        let source=root.join(target);
-        let meta=fs::symlink_metadata(&source)?;
-        if !meta.is_file() {return Err(invalid());}
-        #[cfg(unix)]
-        let executable={use std::os::unix::fs::PermissionsExt;meta.permissions().mode()&0o111!=0};
-        #[cfg(not(unix))]
-        let executable=false;
-        state.write(root,path,File::open(source)?,meta.len(),executable)?;
+        let target=resolve_link(path,&links,&targets)?;
+        if !regular.contains(&target) {
+            if path.starts_with(&target) || target.starts_with(path)
+                || links.keys().any(|p|p.starts_with(&target)) {
+                return Err(reason("recursive or nested directory alias"));
+            }
+            let dest=root.join(path);
+            fs::create_dir_all(dest)?;
+            for (name,directory) in state.seen.clone().values() {
+                let original=Path::new(name);
+                if original==target || !original.starts_with(&target) {continue;}
+                let suffix=original.strip_prefix(&target).map_err(|_|invalid())?;
+                let copy=path.join(suffix);
+                // Register expanded entries to preserve collision and count limits.
+                let portable=copy.iter().map(|p|p.to_str().unwrap_or("")).collect::<Vec<_>>().join("/");
+                state.path(&portable,*directory)?;
+                if *directory {fs::create_dir_all(root.join(&copy))?;}
+                else {copy_regular(&mut state,root,original,&copy)?;}
+            }
+            continue;
+        }
+        copy_regular(&mut state,root,&target,path)?;
     }
     Ok(())
+}
+fn copy_regular(state:&mut Extraction,root:&Path,target:&Path,path:&Path)->io::Result<()> {
+    let source=root.join(target);
+    let meta=fs::symlink_metadata(&source)?;
+    if !meta.is_file() {return Err(invalid());}
+    #[cfg(unix)]
+    let executable={use std::os::unix::fs::PermissionsExt;meta.permissions().mode()&0o111!=0};
+    #[cfg(not(unix))]
+    let executable=false;
+    state.write(root,path,File::open(source)?,meta.len(),executable)
 }
 /// Extract in a fresh private temporary directory. Failed operations clean up.
 /// Archive authenticity must be verified independently before calling.
@@ -230,6 +258,21 @@ mod tests {
         assert!(resolve_link(Path::new("jdk/a"),&links,&regular).is_err());
         links.insert(p("jdk/b"),p("jdk/missing"));
         assert!(resolve_link(Path::new("jdk/a"),&links,&regular).is_err());
+    }
+    #[test] fn copies_directory_alias() {
+        let root=tempfile::tempdir().unwrap();
+        let enc=flate2::write::GzEncoder::new(Vec::new(),flate2::Compression::fast());
+        let mut tar=tar::Builder::new(enc);
+        let mut h=tar::Header::new_gnu();
+        h.set_entry_type(tar::EntryType::Symlink);h.set_size(0);h.set_mode(0o777);
+        tar.append_link(&mut h,"jdk/alias","lib").unwrap();
+        let mut h=tar::Header::new_gnu();
+        h.set_size(3);h.set_mode(0o644);h.set_cksum();
+        tar.append_data(&mut h,"jdk/lib/nested/file",&b"abc"[..]).unwrap();
+        let archive=root.path().join("java.tar.gz");
+        fs::write(&archive,tar.into_inner().unwrap().finish().unwrap()).unwrap();
+        let stage=extract(&archive,root.path()).unwrap();
+        assert_eq!(fs::read(stage.path().join("jdk/alias/nested/file")).unwrap(),b"abc");
     }
     #[test] fn extracts_zip() {
         use std::io::Write;
