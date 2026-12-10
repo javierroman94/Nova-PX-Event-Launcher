@@ -41,7 +41,7 @@ async fn java_install(app:tauri::AppHandle,major:u8)->Result<u8,&'static str> {
         if !std::fs::symlink_metadata(&root).map_err(|_|"Directorio inválido")?.is_dir() {
             return Err("Directorio inválido");
         }
-        let releases=nova_native::adoptium::latest(major).map_err(|_|"No se pudo consultar Eclipse Adoptium")?;
+        let releases=nova_native::adoptium::latest(major).map_err(|_|"No se pudo consultar el proveedor de Java")?;
         let release=releases.first().ok_or("No hay un paquete compatible disponible")?;
         nova_native::adoptium::install(release,&root).map(|r|r.major).map_err(|e| {
             if e.kind()==std::io::ErrorKind::AlreadyExists {"El paquete ya existe; comprueba Java instalado"} else {"No se pudo verificar o instalar el paquete"}
