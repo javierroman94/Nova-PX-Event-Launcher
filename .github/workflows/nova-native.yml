@@ -26,3 +26,7 @@ jobs:
       - name: Install and execute real Temurin 21
         timeout-minutes: 10
         run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-temurin
+
+      - name: Download and repair real Modrinth mod
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-modrinth
