@@ -1,14 +1,17 @@
 # Inventario de licencias Rust — Nova 2.0
 
-Fuente: ejecución de GitHub Actions 48485584209, Cargo metadata --locked. Incluye dependencias de plataformas alternativas; no equivale al contenido de un instalador.
+Fuente: ejecución de GitHub Actions 48540623783, Cargo metadata --locked. Incluye dependencias de plataformas alternativas; no equivale al contenido de un instalador.
 
 Antes de distribuir: conservar avisos y textos exigidos; revisar archivos MPL-2.0 y cambios propios sobre ellos; revisar bibliotecas nativas y recursos de terceros por plataforma. No incorporar código propietario de Lunar ni recursos de Minecraft sin autorización. Este inventario no certifica cumplimiento jurídico ni ausencia de vulnerabilidades.
 
 ## native
 
-`LOCK SHA256 native c20b23ee01eaafa315faa2b37c0009af75789486c5013e835ce589a57dc2d6f8`
+165 paquetes de Cargo metadata.
+
+`LOCK SHA256 native a1f4359940c3072589c9a0816e9be2dfd9395eaaa3e8abef83fb13af07d715f1`
 
 ```text
+adler2 2.0.1 0BSD OR MIT OR Apache-2.0
 atomic-waker 1.1.2 Apache-2.0 OR MIT
 base64 0.22.1 MIT OR Apache-2.0
 base64 0.23.1 MIT OR Apache-2.0
@@ -20,14 +23,19 @@ cc 1.13.0 MIT OR Apache-2.0
 cfg-if 1.0.5 MIT OR Apache-2.0
 cfg_aliases 0.2.2 MIT
 chacha20 0.10.2 MIT OR Apache-2.0
+constant_time_eq 0.6.2 CC0-1.0 OR MIT-0 OR Apache-2.0
 cpufeatures 0.2.17 MIT OR Apache-2.0
 cpufeatures 0.3.2 MIT OR Apache-2.0
+crc32fast 1.5.6 MIT OR Apache-2.0
 crypto-common 0.1.7 MIT OR Apache-2.0
 digest 0.10.7 MIT OR Apache-2.0
 displaydoc 0.2.7 MIT OR Apache-2.0
+equivalent 1.0.3 Apache-2.0 OR MIT
 errno 0.3.15 MIT OR Apache-2.0
 fastrand 2.5.0 Apache-2.0 OR MIT
+filetime 0.2.30 MIT/Apache-2.0
 find-msvc-tools 0.1.17 MIT OR Apache-2.0
+flate2 1.1.11 MIT OR Apache-2.0
 form_urlencoded 1.2.3 MIT OR Apache-2.0
 futures-channel 0.3.34 MIT OR Apache-2.0
 futures-core 0.3.34 MIT OR Apache-2.0
@@ -38,6 +46,7 @@ futures-util 0.3.34 MIT OR Apache-2.0
 generic-array 0.14.7 MIT
 getrandom 0.2.17 MIT OR Apache-2.0
 getrandom 0.4.4 MIT OR Apache-2.0
+hashbrown 0.17.2 MIT OR Apache-2.0
 http 1.6.0 MIT OR Apache-2.0
 http-body 1.1.0 MIT
 http-body-util 0.1.5 MIT
@@ -54,6 +63,7 @@ icu_properties_data 2.4.0 Unicode-3.0
 icu_provider 2.4.0 Unicode-3.0
 idna 1.1.0 MIT OR Apache-2.0
 idna_adapter 1.2.2 Apache-2.0 OR MIT
+indexmap 2.14.2 Apache-2.0 OR MIT
 ipnet 2.12.3 MIT OR Apache-2.0
 itoa 1.0.19 MIT OR Apache-2.0
 js-sys 0.3.107 MIT OR Apache-2.0
@@ -63,7 +73,9 @@ litemap 0.8.3 Unicode-3.0
 log 0.4.35 MIT OR Apache-2.0
 lru-slab 0.1.3 MIT OR Apache-2.0 OR Zlib
 memchr 2.8.4 Unlicense OR MIT
+miniz_oxide 0.9.1 MIT OR Zlib OR Apache-2.0
 mio 1.2.5 MIT
+nix 0.32.0 MIT
 nova-native 0.1.0 MIT
 once_cell 1.21.4 MIT OR Apache-2.0
 percent-encoding 2.3.2 MIT OR Apache-2.0
@@ -94,14 +106,17 @@ serde_json 1.0.157 MIT OR Apache-2.0
 serde_urlencoded 0.7.1 MIT/Apache-2.0
 sha2 0.10.9 MIT OR Apache-2.0
 shlex 2.0.1 MIT OR Apache-2.0
+simd-adler32 0.3.10 MIT
 slab 0.4.12 MIT
 smallvec 1.16.6 MIT OR Apache-2.0
 socket2 0.6.5 MIT OR Apache-2.0
 stable_deref_trait 1.2.1 MIT OR Apache-2.0
 subtle 2.6.1 BSD-3-Clause
+syn 2.0.119 MIT OR Apache-2.0
 syn 3.0.10 MIT OR Apache-2.0
 sync_wrapper 1.0.3 Apache-2.0
 synstructure 0.14.0 MIT
+tar 0.4.46 MIT OR Apache-2.0
 tempfile 3.27.0 MIT OR Apache-2.0
 thiserror 2.0.21 MIT OR Apache-2.0
 thiserror-impl 2.0.21 MIT OR Apache-2.0
@@ -116,6 +131,7 @@ tower-service 0.3.3 MIT
 tracing 0.1.44 MIT
 tracing-core 0.1.36 MIT
 try-lock 0.2.5 MIT
+typed-path 0.13.0 MIT OR Apache-2.0
 typenum 1.20.1 MIT OR Apache-2.0
 unicode-ident 1.0.27 (MIT OR Apache-2.0) AND Unicode-3.0
 untrusted 0.9.0 ISC
@@ -146,20 +162,27 @@ windows_x86_64_gnu 0.52.6 MIT OR Apache-2.0
 windows_x86_64_gnullvm 0.52.6 MIT OR Apache-2.0
 windows_x86_64_msvc 0.52.6 MIT OR Apache-2.0
 writeable 0.6.4 Unicode-3.0
+xattr 1.7.0 MIT OR Apache-2.0
 yoke 0.8.4 Unicode-3.0
 yoke-derive 0.8.4 Unicode-3.0
 zerofrom 0.1.8 Unicode-3.0
 zerofrom-derive 0.1.8 Unicode-3.0
 zeroize 1.9.2 Apache-2.0 OR MIT
+zeroize_derive 1.5.0 Apache-2.0 OR MIT
 zerotrie 0.2.5 Unicode-3.0
 zerovec 0.11.9 Unicode-3.0
 zerovec-derive 0.11.7 Unicode-3.0
+zip 9.9.0 MIT
+zlib-rs 0.6.9 Zlib
 zmij 1.0.23 MIT
+zopfli 0.8.4 Apache-2.0
 ```
 
 ## native-desktop
 
-`LOCK SHA256 native-desktop 55baeb79e2b9fe64726738a84f6c3e66e7e0cd9a8b826f854d2544059c5647a9`
+460 paquetes de Cargo metadata.
+
+`LOCK SHA256 native-desktop 229639e4471f9e843afedbc5a7b5f9f51b16f67b3cbb52ee3d8c8178507b9f72`
 
 ```text
 adler2 2.0.1 0BSD OR MIT OR Apache-2.0
@@ -206,6 +229,7 @@ chrono 0.4.45 MIT OR Apache-2.0
 combine 4.6.10 MIT
 concurrent-queue 2.5.0 Apache-2.0 OR MIT
 const-oid 0.10.3 Apache-2.0 OR MIT
+constant_time_eq 0.6.2 CC0-1.0 OR MIT-0 OR Apache-2.0
 cookie 0.18.3 MIT OR Apache-2.0
 core-foundation 0.10.1 MIT OR Apache-2.0
 core-foundation-sys 0.8.7 MIT OR Apache-2.0
@@ -252,6 +276,7 @@ event-listener-strategy 0.5.4 Apache-2.0 OR MIT
 fastrand 2.5.0 Apache-2.0 OR MIT
 fdeflate 0.3.7 MIT OR Apache-2.0
 field-offset 0.3.6 MIT OR Apache-2.0
+filetime 0.2.30 MIT/Apache-2.0
 find-msvc-tools 0.1.17 MIT OR Apache-2.0
 flate2 1.1.11 MIT OR Apache-2.0
 fnv 1.0.7 Apache-2.0 / MIT
@@ -364,6 +389,7 @@ ndk 0.9.0 MIT OR Apache-2.0
 ndk-context 0.1.1 MIT OR Apache-2.0
 ndk-sys 0.6.0+11769913 MIT OR Apache-2.0
 new_debug_unreachable 1.0.6 MIT
+nix 0.32.0 MIT
 nova-desktop-preview 0.1.0 MIT
 nova-native 0.1.0 MIT
 num-conv 0.2.2 MIT OR Apache-2.0
@@ -488,6 +514,7 @@ system-deps 7.0.8 MIT OR Apache-2.0
 system-deps 9.0.1 MIT OR Apache-2.0
 tao 0.38.0 Apache-2.0
 tao-macros 0.1.4 MIT OR Apache-2.0
+tar 0.4.46 MIT OR Apache-2.0
 target-lexicon 0.13.5 Apache-2.0 WITH LLVM-exception
 tauri 2.13.0 Apache-2.0 OR MIT
 tauri-build 2.8.0 Apache-2.0 OR MIT
@@ -524,6 +551,7 @@ tracing 0.1.44 MIT
 tracing-core 0.1.36 MIT
 tray-icon 0.27.0 MIT OR Apache-2.0
 try-lock 0.2.5 MIT
+typed-path 0.13.0 MIT OR Apache-2.0
 typeid 1.0.3 MIT OR Apache-2.0
 typenum 1.20.1 MIT OR Apache-2.0
 unicode-ident 1.0.27 (MIT OR Apache-2.0) AND Unicode-3.0
@@ -603,14 +631,20 @@ writeable 0.6.4 Unicode-3.0
 wry 0.58.2 Apache-2.0 OR MIT
 x11 2.21.0 MIT
 x11-dl 2.21.0 MIT
+xattr 1.7.0 MIT OR Apache-2.0
 yoke 0.8.4 Unicode-3.0
 yoke-derive 0.8.4 Unicode-3.0
 zerofrom 0.1.8 Unicode-3.0
 zerofrom-derive 0.1.8 Unicode-3.0
 zeroize 1.9.2 Apache-2.0 OR MIT
+zeroize_derive 1.5.0 Apache-2.0 OR MIT
 zerotrie 0.2.5 Unicode-3.0
 zerovec 0.11.9 Unicode-3.0
 zerovec-derive 0.11.7 Unicode-3.0
+zip 9.9.0 MIT
 zlib-rs 0.6.9 Zlib
 zmij 1.0.23 MIT
+zopfli 0.8.4 Apache-2.0
 ```
+
+Los runtimes Java Temurin/Zulu y los mods descargados por el usuario tienen licencias propias, no incluidas en este inventario Cargo. Revisarlas antes de redistribuirlos.
