@@ -1,5 +1,6 @@
 //! Original NOVA PX prototype. No network access or credentials.
 pub mod artifact;
+pub mod install;
 pub fn required_java(version: &str) -> Option<u8> {
     let parts: Vec<&str> = version.split('.').collect();
     if parts.len() < 2 || parts.len() > 3 { return None; }
