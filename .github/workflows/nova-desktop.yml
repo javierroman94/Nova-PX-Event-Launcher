@@ -22,3 +22,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
       - run: cargo check --locked --manifest-path native-desktop/Cargo.toml
+      - name: Build desktop executable
+        run: cargo build --locked --manifest-path native-desktop/Cargo.toml
+      - name: Smoke graphical IPC on Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get install -y xvfb xauth
+          set -o pipefail
+          timeout 90s xvfb-run -a native-desktop/target/debug/nova-desktop-preview --smoke | tee smoke.log
+          grep -Fx 'NOVA_DESKTOP_SMOKE PASS' smoke.log
