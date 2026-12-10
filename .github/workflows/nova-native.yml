@@ -55,3 +55,8 @@ jobs:
         if: success() || failure()
         timeout-minutes: 10
         run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-modrinth-dependencies
+
+      - name: Download and verify pinned Horizon client
+        if: success() || failure()
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-horizon-download
