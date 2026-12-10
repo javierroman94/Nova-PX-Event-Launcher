@@ -21,9 +21,13 @@ fn main() {
             if let Err(e)=smoke_modrinth(){eprintln!("Modrinth smoke: {e}");std::process::exit(1);}
         },
         [_, command] if command == "smoke-temurin" => {
-            if let Err(e) = smoke_temurin() {
+            if let Err(e) = smoke_temurin(21) {
                 eprintln!("Temurin smoke: {e}"); std::process::exit(1);
             }
+        },
+        [_, command, major] if command == "smoke-temurin" => {
+            let result=major.parse::<u8>().map_err(|_|std::io::Error::other("invalid Java major")).and_then(smoke_temurin);
+            if let Err(e)=result {eprintln!("Temurin smoke: {e}");std::process::exit(1);}
         },
         [_, command] if command == "benchmark" => {
             use sha2::{Digest, Sha256};
@@ -37,30 +41,30 @@ fn main() {
     }
 }
 
-fn smoke_temurin() -> std::io::Result<()> {
+fn smoke_temurin(major:u8) -> std::io::Result<()> {
     use std::io::{Error, ErrorKind};
     let root = tempfile::tempdir()?;
-    let releases = nova_native::adoptium::latest(21).map_err(|e| Error::other(format!("catalog: {e}")))?;
-    let release = releases.first().ok_or_else(|| Error::new(ErrorKind::NotFound, "no compatible Temurin 21 JRE"))?;
+    let releases = nova_native::adoptium::latest(major).map_err(|e| Error::other(format!("catalog: {e}")))?;
+    let release = releases.first().ok_or_else(|| Error::new(ErrorKind::NotFound, "no compatible Temurin JRE"))?;
     println!("Temurin package: {} bytes={}", release.binary.package.name, release.binary.package.size);
     let runtime = nova_native::adoptium::install(release, root.path())
         .map_err(|e| Error::other(format!("install: {e}")))?;
-    if runtime.major != 21 { return Err(Error::other("wrong runtime major")); }
+    if runtime.major != major { return Err(Error::other("wrong runtime major")); }
     let output = std::process::Command::new(&runtime.executable)
         .env_remove("JAVA_TOOL_OPTIONS").env_remove("_JAVA_OPTIONS").env_remove("JDK_JAVA_OPTIONS")
         .current_dir(root.path()).arg("-version").output()?;
     let version = String::from_utf8_lossy(&output.stderr);
-    if !output.status.success() || !version.contains("version \"21.") {
+    if !output.status.success() || !version.contains(&format!("version \"{}.",if major==8 {"1.8".to_owned()}else{major.to_string()})) {
         return Err(Error::other("java -version failed"));
     }
-    println!("NOVA_TEMURIN_SMOKE PASS Java 21");
+    println!("NOVA_TEMURIN_SMOKE PASS Java {major}");
     Ok(())
 }
 
 fn smoke_modrinth()->std::io::Result<()> {
     use nova_native::{providers,mods::Requirement};
     let root=tempfile::tempdir()?;
-    let catalog=providers::modrinth_versions("fabric-api","1.21.1","fabric")?;
+    let catalog=providers::dependency_catalog("fabric-api","1.21.1","fabric")?;
     let first=catalog.first().ok_or_else(||std::io::Error::other("no Fabric API release"))?;
     let chosen=providers::resolve_catalog(&catalog,&[Requirement{id:first.project_id.clone(),versions:vec![]}],"1.21.1","fabric")?;
     let directory=providers::install_selection(&catalog,&chosen,root.path(),"mods")?;
