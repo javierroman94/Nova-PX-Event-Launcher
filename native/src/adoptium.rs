@@ -1,4 +1,4 @@
-//! Read-only Temurin catalog. No archive extraction or implicit installation.
+//! Temurin catalog and explicit verified runtime installation.
 use reqwest::{blocking::Client, redirect::Policy, Url};
 use serde::Deserialize;
 use std::{io::{self, Read}, time::Duration};
@@ -53,9 +53,70 @@ pub fn latest(major:u8)->io::Result<Vec<Release>> {
     response.take((MAX+1) as u64).read_to_end(&mut bytes)?;
     parse(&bytes,major,os,arch)
 }
+
+fn asset_redirect(u:&Url)->bool {
+    u.scheme()=="https" && u.port_or_known_default()==Some(443)
+        && u.username().is_empty() && u.password().is_none() && u.fragment().is_none()
+        && matches!(u.host_str(),Some("release-assets.githubusercontent.com"|"objects.githubusercontent.com"))
+}
+/// Install a selected release in a private, exclusively controlled root.
+/// The provider checksum protects integrity, not against provider compromise.
+pub fn install(release:&Release,root:&std::path::Path)->io::Result<crate::java::Runtime> {
+    use std::fs;
+    let (os,arch)=platform().ok_or_else(invalid)?;
+    let major=release.version.major;
+    let b=&release.binary;
+    let p=&b.package;
+    if !matches!(major,8|16|17|21|25) || b.os!=os || b.architecture!=arch
+        || b.image_type!="jre" || b.jvm_impl!="hotspot" || !valid_package(p,major,os) {
+        return Err(invalid());
+    }
+    let id=format!("temurin-{}-{}-{}-{}",major,os,arch,p.checksum.to_ascii_lowercase());
+    let dest=root.join(id);
+    match fs::symlink_metadata(&dest) {
+        Ok(_)=>return Err(io::ErrorKind::AlreadyExists.into()),
+        Err(e) if e.kind()==io::ErrorKind::NotFound=>(),
+        Err(e)=>return Err(e),
+    }
+    let download=tempfile::tempdir_in(root)?;
+    let client=Client::builder().https_only(true).no_proxy()
+        .redirect(Policy::custom(|a| {
+            if a.previous().len()<=3 && asset_redirect(a.url()) {a.follow()} else {a.error("unapproved asset redirect")}
+        }))
+        .connect_timeout(Duration::from_secs(15)).timeout(Duration::from_secs(300))
+        .user_agent("NovaPX/2.0-preview").build().map_err(|_|io::Error::other("client"))?;
+    let response=client.get(&p.link).header(reqwest::header::ACCEPT_ENCODING,"identity")
+        .send().map_err(|_|io::Error::other("Temurin download failed"))?;
+    if response.status()!=reqwest::StatusCode::OK
+        || response.content_length().is_some_and(|n|n!=p.size)
+        || response.headers().get(reqwest::header::CONTENT_ENCODING).is_some_and(|v|v.as_bytes()!=b"identity") {
+        return Err(invalid());
+    }
+    let path=crate::install::install_verified(response,download.path(),&p.name,&p.checksum,p.size)?;
+    if fs::metadata(&path)?.len()!=p.size {return Err(invalid());}
+    let stage=crate::archive::extract(&path,root)?;
+    let mut entries=fs::read_dir(stage.path())?;
+    let wrapper=entries.next().ok_or_else(invalid)??;
+    if entries.next().is_some() || !wrapper.file_type()?.is_dir() {return Err(invalid());}
+    let base=wrapper.path();
+    let relative=if os=="mac" {std::path::Path::new("Contents/Home")} else {std::path::Path::new("")};
+    if crate::java::inspect_home(&base.join(relative))?.major!=major {return Err(invalid());}
+    match fs::symlink_metadata(&dest) {
+        Ok(_)=>return Err(io::ErrorKind::AlreadyExists.into()),
+        Err(e) if e.kind()==io::ErrorKind::NotFound=>(),
+        Err(e)=>return Err(e),
+    }
+    fs::rename(&base,&dest)?;
+    crate::java::inspect_home(&dest.join(relative))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn restricts_asset_redirects() {
+        assert!(asset_redirect(&Url::parse("https://release-assets.githubusercontent.com/a?sig=test").unwrap()));
+        for u in ["http://release-assets.githubusercontent.com/a","https://release-assets.githubusercontent.com.evil.test/a","https://user@objects.githubusercontent.com/a","https://objects.githubusercontent.com:8443/a"] {assert!(!asset_redirect(&Url::parse(u).unwrap()));}
+    }
     #[test] fn filters_platform_and_package_origin() {
         let data=serde_json::json!([{"release_name":"jdk-21-test","version":{"major":21},"binary":{"architecture":"x64","os":"linux","image_type":"jre","jvm_impl":"hotspot","package":{"name":"test.tar.gz","link":"https://github.com/adoptium/temurin21-binaries/releases/download/test/test.tar.gz","checksum":"a".repeat(64),"size":100}}}]);
         let bytes=serde_json::to_vec(&data).unwrap();
