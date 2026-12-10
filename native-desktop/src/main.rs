@@ -17,14 +17,36 @@ fn diagnose_local(log: String) -> Result<Vec<&'static str>, &'static str> {
         .map_err(|_| "Registro demasiado grande")
 }
 #[tauri::command]
-async fn java_discover() -> Result<Vec<u8>, &'static str> {
-    tauri::async_runtime::spawn_blocking(|| {
-        let mut versions: Vec<u8> = nova_native::java::discover(&nova_native::java::system_roots())
+async fn java_discover(app:tauri::AppHandle) -> Result<Vec<u8>, &'static str> {
+    let managed=app.path().app_local_data_dir().ok().map(|p|p.join("managed-java"));
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut roots=nova_native::java::system_roots();
+        if let Some(root)=managed {roots.insert(0,root);}
+        let mut versions: Vec<u8> = nova_native::java::discover(&roots)
             .into_iter().map(|runtime| runtime.major).collect();
         versions.sort_unstable();
         versions.dedup();
         versions
     }).await.map_err(|_| "No se pudo consultar Java")
+}
+// Serialize installations; renderer can select a major, never paths or URLs.
+static JAVA_INSTALL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+#[tauri::command]
+async fn java_install(app:tauri::AppHandle,major:u8)->Result<u8,&'static str> {
+    if !matches!(major,8|16|17|21|25) {return Err("Versión Java no admitida");}
+    let root=app.path().app_local_data_dir().map_err(|_|"Directorio local no disponible")?.join("managed-java");
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard=JAVA_INSTALL.try_lock().map_err(|_|"Hay una instalación en curso")?;
+        std::fs::create_dir_all(&root).map_err(|_|"No se pudo preparar el directorio")?;
+        if !std::fs::symlink_metadata(&root).map_err(|_|"Directorio inválido")?.is_dir() {
+            return Err("Directorio inválido");
+        }
+        let releases=nova_native::adoptium::latest(major).map_err(|_|"No se pudo consultar Eclipse Adoptium")?;
+        let release=releases.first().ok_or("No hay un paquete compatible disponible")?;
+        nova_native::adoptium::install(release,&root).map(|r|r.major).map_err(|e| {
+            if e.kind()==std::io::ErrorKind::AlreadyExists {"El paquete ya existe; comprueba Java instalado"} else {"No se pudo verificar o instalar el paquete"}
+        })
+    }).await.map_err(|_|"Instalación interrumpida")?
 }
 #[tauri::command]
 fn smoke_enabled() -> bool { std::env::args().any(|a| a == "--smoke") }
@@ -37,7 +59,7 @@ fn smoke_result(window: tauri::WebviewWindow, passed: bool) {
 }
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![java_required, validate_profile, diagnose_local, java_discover, smoke_enabled, smoke_result])
+        .invoke_handler(tauri::generate_handler![java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result])
         .run(tauri::generate_context!())
         .expect("cannot start Nova Desktop Preview");
 }
