@@ -54,6 +54,9 @@ pub fn latest(major:u8)->io::Result<Vec<Release>> {
     parse(&bytes,major,os,arch)
 }
 
+fn stage_error(stage:&'static str,e:io::Error)->io::Error {
+    io::Error::new(e.kind(),format!("{stage}: {e}"))
+}
 fn asset_redirect(u:&Url)->bool {
     u.scheme()=="https" && u.port_or_known_default()==Some(443)
         && u.username().is_empty() && u.password().is_none() && u.fragment().is_none()
@@ -90,17 +93,17 @@ pub fn install(release:&Release,root:&std::path::Path)->io::Result<crate::java::
     if response.status()!=reqwest::StatusCode::OK
         || response.content_length().is_some_and(|n|n!=p.size)
         || response.headers().get(reqwest::header::CONTENT_ENCODING).is_some_and(|v|v.as_bytes()!=b"identity") {
-        return Err(invalid());
+        return Err(io::Error::new(io::ErrorKind::InvalidData,format!("download response status={} length={:?}",response.status(),response.content_length())));
     }
-    let path=crate::install::install_verified(response,download.path(),&p.name,&p.checksum,p.size)?;
+    let path=crate::install::install_verified(response,download.path(),&p.name,&p.checksum,p.size).map_err(|e|stage_error("checksum",e))?;
     if fs::metadata(&path)?.len()!=p.size {return Err(invalid());}
-    let stage=crate::archive::extract(&path,root)?;
+    let stage=crate::archive::extract(&path,root).map_err(|e|stage_error("archive extraction",e))?;
     let mut entries=fs::read_dir(stage.path())?;
     let wrapper=entries.next().ok_or_else(invalid)??;
-    if entries.next().is_some() || !wrapper.file_type()?.is_dir() {return Err(invalid());}
+    if entries.next().is_some() || !wrapper.file_type()?.is_dir() {return Err(io::Error::new(io::ErrorKind::InvalidData,"unexpected archive root"));}
     let base=wrapper.path();
     let relative=if os=="mac" {std::path::Path::new("Contents/Home")} else {std::path::Path::new("")};
-    if crate::java::inspect_home(&base.join(relative))?.major!=major {return Err(invalid());}
+    if crate::java::inspect_home(&base.join(relative)).map_err(|e|stage_error("runtime metadata",e))?.major!=major {return Err(invalid());}
     match fs::symlink_metadata(&dest) {
         Ok(_)=>return Err(io::ErrorKind::AlreadyExists.into()),
         Err(e) if e.kind()==io::ErrorKind::NotFound=>(),
