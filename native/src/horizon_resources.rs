@@ -156,6 +156,7 @@ pub fn prepare_local(archive:&Path,minecraft:&Path,server_jar:&Path,root:&Path,c
     let status=crate::process::run(&executable,&folder,&plan.args,std::time::Duration::from_secs(4*3600),Some(&home))?;
     if !status.success(){return Err(io::Error::other(format!("Horizon preparation failed: {status}")));}
     let output=check_output(&folder,&plan.output)?;
+    validate_generated(&output)?;
     // Keep the whole workspace: upstream resource paths can refer to package files.
     let _retained=workspace.keep();
     Ok(output)
@@ -171,9 +172,145 @@ fn check_output(root:&Path,output:&Path)->io::Result<PathBuf>{
     Ok(canonical)
 }
 
+// Schema 7, as documented by the pinned v0.2.97 preparer.
+// Only fixed output names are interpreted; never trust manifest paths.
+const HASHED:&[(&str,&str)]=&[
+    ("facts_sha256","facts.json"),("model_states_sha256","model-states.json"),
+    ("block_tags_sha256","block-tags.json"),("collision_sha256","cached-collision.nbt"),
+];
+const GROUPS:&[(&str,&[&str])]=&[
+    ("health_files_sha256",&["damage-types.json","damage-tags.json","damage-catalog.json","player-float-ids.json"]),
+    ("motion_files_sha256",&["movement-properties.nbt","attributes.json","landing-definitions.json"]),
+    ("render_files_sha256",&["render-definitions.json","occlusion.nbt"]),
+];
+const EXTRA:&[&str]=&["gameplay-facts.json","entity-types.json","block-behaviours.json",
+    "items.json","registries.json","commands.json","entity-models.json","mob-data.json",
+    "command-registries.json","creative-inventory.json"];
+fn invalid()->io::Error{io::ErrorKind::InvalidData.into()}
+fn sha256_file(path:&Path,limit:u64)->io::Result<String>{
+    use std::io::Read;
+    use sha2::{Digest,Sha256};
+    let meta=fs::symlink_metadata(path)?;
+    if !meta.is_file()||meta.len()==0||meta.len()>limit{return Err(invalid());}
+    let mut reader=fs::File::open(path)?.take(limit+1);
+    let mut hash=Sha256::new();
+    let mut buffer=[0u8;65536];
+    let mut total=0u64;
+    loop{
+        let n=reader.read(&mut buffer)?;
+        if n==0{break;}
+        total+=n as u64;
+        if total>limit{return Err(invalid());}
+        hash.update(&buffer[..n]);
+    }
+    if total!=meta.len(){return Err(invalid());}
+    Ok(format!("{:x}",hash.finalize()))
+}
+fn json_file(root:&Path,name:&str,limit:u64)->io::Result<serde_json::Value>{
+    use std::io::Read;
+    let path=checked_file(root,name,limit)?;
+    let mut bytes=Vec::new();
+    fs::File::open(path)?.take(limit+1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64>limit{return Err(invalid());}
+    serde_json::from_slice(&bytes).map_err(|_|invalid())
+}
+fn verify_output_hash(root:&Path,name:&str,value:&serde_json::Value)->io::Result<()>{
+    let expected=value.as_str().filter(|v|crate::artifact::valid_sha256(v)).ok_or_else(invalid)?;
+    let path=checked_file(root,name,512*1024*1024)?;
+    if sha256_file(&path,512*1024*1024)?!=expected{return Err(invalid());}
+    Ok(())
+}
+/// Verify the schema and hashes recorded by Horizon, and required exporter
+/// outputs. This is not an authenticity signature or exhaustive asset check.
+/// Manifest client/server origin digests describe upstream imported artifacts;
+/// the server may be an extracted bundle, so do not compare to the outer JAR.
+pub fn validate_generated(output:&Path)->io::Result<()>{
+    if !output.is_absolute()||!fs::symlink_metadata(output)?.is_dir(){return Err(invalid());}
+    let root=fs::canonicalize(output)?;
+    let manifest=json_file(&root,"horizon-resources.json",4*1024*1024)?;
+    if manifest["schema"].as_u64()!=Some(7)
+        || !manifest["data_version"].as_u64().is_some_and(|v|v>0)
+        || !manifest["resource_files"].as_u64().is_some_and(|v|(1..=1000000).contains(&v)){
+        return Err(invalid());
+    }
+    for key in ["client_sha256","server_sha256","exporter_sha256"]{
+        if !manifest[key].as_str().is_some_and(crate::artifact::valid_sha256){return Err(invalid());}
+    }
+    for (key,file) in HASHED{
+        verify_output_hash(&root,file,&manifest[*key])?;
+    }
+    for (key,files) in GROUPS{
+        let map=manifest[*key].as_object().ok_or_else(invalid)?;
+        if map.len()!=files.len(){return Err(invalid());}
+        for file in *files{
+            verify_output_hash(&root,file,map.get(*file).ok_or_else(invalid)?)?;
+        }
+    }
+    for file in EXTRA{
+        // These outputs are not hashed by the upstream schema.
+        checked_file(&root,file,512*1024*1024)?;
+    }
+    for name in ["assets","data"]{
+        let path=root.join(name);
+        if !fs::symlink_metadata(&path)?.is_dir()||!fs::canonicalize(&path)?.starts_with(&root)
+            || fs::read_dir(path)?.next().transpose()?.is_none(){return Err(invalid());}
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
+    fn generated_fixture(root:&Path){
+        let digest=format!("{:x}",<sha2::Sha256 as sha2::Digest>::digest(b"{}"));
+        let mut manifest=serde_json::json!({"schema":7,"data_version":1,"resource_files":2,
+            "client_sha256":digest,"server_sha256":digest,"exporter_sha256":digest});
+        for (key,file) in HASHED{
+            fs::write(root.join(file),b"{}").unwrap();
+            manifest[*key]=serde_json::json!(digest);
+        }
+        for (key,files) in GROUPS{
+            let mut map=serde_json::Map::new();
+            for file in *files{
+                fs::write(root.join(file),b"{}").unwrap();
+                map.insert((*file).to_owned(),serde_json::json!(digest));
+            }
+            manifest[*key]=serde_json::Value::Object(map);
+        }
+        for file in EXTRA{fs::write(root.join(file),b"{}").unwrap();}
+        for name in ["assets","data"]{
+            fs::create_dir(root.join(name)).unwrap();
+            fs::write(root.join(name).join("fixture"),b"test").unwrap();
+        }
+        fs::write(root.join("horizon-resources.json"),serde_json::to_vec(&manifest).unwrap()).unwrap();
+    }
+    #[test] fn generated_validator_rejects_corrupt_and_missing_outputs(){
+        let dir=tempfile::tempdir().unwrap();
+        let root=fs::canonicalize(dir.path()).unwrap();
+        generated_fixture(&root);
+        assert!(validate_generated(&root).is_ok());
+        fs::write(root.join("facts.json"),b"[]").unwrap();
+        assert!(validate_generated(&root).is_err());
+        fs::write(root.join("facts.json"),b"{}").unwrap();
+        fs::remove_file(root.join("items.json")).unwrap();
+        assert!(validate_generated(&root).is_err());
+    }
+    #[test] fn generated_validator_rejects_wrong_schema(){
+        let dir=tempfile::tempdir().unwrap();
+        let root=fs::canonicalize(dir.path()).unwrap();
+        generated_fixture(&root);
+        fs::write(root.join("horizon-resources.json"),b"{\"schema\":8}").unwrap();
+        assert!(validate_generated(&root).is_err());
+    }
+    #[cfg(unix)]
+    #[test] fn generated_validator_rejects_symlink(){
+        let dir=tempfile::tempdir().unwrap();
+        let root=fs::canonicalize(dir.path()).unwrap();
+        generated_fixture(&root);
+        fs::remove_file(root.join("facts.json")).unwrap();
+        std::os::unix::fs::symlink(root.join("block-tags.json"),root.join("facts.json")).unwrap();
+        assert!(validate_generated(&root).is_err());
+    }
     #[test] fn preparation_rejects_missing_consent_without_writes(){
         let dir=tempfile::tempdir().unwrap();
         let absent=dir.path().join("missing");
