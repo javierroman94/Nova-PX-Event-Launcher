@@ -1,0 +1,21 @@
+name: Nova Native experimental
+on:
+  pull_request:
+    branches: [main]
+    paths: ['native/**', '.github/workflows/nova-native.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - run: rustup show
+      - run: cargo test --manifest-path native/Cargo.toml --offline
+      - run: cargo build --manifest-path native/Cargo.toml --release --offline
+      - run: cargo run --manifest-path native/Cargo.toml --offline -- java 1.21.11
