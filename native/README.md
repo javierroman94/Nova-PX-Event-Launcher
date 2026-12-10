@@ -57,3 +57,7 @@ El proyecto separado `native-desktop/` contiene una ventana Tauri 2 con frontend
 ## Licencias y validación de distribución
 
 Consultar [inventario Rust](LICENSE-INVENTORY.md). Antes de publicar, generar avisos y textos de licencia para los componentes realmente distribuidos, revisar MPL y dependencias nativas de cada plataforma y ejecutar una auditoría de vulnerabilidades Rust. La prueba gráfica `--smoke` solo se usa en modo explícito y verifica respuestas IPC; no prueba lanzamiento de Minecraft. No publicar instaladores sin revisión y autorización.
+
+## Fase 2: reparación
+
+`repair::inspect` comprueba tamaño y SHA-256, distingue archivos ausentes, válidos o corruptos y rechaza enlaces simbólicos. `repair::repair` conserva el archivo válido y verifica el reemplazo temporal antes de publicar. `cache::ensure` reutiliza esta operación para la caché. El llamador debe controlar el directorio y serializar operaciones sobre el mismo destino; no es seguro contra escrituras concurrentes externas. No se integra todavía con la interfaz ni descarga por sí solo. Pruebas nuevas pendientes de CI.
