@@ -57,9 +57,29 @@ fn smoke_result(window: tauri::WebviewWindow, passed: bool) {
         window.app_handle().exit(if passed { 0 } else { 1 });
     }
 }
+// Read-only engine readiness; no executable or local path crosses IPC.
+#[tauri::command]
+fn engine_status(engine: String, version: String, loader: String) -> Result<Vec<String>, &'static str> {
+    if version.len()>40 || loader.len()>32 {return Err("Selección inválida");}
+    match engine.as_str() {
+        "java" => {
+            if !matches!(loader.as_str(),"vanilla"|"fabric"|"forge"|"quilt"|"neoforge"){return Err("Loader no admitido");}
+            let major=nova_native::required_java(&version).ok_or("Versión no admitida")?;
+            Ok(vec![format!("Java {major} requerido"),"El arranque autenticado continúa en Electron".into()])
+        },
+        "horizon" => {
+            if version!=nova_native::horizon::GAME||loader!="vanilla"{return Err("Horizon experimental requiere Minecraft 26.3 vanilla");}
+            let asset=nova_native::horizon::asset_for(std::env::consts::OS,std::env::consts::ARCH).ok_or("Plataforma Horizon no admitida")?;
+            Ok(vec![format!("Horizon {} — {} bytes",nova_native::horizon::TAG,asset.size),
+                "Experimental: preparación de recursos y partida aún no habilitadas".into()])
+        },
+        _ => Err("Motor no admitido"),
+    }
+}
+
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result])
+        .invoke_handler(tauri::generate_handler![engine_status, java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result])
         .run(tauri::generate_context!())
         .expect("cannot start Nova Desktop Preview");
 }
