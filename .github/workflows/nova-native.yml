@@ -19,3 +19,6 @@ jobs:
       - run: cargo test --locked --manifest-path native/Cargo.toml
       - run: cargo build --locked --manifest-path native/Cargo.toml --release
       - run: cargo run --locked --manifest-path native/Cargo.toml -- java 1.21.11
+
+      - name: Measure SHA-256 throughput
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- benchmark
