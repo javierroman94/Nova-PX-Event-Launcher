@@ -21,3 +21,17 @@ document.getElementById('validate').addEventListener('click', async () => {
     profileResult.textContent = valid ? 'Perfil válido. No se instalaron archivos.' : 'Perfil inválido.';
   } catch { profileResult.textContent = 'Núcleo nativo no disponible.'; }
 });
+
+async function smoke() {
+  if (!invoke || !await invoke('smoke_enabled')) return;
+  let passed = false;
+  try {
+    passed = await invoke('java_required', {version:'1.21.11'}) === 21
+      && await invoke('java_required', {version:'invalid'}) === null
+      && await invoke('validate_profile', {json:profile.value}) === true
+      && await invoke('validate_profile', {json:'{}'}) === false;
+  } finally {
+    await invoke('smoke_result', {passed});
+  }
+}
+smoke().catch(() => { profileResult.textContent = 'Error en comprobación de arranque.'; });
