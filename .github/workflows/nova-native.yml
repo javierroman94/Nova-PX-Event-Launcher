@@ -60,3 +60,8 @@ jobs:
         if: success() || failure()
         timeout-minutes: 10
         run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-horizon-download
+
+      - name: Install verified Horizon in isolated runtime directory
+        if: success() || failure()
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-horizon-install
