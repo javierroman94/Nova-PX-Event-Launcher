@@ -15,6 +15,7 @@ pub mod providers;
 pub mod adoptium;
 pub mod archive;
 pub mod engine;
+pub mod horizon;
 pub fn required_java(version: &str) -> Option<u8> {
     let parts: Vec<&str> = version.split('.').collect();
     if parts.len() < 2 || parts.len() > 3 { return None; }
