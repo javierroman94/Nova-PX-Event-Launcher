@@ -20,7 +20,11 @@ pub fn download(url: &str, hosts: &[&str], directory: &Path, name: &str, digest:
     let client = Client::builder().https_only(true).redirect(Policy::none()).no_proxy()
         .connect_timeout(Duration::from_secs(15)).timeout(Duration::from_secs(300))
         .build().map_err(|_| io::Error::other("cannot initialize HTTPS client"))?;
-    let response = client.get(url).send().map_err(|_| io::Error::other("HTTPS request failed"))?;
+    let response = client.get(url).send().map_err(|e| {
+        if e.is_timeout() { io::Error::new(io::ErrorKind::TimedOut, "HTTPS timeout") }
+        else if e.is_connect() { io::Error::new(io::ErrorKind::ConnectionAborted, "HTTPS connection failed") }
+        else { io::Error::other("HTTPS request failed") }
+    })?;
     if response.status() != reqwest::StatusCode::OK {
         return Err(io::Error::other("unexpected HTTP status"));
     }
@@ -28,6 +32,17 @@ pub fn download(url: &str, hosts: &[&str], directory: &Path, name: &str, digest:
         return Err(invalid("artifact exceeds limit"));
     }
     install_verified(response, directory, name, digest, limit)
+}
+
+/// A batch uses the same trusted host policy for every request.
+pub struct Job<'a> {
+    pub url: &'a str,
+    pub name: &'a str,
+    pub digest: &'a str,
+    pub limit: u64,
+}
+pub fn download_batch(jobs: &[Job<'_>], hosts: &[&str], directory: &Path, workers: usize) -> Vec<io::Result<PathBuf>> {
+    crate::batch::parallel(jobs, workers, |j| crate::batch::retry(|| download(j.url, hosts, directory, j.name, j.digest, j.limit)))
 }
 
 #[cfg(test)]
