@@ -34,6 +34,12 @@ fn main() {
             if let Err(e)=result{eprintln!("Java launch preflight: {e}");std::process::exit(1);}
             println!("NOVA_JAVA_LAUNCH_PREFLIGHT PASS");
         },
+        [_, command] if command == "smoke-mojang-metadata" => {
+            match nova_native::mojang::resolve(){
+                Ok(p)=>println!("NOVA_MOJANG_METADATA PASS version={} java={} libraries={}",p.version,p.java_major,p.libraries.len()),
+                Err(e)=>{eprintln!("Mojang metadata: {e}");std::process::exit(1);}
+            }
+        },
         [_, command] if command == "smoke-java-class" => {
             let result=tempfile::tempdir().and_then(|root|nova_native::java_launch::smoke_class(root.path()));
             if let Err(e)=result{eprintln!("Java class smoke: {e}");std::process::exit(1);}

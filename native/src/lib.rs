@@ -19,6 +19,7 @@ pub mod horizon;
 pub mod horizon_resources;
 mod process;
 pub mod java_launch;
+pub mod mojang;
 pub fn required_java(version: &str) -> Option<u8> {
     let parts: Vec<&str> = version.split('.').collect();
     if parts.len() < 2 || parts.len() > 3 { return None; }
