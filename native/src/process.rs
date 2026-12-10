@@ -8,14 +8,25 @@ use std::{process::{Command,Stdio},time::Instant,thread};
 /// Unix timeouts signal the child's process group; Windows uses a Job Object.
 /// Not a sandbox: descendants can leave a process group.
 pub(crate) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration)->io::Result<ExitStatus>{
-    if !executable.is_absolute()||!working.is_absolute()||timeout.is_zero()||timeout>Duration::from_secs(60){
+    if timeout>Duration::from_secs(60){return Err(io::ErrorKind::InvalidInput.into());}
+    let args:Vec<std::ffi::OsString>=args.iter().map(|s|std::ffi::OsString::from(*s)).collect();
+    run(executable,working,&args,timeout,None)
+}
+
+/// Internal runner for native preparation. No renderer supplied commands.
+/// The Java home is provided only by a verified, freshly installed runtime.
+pub(crate) fn run(executable:&Path,working:&Path,args:&[std::ffi::OsString],timeout:Duration,java_home:Option<&Path>)->io::Result<ExitStatus>{
+    if !executable.is_absolute()||!working.is_absolute()||timeout.is_zero()||timeout>Duration::from_secs(4*3600){
         return Err(io::ErrorKind::InvalidInput.into());
     }
     if !std::fs::symlink_metadata(executable)?.is_file()||!std::fs::symlink_metadata(working)?.is_dir(){
         return Err(io::ErrorKind::InvalidInput.into());
     }
+    if let Some(home)=java_home{
+        if !home.is_absolute()||!std::fs::symlink_metadata(home)?.is_dir(){return Err(io::ErrorKind::InvalidInput.into());}
+    }
     #[cfg(windows)]
-    { return windows_job::probe(executable,working,args,timeout); }
+    { return windows_job::run(executable,working,args,timeout,java_home); }
     #[cfg(not(windows))]
     {
     let mut command=Command::new(executable);
@@ -24,6 +35,12 @@ pub(crate) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration
         command.env_remove(key);
     }
     command.env("HORIZON_HOME",working);
+    if let Some(home)=java_home{
+        command.env("JAVA_HOME",home);
+        let mut dirs=vec![home.join("bin")];
+        dirs.extend([std::path::PathBuf::from("/usr/bin"),std::path::PathBuf::from("/bin")]);
+        command.env("PATH",std::env::join_paths(dirs).map_err(|_|io::ErrorKind::InvalidInput)?);
+    }
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;

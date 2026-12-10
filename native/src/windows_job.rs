@@ -71,11 +71,21 @@ fn quote(s:&OsStr,out:&mut Vec<u16>)->io::Result<()>{
 fn terminated(s:&OsStr)->io::Result<Vec<u16>>{
     let mut v=wide(s)?;v.push(0);Ok(v)
 }
-fn environment(working:&Path)->io::Result<Vec<u16>>{
+fn environment(working:&Path,java_home:Option<&Path>)->io::Result<Vec<u16>>{
     // Allow only OS/runtime essentials, not CI tokens or arbitrary JVM flags.
     let allowed=["SYSTEMROOT","WINDIR","SYSTEMDRIVE","TEMP","TMP","USERPROFILE","LOCALAPPDATA","APPDATA","PROGRAMDATA","PROGRAMFILES","PROGRAMFILES(X86)","PROGRAMW6432","PATH","PATHEXT","COMSPEC"];
     let mut vars:Vec<(OsString,OsString)>=std::env::vars_os().filter(|(k,_)|allowed.contains(&k.to_string_lossy().to_ascii_uppercase().as_str())).collect();
     vars.push(("HORIZON_HOME".into(),working.as_os_str().to_owned()));
+    if let Some(home)=java_home{
+        let home=conventional_path(home);
+        vars.retain(|(k,_)|!k.eq_ignore_ascii_case("PATH"));
+        let system=std::env::var_os("SystemRoot").ok_or(io::ErrorKind::NotFound)?;
+        let system=Path::new(&system);
+        if !system.is_absolute(){return Err(io::ErrorKind::InvalidInput.into());}
+        let path=std::env::join_paths([home.join("bin"),system.join("System32"),system.to_owned()]).map_err(|_|io::ErrorKind::InvalidInput)?;
+        vars.push(("PATH".into(),path));
+        vars.push(("JAVA_HOME".into(),home.into_os_string()));
+    }
     vars.sort_by_key(|(k,_)|k.to_string_lossy().to_ascii_uppercase());
     let mut out=Vec::new();
     for (k,v) in vars{out.extend(wide(&k)?);out.push(61);out.extend(wide(&v)?);out.push(0);}
@@ -99,7 +109,12 @@ fn conventional_path(path:&Path)->std::path::PathBuf{
     }
     path.to_owned()
 }
-pub(super) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration)->io::Result<ExitStatus>{
+#[cfg(test)]
+fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration)->io::Result<ExitStatus>{
+    let args:Vec<OsString>=args.iter().map(|s|OsString::from(*s)).collect();
+    run(executable,working,&args,timeout,None)
+}
+pub(super) fn run(executable:&Path,working:&Path,args:&[OsString],timeout:Duration,java_home:Option<&Path>)->io::Result<ExitStatus>{
     if !executable.extension().is_some_and(|e|e.eq_ignore_ascii_case("exe")){return Err(io::ErrorKind::InvalidInput.into());}
     let executable=conventional_path(executable);
     let working=conventional_path(working);
@@ -107,10 +122,10 @@ pub(super) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration
     let cwd=terminated(working.as_os_str())?;
     let mut cmd=Vec::new();
     quote(executable.as_os_str(),&mut cmd)?;
-    for arg in args{cmd.push(32);quote(OsStr::new(arg),&mut cmd)?;}
+    for arg in args{cmd.push(32);quote(arg.as_os_str(),&mut cmd)?;}
     cmd.push(0);
     if cmd.len()>32767{return Err(io::ErrorKind::InvalidInput.into());}
-    let env=environment(&working)?;
+    let env=environment(&working,java_home)?;
     // SAFETY: unnamed, non-inheritable job; all handles owned by RAII guards.
     unsafe{
         let raw=CreateJobObjectW(null(),null());
@@ -124,7 +139,7 @@ pub(super) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration
         let null_file=std::fs::OpenOptions::new().read(true).write(true).open("NUL")?;
         let nul=inherited_handle(&null_file)?;
         // Only the known, verified Java version probe captures diagnostics.
-        let diagnostic=executable.file_name().is_some_and(|n|n.eq_ignore_ascii_case("java.exe")) && args==["-version"];
+        let diagnostic=executable.file_name().is_some_and(|n|n.eq_ignore_ascii_case("java.exe")) && args.len()==1 && args[0]=="-version";
         let (mut reader,writer)=std::io::pipe()?;
         let stderr=if diagnostic{Some(inherited_handle(&writer)?)}else{None};
         let mut inherited=vec![nul.0];
