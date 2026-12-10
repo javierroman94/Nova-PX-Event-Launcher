@@ -33,6 +33,19 @@ discoverButton.addEventListener('click', async () => {
   } catch { installed.textContent = 'No se pudo consultar Java.'; }
   finally { discoverButton.disabled = false; }
 });
+const installButton = document.getElementById('install-java');
+const installResult = document.getElementById('java-install-result');
+installButton.addEventListener('click', async () => {
+  installButton.disabled = true;
+  installResult.textContent = 'Descargando y verificando Java…';
+  try {
+    const major = Number(document.getElementById('java-major').value);
+    const result = await invoke('java_install', {major});
+    installResult.textContent = 'Java ' + result + ' instalado. Comprueba las versiones detectadas.';
+  } catch (error) {
+    installResult.textContent = typeof error === 'string' ? error : 'No se pudo instalar Java.';
+  } finally { installButton.disabled = false; }
+});
 const diagnoseButton = document.getElementById('diagnose');
 const diagnosticResult = document.getElementById('diagnostic-result');
 diagnoseButton.addEventListener('click', async () => {
@@ -59,6 +72,8 @@ async function smoke() {
       && await invoke('validate_profile', {json:'{}'}) === false
       && (await invoke('diagnose_local', {log:'OutOfMemoryError'})).length === 1
       && Array.isArray(await invoke('java_discover'));
+    try { await invoke('java_install', {major:0}); passed = false; }
+    catch (error) { passed = passed && error === 'Versión Java no admitida'; }
   } finally {
     await invoke('smoke_result', {passed});
   }
