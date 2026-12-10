@@ -1,4 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+use tauri::Manager;
+
 #[tauri::command]
 fn java_required(version: String) -> Option<u8> {
     if version.len() > 40 { return None; }
