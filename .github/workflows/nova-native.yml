@@ -65,3 +65,8 @@ jobs:
         if: success() || failure()
         timeout-minutes: 10
         run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-horizon-install
+
+      - name: Verify managed Java launch preflight
+        if: success() || failure()
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-java-launch
