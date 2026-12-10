@@ -53,6 +53,15 @@ fn validate(manifest: &Manifest) -> io::Result<()> {
     Ok(())
 }
 
+/// Choose a compatible manifest from an independently authenticated catalog.
+/// Prefer the lowest compatible Java major; preserve catalog order for ties.
+pub fn select_manifest<'a>(catalog: &'a [Manifest], minecraft: &str, loader: &str) -> Option<&'a Manifest> {
+    if catalog.len() > 128 { return None; }
+    catalog.iter()
+        .filter(|m| crate::java::compatible(m.major, minecraft, loader) && validate(m).is_ok())
+        .min_by_key(|m| m.major)
+}
+
 /// Install under a caller-controlled root. The caller must serialize installs
 /// and authenticate the entire manifest independently before invoking this API.
 pub fn install(manifest: &Manifest, hosts: &[&str], root: &Path) -> io::Result<Runtime> {
@@ -108,6 +117,13 @@ mod tests {
         Manifest { id: "java-test".into(), os: std::env::consts::OS.into(), arch: std::env::consts::ARCH.into(), major: 21,
             files: vec![make("release", b"JAVA_VERSION=\"21\"\n", false),
                 make(if cfg!(windows) {"bin/java.exe"} else {"bin/java"}, b"fixture", true)] }
+    }
+    #[test]
+    fn selects_compatible_manifest() {
+        let catalog = [manifest()];
+        assert!(select_manifest(&catalog, "1.21.11", "fabric").is_some());
+        assert!(select_manifest(&catalog, "1.12.2", "forge").is_none());
+        assert!(select_manifest(&catalog, "26.3", "fabric").is_none());
     }
     #[test]
     fn rejects_unsafe_manifest() {
