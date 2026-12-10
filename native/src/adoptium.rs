@@ -35,23 +35,29 @@ fn parse(bytes:&[u8],major:u8,os:&str,arch:&str)->io::Result<Vec<Release>> {
     let items:Vec<Release>=serde_json::from_slice(bytes).map_err(|_|invalid())?;
     if items.len()>128 {return Err(invalid());}
     Ok(items.into_iter().filter(|r|r.version.major==major && r.binary.os==os
-        && r.binary.architecture==arch && r.binary.image_type=="jre" && r.binary.jvm_impl=="hotspot"
+        && r.binary.architecture==arch && matches!(r.binary.image_type.as_str(),"jre"|"jdk") && r.binary.jvm_impl=="hotspot"
         && valid_package(&r.binary.package,major,os)).collect())
 }
 pub fn latest(major:u8)->io::Result<Vec<Release>> {
     if !matches!(major,8|16|17|21|25) {return Err(io::ErrorKind::InvalidInput.into());}
     let (os,arch)=platform().ok_or_else(invalid)?;
+    let jre=query(major,os,arch,"jre")?;
+    if !jre.is_empty(){return Ok(jre);}
+    query(major,os,arch,"jdk")
+}
+fn query(major:u8,os:&str,arch:&str,image:&str)->io::Result<Vec<Release>> {
     let mut url=Url::parse(&format!("https://api.adoptium.net/v3/assets/latest/{major}/hotspot")).map_err(|_|invalid())?;
     url.query_pairs_mut().append_pair("architecture",arch).append_pair("os",os)
-        .append_pair("image_type","jre").append_pair("vendor","eclipse");
+        .append_pair("image_type",image).append_pair("vendor","eclipse");
     let response=Client::builder().https_only(true).redirect(Policy::none()).no_proxy()
         .connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(30))
         .user_agent("NovaPX/2.0-preview").build().map_err(|_|io::Error::other("client"))?
         .get(url).send().map_err(|_|io::Error::other("Adoptium unavailable"))?;
+    if response.status()==reqwest::StatusCode::NOT_FOUND {return Ok(Vec::new());}
     if response.status()!=reqwest::StatusCode::OK {return Err(io::Error::other("Adoptium HTTP error"));}
     let mut bytes=Vec::new();
     response.take((MAX+1) as u64).read_to_end(&mut bytes)?;
-    parse(&bytes,major,os,arch)
+    Ok(parse(&bytes,major,os,arch)?.into_iter().filter(|r|r.binary.image_type==image).collect())
 }
 
 fn stage_error(stage:&'static str,e:io::Error)->io::Error {
@@ -71,7 +77,7 @@ pub fn install(release:&Release,root:&std::path::Path)->io::Result<crate::java::
     let b=&release.binary;
     let p=&b.package;
     if !matches!(major,8|16|17|21|25) || b.os!=os || b.architecture!=arch
-        || b.image_type!="jre" || b.jvm_impl!="hotspot" || !valid_package(p,major,os) {
+        || !matches!(b.image_type.as_str(),"jre"|"jdk") || b.jvm_impl!="hotspot" || !valid_package(p,major,os) {
         return Err(invalid());
     }
     let id=format!("temurin-{}-{}-{}-{}",major,os,arch,p.checksum.to_ascii_lowercase());
