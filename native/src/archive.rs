@@ -99,11 +99,21 @@ fn link_target(path:&Path,raw:&str,symbolic:bool)->io::Result<PathBuf> {
     }
     Ok(parts.iter().collect())
 }
+fn resolve_link(path:&Path,links:&BTreeMap<PathBuf,PathBuf>,regular:&std::collections::BTreeSet<PathBuf>)->io::Result<PathBuf> {
+    let mut current=path;
+    let mut seen=std::collections::BTreeSet::new();
+    for _ in 0..32 {
+        if regular.contains(current){return Ok(current.to_owned());}
+        if !seen.insert(current.to_owned()){return Err(reason("cyclic TAR link"));}
+        current=links.get(current).map(PathBuf::as_path).ok_or_else(||reason("TAR link target missing or not a regular file"))?;
+    }
+    Err(reason("TAR link chain too long"))
+}
 fn untar(reader:impl Read,root:&Path)->io::Result<()> {
     let decoder=flate2::read::GzDecoder::new(reader);
     let mut archive=tar::Archive::new(decoder);
     let mut state=Extraction::new();
-    let mut links=Vec::new();
+    let mut links=BTreeMap::new();
     let mut regular=std::collections::BTreeSet::new();
     for item in archive.entries()? {
         let mut entry=item?;
@@ -117,7 +127,7 @@ fn untar(reader:impl Read,root:&Path)->io::Result<()> {
             if entry.header().size()?!=0 {return Err(invalid());}
             let target=entry.link_name_bytes().ok_or_else(invalid)?;
             let target=std::str::from_utf8(&target).map_err(|_|invalid())?;
-            links.push((link_target(&path,target,kind.is_symlink())?,path));
+            links.insert(path.clone(),link_target(&path,target,kind.is_symlink())?);
         }
         else {
             let size=entry.header().size()?;
@@ -126,10 +136,9 @@ fn untar(reader:impl Read,root:&Path)->io::Result<()> {
             regular.insert(path);
         }
     }
-    // No actual symlinks are created. Targets must be original regular entries,
-    // not directories, other links, or files supplied by the host.
-    for (target,path) in links {
-        if !regular.contains(&target) {return Err(reason("TAR link target is not a regular archive file"));}
+    // Resolve chains against the archive index, never against host symlinks.
+    for path in links.keys() {
+        let target=resolve_link(path,&links,&regular)?;
         let source=root.join(target);
         let meta=fs::symlink_metadata(&source)?;
         if !meta.is_file() {return Err(invalid());}
@@ -137,7 +146,7 @@ fn untar(reader:impl Read,root:&Path)->io::Result<()> {
         let executable={use std::os::unix::fs::PermissionsExt;meta.permissions().mode()&0o111!=0};
         #[cfg(not(unix))]
         let executable=false;
-        state.write(root,&path,File::open(source)?,meta.len(),executable)?;
+        state.write(root,path,File::open(source)?,meta.len(),executable)?;
     }
     Ok(())
 }
@@ -211,6 +220,16 @@ mod tests {
             assert!(link_target(Path::new("jdk/link"),target,true).is_err(),"{target}");
         }
         assert_eq!(link_target(Path::new("jdk/link"),"jdk/bin/java",false).unwrap(),PathBuf::from("jdk/bin/java"));
+    }
+    #[test] fn resolves_link_chains_and_rejects_cycles() {
+        let p=PathBuf::from;
+        let mut links=BTreeMap::from([(p("jdk/a"),p("jdk/b")),(p("jdk/b"),p("jdk/c"))]);
+        let regular=std::collections::BTreeSet::from([p("jdk/c")]);
+        assert_eq!(resolve_link(Path::new("jdk/a"),&links,&regular).unwrap(),p("jdk/c"));
+        links.insert(p("jdk/b"),p("jdk/a"));
+        assert!(resolve_link(Path::new("jdk/a"),&links,&regular).is_err());
+        links.insert(p("jdk/b"),p("jdk/missing"));
+        assert!(resolve_link(Path::new("jdk/a"),&links,&regular).is_err());
     }
     #[test] fn extracts_zip() {
         use std::io::Write;
