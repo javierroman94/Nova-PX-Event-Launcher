@@ -1,0 +1,68 @@
+//! Read-only Temurin catalog. No archive extraction or implicit installation.
+use reqwest::{blocking::Client, redirect::Policy, Url};
+use serde::Deserialize;
+use std::{io::{self, Read}, time::Duration};
+const MAX: usize = 2*1024*1024;
+#[derive(Debug, Deserialize)]
+pub struct Release { pub release_name: String, pub binary: Binary, pub version: Version }
+#[derive(Debug, Deserialize)]
+pub struct Version { pub major: u8 }
+#[derive(Debug, Deserialize)]
+pub struct Binary {
+    pub architecture: String, pub os: String, pub image_type: String, pub jvm_impl: String,
+    pub package: Package,
+}
+#[derive(Debug, Deserialize)]
+pub struct Package { pub name: String, pub link: String, pub checksum: String, pub size: u64 }
+fn invalid() -> io::Error { io::ErrorKind::InvalidData.into() }
+fn platform() -> Option<(&'static str,&'static str)> {
+    let os=match std::env::consts::OS {"windows"=>"windows","linux"=>"linux","macos"=>"mac",_=>return None};
+    let arch=match std::env::consts::ARCH {"x86_64"=>"x64","aarch64"=>"aarch64","x86"=>"x86",_=>return None};
+    Some((os,arch))
+}
+fn valid_package(p:&Package,major:u8,os:&str)->bool {
+    let Ok(u)=Url::parse(&p.link) else {return false;};
+    let prefix=format!("/adoptium/temurin{major}-binaries/releases/download/");
+    crate::artifact::safe_filename(&p.name) && p.size>0 && p.size<=1024*1024*1024
+        && crate::artifact::valid_sha256(&p.checksum)
+        && (if os=="windows" {p.name.ends_with(".zip")} else {p.name.ends_with(".tar.gz")})
+        && u.scheme()=="https" && u.host_str()==Some("github.com") && u.port_or_known_default()==Some(443)
+        && u.username().is_empty() && u.password().is_none() && u.fragment().is_none() && u.query().is_none()
+        && u.path().starts_with(&prefix) && u.path().rsplit('/').next()==Some(p.name.as_str())
+}
+fn parse(bytes:&[u8],major:u8,os:&str,arch:&str)->io::Result<Vec<Release>> {
+    if bytes.len()>MAX {return Err(invalid());}
+    let items:Vec<Release>=serde_json::from_slice(bytes).map_err(|_|invalid())?;
+    if items.len()>128 {return Err(invalid());}
+    Ok(items.into_iter().filter(|r|r.version.major==major && r.binary.os==os
+        && r.binary.architecture==arch && r.binary.image_type=="jre" && r.binary.jvm_impl=="hotspot"
+        && valid_package(&r.binary.package,major,os)).collect())
+}
+pub fn latest(major:u8)->io::Result<Vec<Release>> {
+    if !matches!(major,8|16|17|21|25) {return Err(io::ErrorKind::InvalidInput.into());}
+    let (os,arch)=platform().ok_or_else(invalid)?;
+    let mut url=Url::parse(&format!("https://api.adoptium.net/v3/assets/latest/{major}/hotspot")).map_err(|_|invalid())?;
+    url.query_pairs_mut().append_pair("architecture",arch).append_pair("os",os)
+        .append_pair("image_type","jre").append_pair("vendor","eclipse");
+    let response=Client::builder().https_only(true).redirect(Policy::none()).no_proxy()
+        .connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(30))
+        .user_agent("NovaPX/2.0-preview").build().map_err(|_|io::Error::other("client"))?
+        .get(url).send().map_err(|_|io::Error::other("Adoptium unavailable"))?;
+    if response.status()!=reqwest::StatusCode::OK {return Err(io::Error::other("Adoptium HTTP error"));}
+    let mut bytes=Vec::new();
+    response.take((MAX+1) as u64).read_to_end(&mut bytes)?;
+    parse(&bytes,major,os,arch)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test] fn filters_platform_and_package_origin() {
+        let data=serde_json::json!([{"release_name":"jdk-21-test","version":{"major":21},"binary":{"architecture":"x64","os":"linux","image_type":"jre","jvm_impl":"hotspot","package":{"name":"test.tar.gz","link":"https://github.com/adoptium/temurin21-binaries/releases/download/test/test.tar.gz","checksum":"a".repeat(64),"size":100}}}]);
+        let bytes=serde_json::to_vec(&data).unwrap();
+        assert_eq!(parse(&bytes,21,"linux","x64").unwrap().len(),1);
+        assert!(parse(&bytes,21,"linux","aarch64").unwrap().is_empty());
+        let mut p=parse(&bytes,21,"linux","x64").unwrap().remove(0).binary.package;
+        p.link="https://github.com.evil.test/adoptium/temurin21-binaries/releases/download/test/test.tar.gz".into();
+        assert!(!valid_package(&p,21,"linux"));
+    }
+}
