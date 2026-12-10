@@ -17,6 +17,11 @@ fn main() {
                 Err(_) => { eprintln!("Registro demasiado grande"); std::process::exit(2); }
             }
         },
+        [_, command] if command == "smoke-temurin" => {
+            if let Err(e) = smoke_temurin() {
+                eprintln!("Temurin smoke: {e}"); std::process::exit(1);
+            }
+        },
         [_, command] if command == "benchmark" => {
             use sha2::{Digest, Sha256};
             let data = vec![0x5au8; 8 * 1024 * 1024];
@@ -25,6 +30,26 @@ fn main() {
             let median = benchmark::median(&values).unwrap().as_secs_f64();
             println!("SHA256 bytes=8388608 samples=21 median_ms={:.3} throughput_MiB_s={:.2}", median*1000.0, 8.0/median.max(f64::EPSILON));
         },
-        _ => { eprintln!("Uso: nova-native java VERSION | diagnose | benchmark"); std::process::exit(2); }
+        _ => { eprintln!("Uso: nova-native java VERSION | diagnose | benchmark | smoke-temurin"); std::process::exit(2); }
     }
+}
+
+fn smoke_temurin() -> std::io::Result<()> {
+    use std::io::{Error, ErrorKind};
+    let root = tempfile::tempdir()?;
+    let releases = nova_native::adoptium::latest(21).map_err(|e| Error::other(format!("catalog: {e}")))?;
+    let release = releases.first().ok_or_else(|| Error::new(ErrorKind::NotFound, "no compatible Temurin 21 JRE"))?;
+    println!("Temurin package: {} bytes={}", release.binary.package.name, release.binary.package.size);
+    let runtime = nova_native::adoptium::install(release, root.path())
+        .map_err(|e| Error::other(format!("install: {e}")))?;
+    if runtime.major != 21 { return Err(Error::other("wrong runtime major")); }
+    let output = std::process::Command::new(&runtime.executable)
+        .env_remove("JAVA_TOOL_OPTIONS").env_remove("_JAVA_OPTIONS").env_remove("JDK_JAVA_OPTIONS")
+        .current_dir(root.path()).arg("-version").output()?;
+    let version = String::from_utf8_lossy(&output.stderr);
+    if !output.status.success() || !version.contains("version \"21.") {
+        return Err(Error::other("java -version failed"));
+    }
+    println!("NOVA_TEMURIN_SMOKE PASS Java 21");
+    Ok(())
 }
