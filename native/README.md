@@ -44,6 +44,8 @@ Versiones objetivo: 8, 16, 17, 21 y 25. La disponibilidad de Java 16 depende del
 
 ## Evidencia de fase 2
 
+- [CI del commit 55f56fa](https://github.com/javierroman94/Nova-PX-Event-Launcher/actions/runs/48541948870): 46 pruebas por plataforma, 14 instalaciones Java y resolución real de Mod Menu. Inventario actualizado con Cargo metadata --locked.
+
 - Commit `887b1dd`: [CI nativo](https://github.com/javierroman94/Nova-PX-Event-Launcher/actions/runs/48537574936). Windows y Linux: 46 pruebas por plataforma, Java 8/17/21/25 reales, Modrinth y reparación exitosos. macOS cancelado en la primera ejecución; requiere revalidación.
 - Commit `943c8ee`: Java 8/17/21/25 reales en macOS ARM64, incluido Zulu 8; Linux Java 8 falló entonces y se corrigió después.
 - Pruebas de reanudación con interrupción HTTP local y resolución transitiva mediante fixtures superadas en Windows y Linux. HTTPS real de Modrinth validado; no se simula una interrupción TLS.
@@ -51,6 +53,6 @@ Versiones objetivo: 8, 16, 17, 21 y 25. La disponibilidad de Java 16 depende del
 
 ## Antes de cerrar y publicar
 
-Completar revalidación macOS, disponibilidad de Java 16, prueba real de un mod con dependencia obligatoria y revisión del inventario de licencias. Consultar [inventario Rust](LICENSE-INVENTORY.md), generar avisos para distribución y revisar dependencias nativas, MPL y licencias de runtimes. La fase 3 deberá probar lanzamiento real de Minecraft y motores separados. No fusionar ni publicar automáticamente.
+Fase 2: validación técnica registrada en el commit 55f56fa; seis workflows exitosos. Java 8/17/21/25 en Windows x64, Linux x64 y macOS ARM64; Java 16.0.2 disponible en Windows/Linux, sin paquete compatible en el catálogo macOS ARM64. Mod Menu resolvió tres paquetes en cada plataforma. La reanudación durante una llamada se probó por HTTP local; HTTPS real se probó por separado. La distribución sigue pendiente. Consultar [inventario Rust](LICENSE-INVENTORY.md), generar avisos para distribución y revisar dependencias nativas, MPL y licencias de runtimes. La fase 3 deberá probar lanzamiento real de Minecraft y motores separados. No fusionar ni publicar automáticamente.
 
 Referencias de arquitectura, sin incorporar código: [CubicLauncher](https://github.com/CubicLauncherDevs/CubicLauncher), [OneLauncher](https://github.com/Polyfrost/OneLauncher).
