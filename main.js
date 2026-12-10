@@ -3333,7 +3333,11 @@ ipcMain.handle('modpacks:serverStatus', async (_e, id) => {
 
 // Servidores recomendados de Inicio (data/launcher.json, firmado). Solo se puede hacer ping a los de esa lista.
 ipcMain.handle('stats:get', (_e, rango) => estadisticas.resumen(estadisticas.leer(STATS_FILE), { totalHistorico: readSettings().playSeconds, rango: [7, 30, 90].includes(Number(rango)) ? Number(rango) : 30 }));
-ipcMain.handle('reco-servers:list', () => (remoteCfg.servers || []).map((x, i) => ({ i, name: x.name, address: x.address, description: x.description || '', mc: x.mc || '' })));
+ipcMain.handle('reco-servers:list', async () => {
+  const core = require('./lib/nova-core');
+  const catalog = await core.getCatalog(USAGE_URL);
+  return core.markOfficial(remoteCfg.servers || [], catalog);
+});
 ipcMain.handle('reco-servers:ping', async (_e, i) => {
   const x = (remoteCfg.servers || [])[Number.isInteger(i) ? i : -1];
   if (!x) throw new Error('Ese servidor ya no está en la lista.');
