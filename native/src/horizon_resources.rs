@@ -74,7 +74,7 @@ pub fn verify(minecraft:&Path,server_jar:&Path,java_major:u8)->io::Result<Inputs
 }
 
 /// Fixed upstream CLI arguments, using OS-native paths (no shell or lossy
-/// string conversion). Kept private until full process-tree supervision exists.
+/// string conversion). Kept private to the native preparation implementation.
 fn prepare_args(inputs:&Inputs,root:&Path)->Vec<std::ffi::OsString>{
     use std::ffi::OsString;
     vec![OsString::from("--prepare"),OsString::from("--server-jar"),
@@ -104,9 +104,93 @@ pub fn plan_preparation(minecraft:&Path,server_jar:&Path,java_major:u8,root:&Pat
     Ok(PreparationPlan{args:prepare_args(&inputs,&root),output:root.join(".local/horizon-client/26.3")})
 }
 
+/// Validate a newly extracted upstream package's fixed layout.
+fn preparer(folder:&Path)->io::Result<PathBuf>{
+    let folder=fs::canonicalize(folder)?;
+    let name=if cfg!(windows){"horizon-prepare.exe"}else{"horizon-prepare"};
+    let exe=checked_file(&folder,name,128*1024*1024)?;
+    checked_file(&folder,"research-lock.json",4*1024*1024)?;
+    checked_file(&folder,"exporters/manifest.json",4*1024*1024)?;
+    Ok(exe)
+}
+
+/// Experimental native-only preparation. The caller must own the local game,
+/// authorize preparation, and exclusively control root and inputs for the run.
+/// The fresh workspace is retained only after a successful process and basic
+/// output checks. No game launch, account bypass, or distribution of resources.
+/// On Unix process groups are not a sandbox; escaped descendants are not contained.
+pub fn prepare_local(archive:&Path,minecraft:&Path,server_jar:&Path,root:&Path,consent:bool)->io::Result<PathBuf>{
+    if !consent{return Err(io::ErrorKind::PermissionDenied.into());}
+    if !root.is_absolute()||!fs::symlink_metadata(root)?.is_dir(){return Err(io::ErrorKind::InvalidInput.into());}
+    let root=fs::canonicalize(root)?;
+    let inputs=verify(minecraft,server_jar,25)?;
+    if root.starts_with(&inputs.minecraft)||inputs.minecraft.starts_with(&root)||inputs.server_jar.starts_with(&root){
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let workspace=tempfile::tempdir_in(&root)?;
+    let work=fs::canonicalize(workspace.path())?;
+    let packages=work.join("packages");
+    let java_root=work.join("java");
+    fs::create_dir(&packages)?;
+    fs::create_dir(&java_root)?;
+    let installed=crate::horizon::install(archive,&packages,true)?;
+    let asset=crate::horizon::asset_for(std::env::consts::OS,std::env::consts::ARCH).ok_or(io::ErrorKind::Unsupported)?;
+    let wrapper=asset.name.strip_suffix(".tar.gz").or_else(||asset.name.strip_suffix(".zip")).ok_or(io::ErrorKind::InvalidData)?;
+    let folder=fs::canonicalize(installed.join(wrapper))?;
+    if !folder.starts_with(&packages){return Err(io::ErrorKind::InvalidData.into());}
+    let executable=preparer(&folder)?;
+    let releases=crate::adoptium::latest(25)?;
+    let release=releases.first().ok_or(io::ErrorKind::NotFound)?;
+    let runtime=crate::adoptium::install(release,&java_root)?;
+    let home=fs::canonicalize(&runtime.home)?;
+    let java=fs::canonicalize(&runtime.executable)?;
+    if runtime.major!=25||!home.starts_with(&java_root)||!java.starts_with(&home){
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    if !crate::process::run(&java,&work,&["-version".into()],std::time::Duration::from_secs(30),Some(&home))?.success(){
+        return Err(io::Error::other("Java 25 preflight failed"));
+    }
+    // Recheck game files immediately before invoking the pinned preparer.
+    let plan=plan_preparation(&inputs.minecraft,&inputs.server_jar,25,&folder,true)?;
+    if fs::symlink_metadata(&plan.output).is_ok(){return Err(io::ErrorKind::AlreadyExists.into());}
+    let status=crate::process::run(&executable,&folder,&plan.args,std::time::Duration::from_secs(4*3600),Some(&home))?;
+    if !status.success(){return Err(io::Error::other(format!("Horizon preparation failed: {status}")));}
+    let output=check_output(&folder,&plan.output)?;
+    // Keep the whole workspace: upstream resource paths can refer to package files.
+    let _retained=workspace.keep();
+    Ok(output)
+}
+
+// Basic structural check only; full upstream resource schema/hash validation
+// and a real world smoke test remain required before enabling gameplay.
+fn check_output(root:&Path,output:&Path)->io::Result<PathBuf>{
+    if !fs::symlink_metadata(output)?.is_dir(){return Err(io::ErrorKind::InvalidData.into());}
+    let canonical=fs::canonicalize(output)?;
+    if !canonical.starts_with(root)||canonical==root{return Err(io::ErrorKind::PermissionDenied.into());}
+    if fs::read_dir(&canonical)?.next().transpose()?.is_none(){return Err(io::ErrorKind::InvalidData.into());}
+    Ok(canonical)
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test] fn preparation_rejects_missing_consent_without_writes(){
+        let dir=tempfile::tempdir().unwrap();
+        let absent=dir.path().join("missing");
+        assert_eq!(prepare_local(&absent,&absent,&absent,dir.path(),false).unwrap_err().kind(),io::ErrorKind::PermissionDenied);
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(),0);
+    }
+    #[test] fn output_requires_nonempty_directory_inside_root(){
+        let dir=tempfile::tempdir().unwrap();
+        let root=fs::canonicalize(dir.path()).unwrap();
+        let output=root.join("output");
+        assert!(check_output(&root,&output).is_err());
+        fs::create_dir(&output).unwrap();
+        assert!(check_output(&root,&output).is_err());
+        fs::write(output.join("fixture"),b"test").unwrap();
+        assert_eq!(check_output(&root,&output).unwrap(),fs::canonicalize(&output).unwrap());
+        assert!(check_output(&root,&root).is_err());
+    }
     #[test] fn preparation_arguments_preserve_path_boundaries(){
         let dir=tempfile::tempdir().unwrap();
         let game=dir.path().join("Minecraft local");
