@@ -18,7 +18,13 @@ fn main() {
             }
         },
         [_, command] if command == "smoke-modrinth" => {
-            if let Err(e)=smoke_modrinth(){eprintln!("Modrinth smoke: {e}");std::process::exit(1);}
+            if let Err(e)=smoke_modrinth("fabric-api",false){eprintln!("Modrinth smoke: {e}");std::process::exit(1);}
+        },
+        [_, command] if command == "smoke-modrinth-dependencies" => {
+            if let Err(e)=smoke_modrinth("modmenu",true){eprintln!("Modrinth dependency smoke: {e}");std::process::exit(1);}
+        },
+        [_, command] if command == "probe-java16" => {
+            if let Err(e)=probe_java16(){eprintln!("Java 16 probe: {e}");std::process::exit(1);}
         },
         [_, command] if command == "smoke-temurin" => {
             if let Err(e) = smoke_temurin(21) {
@@ -37,10 +43,18 @@ fn main() {
             let median = benchmark::median(&values).unwrap().as_secs_f64();
             println!("SHA256 bytes=8388608 samples=21 median_ms={:.3} throughput_MiB_s={:.2}", median*1000.0, 8.0/median.max(f64::EPSILON));
         },
-        _ => { eprintln!("Uso: nova-native java VERSION | diagnose | benchmark | smoke-temurin | smoke-modrinth"); std::process::exit(2); }
+        _ => { eprintln!("Uso: nova-native java VERSION | diagnose | benchmark | smoke-temurin [MAJOR] | smoke-modrinth | smoke-modrinth-dependencies | probe-java16"); std::process::exit(2); }
     }
 }
 
+fn probe_java16()->std::io::Result<()> {
+    let releases=nova_native::adoptium::latest(16)?;
+    if releases.is_empty() {
+        println!("NOVA_JAVA16 UNAVAILABLE: no compatible verified provider package");
+        return Ok(());
+    }
+    smoke_temurin(16)
+}
 fn smoke_temurin(major:u8) -> std::io::Result<()> {
     use std::io::{Error, ErrorKind};
     let root = tempfile::tempdir()?;
@@ -61,12 +75,14 @@ fn smoke_temurin(major:u8) -> std::io::Result<()> {
     Ok(())
 }
 
-fn smoke_modrinth()->std::io::Result<()> {
+fn smoke_modrinth(project:&str,require_dependency:bool)->std::io::Result<()> {
     use nova_native::{providers,mods::Requirement};
     let root=tempfile::tempdir()?;
-    let catalog=providers::dependency_catalog("fabric-api","1.21.1","fabric")?;
-    let first=catalog.first().ok_or_else(||std::io::Error::other("no Fabric API release"))?;
+    let catalog=providers::dependency_catalog(project,"1.21.1","fabric")?;
+    let first=catalog.first().ok_or_else(||std::io::Error::other("no compatible mod release"))?;
     let chosen=providers::resolve_catalog(&catalog,&[Requirement{id:first.project_id.clone(),versions:vec![]}],"1.21.1","fabric")?;
+    if require_dependency && chosen.len()<2 {return Err(std::io::Error::other("expected external required dependency"));}
+    println!("Modrinth {project}: selected {} packages",chosen.len());
     let directory=providers::install_selection(&catalog,&chosen,root.path(),"mods")?;
     use sha2::{Digest,Sha256};
     for i in chosen {
@@ -80,6 +96,6 @@ fn smoke_modrinth()->std::io::Result<()> {
         nova_native::download::download_resumable(&file.url,&["cdn.modrinth.com"],repair.path(),"fixture.jar",&digest,file.size)?;
         if std::fs::read(path)?!=bytes {return Err(std::io::Error::other("repair differs"));}
     }
-    println!("NOVA_MODRINTH_SMOKE PASS");
+    println!("NOVA_MODRINTH_SMOKE PASS {project}");
     Ok(())
 }
