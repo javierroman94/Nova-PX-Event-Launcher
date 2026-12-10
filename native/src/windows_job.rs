@@ -110,6 +110,34 @@ mod tests{
         assert_eq!(String::from_utf16(&out).unwrap(),"\"a\\\\\"");
         assert!(wide(OsStr::new("a\0b")).is_err());
     }
+    // Spawn the current test executable as a controlled fixture; it creates
+    // a grandchild using the same executable and waits for a readiness marker.
+    // Only the fixture selected via the exact test name reads these markers.
+    #[test] fn job_fixture(){
+        let cwd=std::env::current_dir().unwrap();
+        if !cwd.join("nova-job-fixture.flag").is_file(){return;}
+        if cwd.join("grandchild-started").is_file(){
+            std::thread::sleep(Duration::from_secs(4));
+            std::fs::write(cwd.join("grandchild-survived"),b"unexpected").unwrap();
+            return;
+        }
+        std::fs::write(cwd.join("grandchild-started"),b"ready").unwrap();
+        let mut child=std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact","process::windows_job::tests::job_fixture","--nocapture"])
+            .current_dir(&cwd).spawn().unwrap();
+        let _=child.wait();
+    }
+    #[test] fn job_timeout_stops_descendant(){
+        let dir=tempfile::tempdir().unwrap();
+        let cwd=dir.path().canonicalize().unwrap();
+        std::fs::write(cwd.join("nova-job-fixture.flag"),b"fixture").unwrap();
+        let exe=std::env::current_exe().unwrap().canonicalize().unwrap();
+        let result=probe(&exe,&cwd,&["--exact","process::windows_job::tests::job_fixture","--nocapture"],Duration::from_secs(2));
+        assert_eq!(result.unwrap_err().kind(),io::ErrorKind::TimedOut);
+        assert!(cwd.join("grandchild-started").is_file(),"fixture did not start");
+        std::thread::sleep(Duration::from_secs(5));
+        assert!(!cwd.join("grandchild-survived").exists(),"descendant escaped job");
+    }
     #[test] fn job_times_out_running_process(){
         let dir=tempfile::tempdir().unwrap();
         let root=std::env::var_os("SystemRoot").unwrap();

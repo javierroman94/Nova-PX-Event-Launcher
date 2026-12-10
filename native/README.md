@@ -70,3 +70,5 @@ CI del commit cc1f8bb: seis workflows exitosos, 58 pruebas Windows y 59 Linux/ma
 Supervisor experimental: en Unix los probes crean un grupo de procesos propio y envían SIGKILL al grupo en timeout antes de recolectar al hijo directo. Se añaden pruebas con un descendiente y un timeout real. Windows mantiene el control del hijo directo. No es una sandbox, no garantiza detener procesos que abandonen el grupo ni limpiar descendientes después de una salida normal. Preparación completa y partidas siguen bloqueadas hasta completar la supervisión.
 
 Windows: supervisor Job Object experimental, creación suspendida y asignación antes de reanudar, sin herencia de handles, entorno limitado y cierre que termina miembros del job. Pruebas de argumentos y timeout real. La integración necesita CI Windows y una prueba específica de descendientes antes de habilitar preparación real. Unix conserva los límites documentados.
+
+Prueba Windows adicional: el propio ejecutable de tests crea un descendiente que intenta escribir un marcador tras el timeout. Se exige que arranque la fixture y que el marcador de supervivencia no exista tras la cancelación. La prueba aún necesita CI Windows.
