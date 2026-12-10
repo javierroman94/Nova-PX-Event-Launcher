@@ -49,3 +49,7 @@ Ambos son referencias externas; no se incorpora su código GPL. Mantener MIT. No
 6. Migrar eventos, amigos, perfiles, capas, Pexy y Nova Core gradualmente. Mantener Electron como alternativa hasta validar Windows y otras plataformas.
 
 No hay resultados de rendimiento todavía. No se promete menor RAM, tamaño o más FPS sin medición. No publicar versiones ni fusionar automáticamente.
+
+## Nova Desktop Preview
+
+El proyecto separado `native-desktop/` contiene una ventana Tauri 2 con frontend local y dos comandos explícitos: consultar Java y validar perfiles JSON. No incluye plugins, cuentas, lanzamiento de Minecraft ni permisos de archivos. La configuración restringe contenido remoto y no genera instaladores todavía. Compilar con `cargo check --manifest-path native-desktop/Cargo.toml` o ejecutar con `cargo run --manifest-path native-desktop/Cargo.toml` después de instalar los requisitos de Tauri de cada sistema. La compilación y la ejecución gráfica siguen pendientes de verificación. No sustituye Electron.
