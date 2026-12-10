@@ -614,6 +614,7 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "reqwest",
+ "ring",
  "serde",
  "serde_json",
  "sha2",

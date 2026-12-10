@@ -30,9 +30,63 @@ pub fn inspect(minecraft:&Path,server_jar:&Path,java_major:u8)->io::Result<Input
     if !meta.is_file()||meta.len()==0||meta.len()>512*1024*1024{return Err(io::ErrorKind::InvalidData.into());}
     Ok(Inputs{minecraft,client_jar,manifest,server_jar:fs::canonicalize(server_jar)?})
 }
+// Exact SHA-1 pins from Horizon v0.2.97 research-lock.json.
+// SHA-1 here is legacy upstream compatibility, not a new signing scheme.
+const MANIFESTS:&[&str]=&[
+    "11f1aefe473eefba0af62e3286c33b692807b2eb",
+    "4fe1aa1ef8da1cb95c5bad1fb98890ca56dd8ca3",
+    "702fe59163c6ee6578607daa85811d9bc9c7cc40",
+    "61fff1316bd50312624a858bbb5eb18fa45208ed",
+    "5df1795e16eea19d75b923d66ecca9ce183353c5",
+];
+const CLIENT:&str="e877b6a07acd633fb3bb475002175cec036e7b87";
+const SERVER:&str="33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c";
+
+fn verify_file(path:&Path,limit:u64,expected:&[&str])->io::Result<()>{
+    use std::io::Read;
+    use ring::digest::{Context,SHA1_FOR_LEGACY_USE_ONLY};
+    let meta=fs::symlink_metadata(path)?;
+    if !meta.is_file()||meta.len()==0||meta.len()>limit{return Err(io::ErrorKind::InvalidData.into());}
+    let mut reader=fs::File::open(path)?.take(limit+1);
+    let mut hash=Context::new(&SHA1_FOR_LEGACY_USE_ONLY);
+    let mut buf=[0u8;65536];
+    let mut total=0u64;
+    loop{
+        let n=reader.read(&mut buf)?;
+        if n==0{break;}
+        total+=n as u64;
+        if total>limit{return Err(io::ErrorKind::InvalidData.into());}
+        hash.update(&buf[..n]);
+    }
+    if total!=meta.len(){return Err(io::ErrorKind::InvalidData.into());}
+    let actual=hash.finish().as_ref().iter().map(|b|format!("{b:02x}")).collect::<String>();
+    if !expected.contains(&actual.as_str()){return Err(io::ErrorKind::InvalidData.into());}
+    Ok(())
+}
+/// Read-only integrity check. No entitlement claim; upstream must independently
+/// verify all other resources. Local files may change after this check.
+pub fn verify(minecraft:&Path,server_jar:&Path,java_major:u8)->io::Result<Inputs>{
+    let inputs=inspect(minecraft,server_jar,java_major)?;
+    verify_file(&inputs.manifest,4*1024*1024,MANIFESTS)?;
+    verify_file(&inputs.client_jar,512*1024*1024,&[CLIENT])?;
+    verify_file(&inputs.server_jar,512*1024*1024,&[SERVER])?;
+    Ok(inputs)
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test] fn verifies_known_digest_and_rejects_corruption(){
+        let dir=tempfile::tempdir().unwrap();
+        let p=dir.path().join("fixture");
+        fs::write(&p,b"abc").unwrap();
+        let hash="a9993e364706816aba3e25717850c26c9cd0d89d";
+        assert!(verify_file(&p,3,&[hash]).is_ok());
+        assert!(verify_file(&p,2,&[hash]).is_err());
+        assert!(verify_file(&p,3,&[CLIENT]).is_err());
+        fs::write(&p,b"abd").unwrap();
+        assert!(verify_file(&p,3,&[hash]).is_err());
+    }
     #[test] fn requires_local_files_and_java25(){
         let root=tempfile::tempdir().unwrap();
         let game=root.path().join("game");
