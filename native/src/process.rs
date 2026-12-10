@@ -3,7 +3,8 @@ use std::{io, path::Path, process::{Command,Stdio,ExitStatus}, time::{Duration,I
 
 /// Run a fixed, caller-approved command in a private working directory.
 /// Discard output, avoid shell interpretation, remove injection variables.
-/// Only the direct child is supervised; not a sandbox or a process-tree kill.
+/// Unix timeouts signal the child's process group; Windows still stops only the direct child.
+/// Not a sandbox: descendants can leave a process group.
 pub(crate) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration)->io::Result<ExitStatus>{
     if !executable.is_absolute()||!working.is_absolute()||timeout.is_zero()||timeout>Duration::from_secs(60){
         return Err(io::ErrorKind::InvalidInput.into());
@@ -17,6 +18,11 @@ pub(crate) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration
         command.env_remove(key);
     }
     command.env("HORIZON_HOME",working);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
     let mut child=command.spawn()?;
     let started=Instant::now();
     loop {
@@ -24,21 +30,60 @@ pub(crate) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration
             Ok(Some(status))=>return Ok(status),
             Ok(None) if started.elapsed()<timeout=>thread::sleep(Duration::from_millis(25)),
             Ok(None)=>{
-                let _=child.kill();
+                stop(&mut child)?;
                 child.wait()?;
                 return Err(io::ErrorKind::TimedOut.into());
             },
             Err(e)=>{
-                let _=child.kill();
-                let _=child.wait();
+                if stop(&mut child).is_ok(){let _=child.wait();}
                 return Err(e);
             }
         }
     }
 }
+// Called only while the child has not been reaped; the group's ID is its PID.
+fn stop(child:&mut std::process::Child)->io::Result<()>{
+    #[cfg(unix)]
+    {
+        let pid=i32::try_from(child.id()).map_err(|_|io::ErrorKind::InvalidData)?;
+        if pid<=1{return Err(io::ErrorKind::InvalidData.into());}
+        // SAFETY: PID is the positive ID of our unreaped group leader, and
+        // process_group(0) created a separate group before exec.
+        if unsafe{libc::kill(-pid,libc::SIGKILL)}==0{return Ok(());}
+        let error=io::Error::last_os_error();
+        if error.raw_os_error()!=Some(libc::ESRCH){return Err(error);}
+    }
+    child.kill()
+}
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[cfg(unix)]
+    #[test] fn timeout_stops_process_group(){
+        use std::os::unix::process::CommandExt;
+        let dir=tempfile::tempdir().unwrap();
+        let path=dir.path().join("survived");
+        // The shell and its background child share a newly created group.
+        // If only the shell is killed, the child writes the sentinel later.
+        let mut command=Command::new("/bin/sh");
+        command.args(["-c","(sleep 1; printf survived > survived) & wait"])
+            .current_dir(dir.path()).process_group(0)
+            .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        let mut child=command.spawn().unwrap();
+        thread::sleep(Duration::from_millis(200));
+        assert!(child.try_wait().unwrap().is_none());
+        stop(&mut child).unwrap();
+        assert!(!child.wait().unwrap().success());
+        thread::sleep(Duration::from_millis(1200));
+        assert!(!path.exists());
+    }
+    #[cfg(unix)]
+    #[test] fn probe_reports_timeout(){
+        let dir=tempfile::tempdir().unwrap();
+        let shell=std::fs::canonicalize("/bin/sh").unwrap();
+        let work=std::fs::canonicalize(dir.path()).unwrap();
+        assert_eq!(probe(&shell,&work,&["-c","sleep 5"],Duration::from_millis(100)).unwrap_err().kind(),io::ErrorKind::TimedOut);
+    }
     #[test] fn rejects_relative_or_missing_program(){
         let dir=tempfile::tempdir().unwrap();
         assert_eq!(probe(Path::new("not-absolute"),dir.path(),&[],Duration::from_secs(1)).unwrap_err().kind(),io::ErrorKind::InvalidInput);

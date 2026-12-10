@@ -613,6 +613,7 @@ name = "nova-native"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "libc",
  "reqwest",
  "ring",
  "serde",
