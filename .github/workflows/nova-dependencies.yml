@@ -16,10 +16,10 @@ jobs:
         shell: bash
         run: |
           for project in native native-desktop; do
-            if test -f "$project/Cargo.lock"; then
+            if test -f "$project/Cargo.lock" && ! test -f native/REGENERATE_LOCKS; then
               cargo metadata --locked --manifest-path "$project/Cargo.toml" --format-version 1 > "$project/metadata.json"
             else
-              cargo generate-lockfile --manifest-path "$project/Cargo.toml"
+              cargo metadata --manifest-path "$project/Cargo.toml" --format-version 1 > /dev/null
               cargo metadata --locked --manifest-path "$project/Cargo.toml" --format-version 1 > "$project/metadata.json"
             fi
           done
