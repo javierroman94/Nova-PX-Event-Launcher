@@ -82,8 +82,27 @@ fn environment(working:&Path)->io::Result<Vec<u16>>{
     out.push(0);
     Ok(out)
 }
+// Java's native launcher uses Win32/CRT path handling. For ordinary local
+// drive paths, remove the verbatim namespace only when the path fits MAX_PATH
+// and resolves to exactly the same canonical file/directory. Keep long and UNC
+// paths unchanged rather than silently truncating or redirecting them.
+fn conventional_path(path:&Path)->std::path::PathBuf{
+    let original:Vec<u16>=path.as_os_str().encode_wide().collect();
+    if original.len()<260 && original.starts_with(&[92,92,63,92])
+        && original.len()>=7 && original[5]==58 && original[6]==92
+        && ((65..=90).contains(&original[4])||(97..=122).contains(&original[4])){
+        use std::os::windows::ffi::OsStringExt;
+        let candidate=std::path::PathBuf::from(OsString::from_wide(&original[4..]));
+        if std::fs::canonicalize(&candidate).ok().as_deref()==Some(path){
+            return candidate;
+        }
+    }
+    path.to_owned()
+}
 pub(super) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration)->io::Result<ExitStatus>{
     if !executable.extension().is_some_and(|e|e.eq_ignore_ascii_case("exe")){return Err(io::ErrorKind::InvalidInput.into());}
+    let executable=conventional_path(executable);
+    let working=conventional_path(working);
     let app=terminated(executable.as_os_str())?;
     let cwd=terminated(working.as_os_str())?;
     let mut cmd=Vec::new();
@@ -91,7 +110,7 @@ pub(super) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration
     for arg in args{cmd.push(32);quote(OsStr::new(arg),&mut cmd)?;}
     cmd.push(0);
     if cmd.len()>32767{return Err(io::ErrorKind::InvalidInput.into());}
-    let env=environment(working)?;
+    let env=environment(&working)?;
     // SAFETY: unnamed, non-inheritable job; all handles owned by RAII guards.
     unsafe{
         let raw=CreateJobObjectW(null(),null());
@@ -115,7 +134,7 @@ pub(super) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration
         startup.StartupInfo.cb=size_of::<STARTUPINFOEXW>() as u32;
         startup.StartupInfo.dwFlags=STARTF_USESTDHANDLES;
         startup.StartupInfo.hStdInput=nul.0;
-        startup.StartupInfo.hStdOutput=nul.0;
+        startup.StartupInfo.hStdOutput=stderr.as_ref().map_or(nul.0,|h|h.0);
         startup.StartupInfo.hStdError=stderr.as_ref().map_or(nul.0,|h|h.0);
         startup.lpAttributeList=attrs.ptr();
         let mut info:PROCESS_INFORMATION=zeroed();
@@ -179,6 +198,16 @@ pub(super) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test] fn conventional_path_preserves_identity(){
+        let dir=tempfile::tempdir().unwrap();
+        let canonical=dir.path().canonicalize().unwrap();
+        let conventional=conventional_path(&canonical);
+        assert_eq!(conventional.canonicalize().unwrap(),canonical);
+        let units:Vec<u16>=canonical.as_os_str().encode_wide().collect();
+        if units.len()<260 && units.starts_with(&[92,92,63,92]) && units.get(5)==Some(&58){
+            assert!(!conventional.as_os_str().encode_wide().collect::<Vec<_>>().starts_with(&[92,92,63,92]));
+        }
+    }
     #[test] fn quotes_spaces_and_backslashes(){
         let mut out=Vec::new();
         quote(OsStr::new("a b"),&mut out).unwrap();
