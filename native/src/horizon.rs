@@ -45,6 +45,41 @@ pub fn download(root:&Path,consent:bool)->io::Result<std::path::PathBuf>{
     if std::fs::metadata(&file)?.len()!=a.size{return Err(invalid());}
     crate::install::install_verified(std::fs::File::open(file)?,root,a.name,a.sha256,a.size)
 }
+/// Install an independently reverified archive into an isolated immutable-by-policy
+/// runtime directory. The root must be private and exclusively controlled.
+/// This does not authorize execution or verify individual files after installation.
+pub fn install(archive:&Path,root:&Path,consent:bool)->io::Result<std::path::PathBuf>{
+    use std::fs;
+    if !consent{return Err(io::ErrorKind::PermissionDenied.into());}
+    if !fs::symlink_metadata(root)?.is_dir(){return Err(invalid());}
+    let a=asset_for(std::env::consts::OS,std::env::consts::ARCH).ok_or(io::ErrorKind::Unsupported)?;
+    let meta=fs::symlink_metadata(archive)?;
+    if !meta.is_file()||meta.len()!=a.size{return Err(invalid());}
+    let verified=tempfile::tempdir_in(root)?;
+    let copy=crate::install::install_verified(fs::File::open(archive)?,verified.path(),a.name,a.sha256,a.size)?;
+    if fs::metadata(&copy)?.len()!=a.size{return Err(invalid());}
+    let id=format!("horizon-{TAG}-{}-{}-{}",std::env::consts::OS,std::env::consts::ARCH,a.sha256);
+    let dest=root.join(id);
+    match fs::symlink_metadata(&dest){
+        Ok(_)=>return Err(io::ErrorKind::AlreadyExists.into()),
+        Err(e) if e.kind()==io::ErrorKind::NotFound=>(),
+        Err(e)=>return Err(e),
+    }
+    let stage=crate::archive::extract(&copy,root)
+        .map_err(|e|io::Error::new(e.kind(),format!("Horizon extraction: {e}")))?;
+    let entries=fs::read_dir(stage.path())?.collect::<Result<Vec<_>,_>>()?;
+    if entries.is_empty(){return Err(invalid());}
+    // Preserve the upstream directory layout verbatim. No executable discovery
+    // by guessed filename, no launch permission, no import of Minecraft assets.
+    for entry in &entries{
+        let kind=entry.file_type()?;
+        if !kind.is_file()&&!kind.is_dir(){return Err(invalid());}
+    }
+    // Exclusive ownership of root is required; don't replace an existing runtime.
+    if fs::symlink_metadata(&dest).is_ok(){return Err(io::ErrorKind::AlreadyExists.into());}
+    fs::rename(stage.path(),&dest)?;
+    Ok(dest)
+}
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -58,6 +93,14 @@ mod tests{
         }
         assert!(asset_for("windows","aarch64").is_none());
         assert!(asset_for("macos","x86_64").is_none());
+    }
+    #[test] fn rejects_unverified_archive_before_extraction(){
+        let dir=tempfile::tempdir().unwrap();
+        let path=dir.path().join("bad.zip");
+        std::fs::write(&path,b"not a verified archive").unwrap();
+        assert_eq!(install(&path,dir.path(),false).unwrap_err().kind(),io::ErrorKind::PermissionDenied);
+        assert!(install(&path,dir.path(),true).is_err());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(),1);
     }
     #[test] fn rejects_redirects_and_requires_consent(){
         let dir=tempfile::tempdir().unwrap();
