@@ -26,6 +26,19 @@ El módulo `artifact` valida nombres de archivo portables, formato de digest SHA
 - `java`: selección de versión compatible a partir de runtimes conocidos, con la regla especial de Forge antiguo; no descubre ni instala ejecutables.
 - `mods`: detección de duplicados, dependencias ausentes y conflictos por ID exacto; no resuelve rangos de versiones ni inspecciona archivos JAR.
 
+## Perfiles compartibles y rendimiento
+
+El módulo `profile` importa y exporta metadatos JSON con esquema 1, nombre, versión Minecraft, loader y lista de mods con SHA-256. Rechaza campos desconocidos, nombres de archivos inseguros, duplicados, más de 512 mods y documentos de más de 256 KiB. No contiene tokens, rutas locales, argumentos JVM ni URLs; no instala automáticamente archivos ni sincroniza mundos. Es un formato experimental propio, no compatible con OneLauncher.
+
+El módulo `benchmark` mide duraciones de operaciones internas con muestras ordenadas. No mide RAM, arranque de escritorio ni FPS de Minecraft. Para comparar Electron y un futuro prototipo nativo, utilizar el mismo equipo, perfiles, Java y condiciones, separar caché fría y caliente y registrar al menos 10 ejecuciones.
+
+## Referencias de arquitectura
+
+- [CubicLauncher](https://github.com/CubicLauncherDevs/CubicLauncher): referencia de separación entre interfaz y núcleo nativo.
+- [OneLauncher / OneClient](https://github.com/Polyfrost/OneLauncher): referencia de perfiles portables, organización modular y distribución multiplataforma firmada.
+
+Ambos son referencias externas; no se incorpora su código GPL. Mantener MIT. No confundir el empaquetador cargo-packager de OneLauncher con una prueba de que use Tauri como interfaz actual. La elección de Tauri para Nova sigue pendiente de un prototipo comparativo.
+
 ## Ruta de migración
 
 1. Medir arranque, memoria RSS, tamaño instalado y tiempos de descarga de Electron con datos reproducibles en el mismo equipo.
