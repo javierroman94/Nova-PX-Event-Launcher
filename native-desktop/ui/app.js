@@ -66,6 +66,30 @@ diagnoseButton.addEventListener('click', async () => {
   finally { diagnoseButton.disabled = false; }
 });
 
+const engineSelect = document.getElementById('engine');
+const engineVersion = document.getElementById('engine-version');
+const engineLoader = document.getElementById('engine-loader');
+const engineResult = document.getElementById('engine-result');
+const checkEngineButton = document.getElementById('check-engine');
+engineSelect.addEventListener('change', () => {
+  engineVersion.value = engineSelect.value === 'horizon' ? '26.3' : '1.21.11';
+  engineLoader.value = engineSelect.value === 'horizon' ? 'vanilla' : 'fabric';
+  engineResult.textContent = '';
+});
+let engineTask;
+async function checkEngine() {
+  checkEngineButton.disabled = true;
+  try {
+    const result = await invoke('engine_status', {engine:engineSelect.value,version:engineVersion.value.trim(),loader:engineLoader.value});
+    engineResult.textContent = result.join(' — ');
+    return result;
+  } catch (error) {
+    engineResult.textContent = typeof error === 'string' ? error : 'No se pudo consultar el motor.';
+    return null;
+  } finally { checkEngineButton.disabled = false; }
+}
+checkEngineButton.addEventListener('click', () => { engineTask = checkEngine(); });
+
 async function smoke() {
   if (!invoke || !await invoke('smoke_enabled')) return;
   let passed = false;
@@ -76,6 +100,16 @@ async function smoke() {
       && await invoke('validate_profile', {json:'{}'}) === false
       && (await invoke('diagnose_local', {log:'OutOfMemoryError'})).length === 1
       && Array.isArray(await invoke('java_discover'));
+    checkEngineButton.click();
+    passed = passed && (await engineTask)?.[0] === 'Java 21 requerido';
+    engineSelect.value = 'horizon';
+    engineSelect.dispatchEvent(new window.Event('change'));
+    checkEngineButton.click();
+    passed = passed && (await engineTask)?.[0].includes('Horizon v0.2.97') && engineResult.textContent.includes('aún no habilitadas');
+    try { await invoke('engine_status', {engine:'horizon',version:'1.8.9',loader:'fabric'}); passed = false; }
+    catch (error) { passed = passed && typeof error === 'string'; }
+    engineSelect.value = 'java';
+    engineSelect.dispatchEvent(new window.Event('change'));
     try { await invoke('java_install', {major:0}); passed = false; }
     catch (error) { passed = passed && error === 'Versión Java no admitida'; }
     if (passed) {
