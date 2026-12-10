@@ -34,6 +34,11 @@ fn main() {
             if let Err(e)=result{eprintln!("Java launch preflight: {e}");std::process::exit(1);}
             println!("NOVA_JAVA_LAUNCH_PREFLIGHT PASS");
         },
+        [_, command] if command == "smoke-java-class" => {
+            let result=tempfile::tempdir().and_then(|root|nova_native::java_launch::smoke_class(root.path()));
+            if let Err(e)=result{eprintln!("Java class smoke: {e}");std::process::exit(1);}
+            println!("NOVA_JAVA_CLASS PASS");
+        },
         [_, command] if command == "probe-java16" => {
             if let Err(e)=probe_java16(){eprintln!("Java 16 probe: {e}");std::process::exit(1);}
         },

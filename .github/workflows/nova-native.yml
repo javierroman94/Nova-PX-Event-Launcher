@@ -70,3 +70,8 @@ jobs:
         if: success() || failure()
         timeout-minutes: 10
         run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-java-launch
+
+      - name: Execute original Java class through managed supervisor
+        if: success() || failure()
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-java-class
