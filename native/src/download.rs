@@ -34,6 +34,98 @@ pub fn download(url: &str, hosts: &[&str], directory: &Path, name: &str, digest:
     install_verified(response, directory, name, digest, limit)
 }
 
+// Resume only within this invocation. A private temporary file is removed on exit.
+fn strong_etag(value: &str) -> bool {
+    value.len() >= 2 && value.len() <= 512 && value.starts_with('"') && value.ends_with('"')
+        && value.as_bytes()[1..value.len()-1].iter().all(|b| (0x21..=0x7e).contains(b) && *b != b'"')
+}
+fn complete_range(value: &str, offset: u64, total: u64) -> bool {
+    total > offset && value == format!("bytes {}-{}/{}", offset, total-1, total)
+}
+/// Bounded retry/resume in one process; verifies the complete artifact before repair.
+pub fn download_resumable(url: &str, hosts: &[&str], directory: &Path, name: &str, digest: &str, limit: u64) -> io::Result<PathBuf> {
+    use reqwest::header::{ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_RANGE, ETAG, IF_RANGE, RANGE};
+    use std::io::{Read, Seek, SeekFrom, Write};
+    if !safe_filename(name) || !valid_sha256(digest) || limit == 0 || !directory.is_dir() {
+        return Err(invalid("invalid artifact parameters"));
+    }
+    let url = Url::parse(url).map_err(|_| invalid("invalid URL"))?;
+    if !approved(&url, hosts) { return Err(invalid("unapproved HTTPS origin")); }
+    if crate::repair::inspect(directory, name, digest, limit)? == crate::repair::Integrity::Valid {
+        return Ok(directory.join(name));
+    }
+    let client = Client::builder().https_only(true).redirect(Policy::none()).no_proxy()
+        .connect_timeout(Duration::from_secs(15)).timeout(Duration::from_secs(300))
+        .build().map_err(|_| io::Error::other("cannot initialize HTTPS client"))?;
+    let mut stage = tempfile::tempfile_in(directory)?;
+    let mut offset = 0u64;
+    let mut expected: Option<u64> = None;
+    let mut validator: Option<String> = None;
+    for attempt in 0..3 {
+        if attempt > 0 { std::thread::sleep(Duration::from_millis(200 * attempt)); }
+        let resume = offset > 0 && expected.is_some_and(|n| offset < n) && validator.is_some();
+        if !resume {
+            stage.set_len(0)?;
+            stage.seek(SeekFrom::Start(0))?;
+            offset = 0;
+        }
+        let mut request = client.get(url.clone()).header(ACCEPT_ENCODING, "identity");
+        if resume {
+            request = request.header(RANGE, format!("bytes={offset}-"))
+                .header(IF_RANGE, validator.as_deref().unwrap());
+        }
+        let mut response = match request.send() {
+            Ok(r) => r,
+            Err(e) if e.is_timeout() || e.is_connect() => continue,
+            Err(_) => return Err(io::Error::other("HTTPS request failed")),
+        };
+        if response.headers().get(CONTENT_ENCODING).is_some_and(|v| v.as_bytes() != b"identity") {
+            return Err(invalid("unexpected content encoding"));
+        }
+        let tag = response.headers().get(ETAG).and_then(|v| v.to_str().ok())
+            .filter(|v| strong_etag(v)).map(str::to_owned);
+        match response.status() {
+            reqwest::StatusCode::OK => {
+                stage.set_len(0)?;
+                stage.seek(SeekFrom::Start(0))?;
+                offset = 0;
+                expected = response.content_length();
+                validator = tag;
+                if expected.is_some_and(|n| n > limit) { return Err(invalid("artifact exceeds limit")); }
+            }
+            reqwest::StatusCode::PARTIAL_CONTENT if resume => {
+                let total = expected.unwrap();
+                let range = response.headers().get(CONTENT_RANGE).and_then(|v| v.to_str().ok()).unwrap_or("");
+                if tag != validator || !complete_range(range, offset, total)
+                    || response.content_length().is_some_and(|n| n != total-offset) {
+                    return Err(invalid("invalid resume response"));
+                }
+            }
+            _ => return Err(io::Error::other("unexpected HTTP status")),
+        }
+        let mut buf = [0u8; 65536];
+        loop {
+            match response.read(&mut buf) {
+                Ok(0) => {
+                    if expected.is_some_and(|n| n != offset) { break; }
+                    stage.seek(SeekFrom::Start(0))?;
+                    return crate::repair::repair(stage, directory, name, digest, limit);
+                }
+                Ok(n) => {
+                    offset = offset.checked_add(n as u64).ok_or(io::ErrorKind::InvalidData)?;
+                    if offset > limit || expected.is_some_and(|total| offset > total) {
+                        return Err(invalid("artifact exceeds declared size"));
+                    }
+                    stage.write_all(&buf[..n])?;
+                }
+                Err(e) if matches!(e.kind(), io::ErrorKind::InvalidData | io::ErrorKind::PermissionDenied) => return Err(e),
+                Err(_) => break,
+            }
+        }
+    }
+    Err(io::Error::new(io::ErrorKind::UnexpectedEof, "download interrupted after three attempts"))
+}
+
 /// A batch uses the same trusted host policy for every request.
 pub struct Job<'a> {
     pub url: &'a str,
@@ -48,6 +140,16 @@ pub fn download_batch(jobs: &[Job<'_>], hosts: &[&str], directory: &Path, worker
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn resume_validators() {
+        assert!(strong_etag("\"abc\""));
+        assert!(!strong_etag("W/\"abc\""));
+        assert!(!strong_etag("\"a b\""));
+        assert!(complete_range("bytes 3-9/10",3,10));
+        assert!(!complete_range("bytes 2-9/10",3,10));
+        assert!(!complete_range("bytes 3-8/10",3,10));
+        assert!(!complete_range("bytes 3-9/*",3,10));
+    }
     #[test]
     fn rejects_unapproved_origins() {
         let hosts = ["cdn.modrinth.com"];
