@@ -46,7 +46,7 @@ fn smoke_temurin(major:u8) -> std::io::Result<()> {
     let root = tempfile::tempdir()?;
     let releases = nova_native::adoptium::latest(major).map_err(|e| Error::other(format!("catalog: {e}")))?;
     let release = releases.first().ok_or_else(|| Error::new(ErrorKind::NotFound, "no compatible Temurin JRE"))?;
-    println!("Temurin package: {} bytes={}", release.binary.package.name, release.binary.package.size);
+    println!("Java package: {} declared_bytes={:?}", release.binary.package.name, if release.binary.package.size==0 {None}else{Some(release.binary.package.size)});
     let runtime = nova_native::adoptium::install(release, root.path())
         .map_err(|e| Error::other(format!("install: {e}")))?;
     if runtime.major != major { return Err(Error::other("wrong runtime major")); }
