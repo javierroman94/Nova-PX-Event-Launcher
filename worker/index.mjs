@@ -4,6 +4,7 @@
 // Variables: KV "USERS" y secreto "ADMIN_KEY" (clave que solo conoce el administrador).
 // Opcional: binding "LIMITER" (Rate Limiting de Cloudflare). Sin él se usa el límite en memoria de worker/limit.mjs.
 
+import { officialServers } from './nova-core.mjs';
 import { createLimiter } from './limit.mjs';
 import { createPack, getPack, updatePack } from './pack.mjs';
 
@@ -970,6 +971,7 @@ async function getRev(request, env, ctx) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (request.method === 'GET' && url.pathname === '/api/v1/servers') { if (!(await allow(request, env, 'nova-servers', 30, 60000))) return tooMany(); return json(officialServers()); }
     if (request.method === 'GET' && url.pathname === '/rev') { if (!(await allow(request, env, 'rev', 120, 60000))) return tooMany(); return getRev(request, env, ctx); }
     if (request.method === 'POST' && url.pathname === '/ping') { if (!(await allow(request, env, 'ping', 10, 60000))) return tooMany(); return handlePing(request, env); }
     if (request.method === 'GET' && url.pathname === '/presence/ws') { if (!(await allow(request, env, 'presencews', 30, 60000))) return tooMany(); return presenceSocket(request, env, url); }

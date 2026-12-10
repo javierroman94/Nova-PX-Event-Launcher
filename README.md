@@ -26,6 +26,23 @@ Instálalo una vez y juega: eventos, modpacks, Nova Client, skins, capas y amigo
 
 ---
 
+
+## Ecosistema NOVA PX
+
+| Proyecto | Función | Estado |
+|---|---|---|
+| [Nova PX Launcher](https://github.com/javierroman94/Nova-PX-Event-Launcher) | Eventos, perfiles, mods y acceso a servidores | Disponible; integración Core en revisión |
+| [Nova Client](https://github.com/javierroman94/Nova-Client) | Cliente Fabric y módulos HUD | Disponible; identificación Red Nova en revisión |
+| [Nova Server](https://github.com/javierroman94/Nova-Server) | Administración, panel web, métricas y respaldos | Alpha experimental |
+| [Nova Deploy](https://github.com/javierroman94/Nova-Deploy) | Instalación, integridad, actualizaciones y rollback | Alpha experimental |
+| [Nova Core](https://github.com/javierroman94/Nova-PX-Event-Launcher/pull/95) | Catálogo público de servidores mediante Cloudflare Workers | En revisión, sin despliegue de producción confirmado |
+
+La red de servidores oficiales todavía no está abierta a jugadores. Horizon es un motor externo, no desarrollado por NOVA PX; su ejecución real y la conexión multijugador siguen pendientes de validación. [Web de NOVA PX](https://novapx.pages.dev/).
+
+### Red Nova (en revisión)
+
+El [PR #95](https://github.com/javierroman94/Nova-PX-Event-Launcher/pull/95) añade `GET /api/v1/servers` al Worker existente, identifica los servidores oficiales que también figuran en la lista firmada y comunica la selección a Nova Client. Si la API falla, se conserva la lista habitual. No se envían credenciales de administración ni de Microsoft. El catálogo está vacío hasta que existan servidores validados. Más información: [Nova Core](docs/NOVA-CORE.md).
+
 ## 🆕 Lo nuevo en la 1.2
 
 | Versión | Qué trae |
