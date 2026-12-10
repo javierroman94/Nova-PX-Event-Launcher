@@ -3,7 +3,7 @@ use std::{io, path::Path, process::{Command,Stdio,ExitStatus}, time::{Duration,I
 
 /// Run a fixed, caller-approved command in a private working directory.
 /// Discard output, avoid shell interpretation, remove injection variables.
-/// Unix timeouts signal the child's process group; Windows still stops only the direct child.
+/// Unix timeouts signal the child's process group; Windows uses a Job Object.
 /// Not a sandbox: descendants can leave a process group.
 pub(crate) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration)->io::Result<ExitStatus>{
     if !executable.is_absolute()||!working.is_absolute()||timeout.is_zero()||timeout>Duration::from_secs(60){
@@ -12,6 +12,10 @@ pub(crate) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration
     if !std::fs::symlink_metadata(executable)?.is_file()||!std::fs::symlink_metadata(working)?.is_dir(){
         return Err(io::ErrorKind::InvalidInput.into());
     }
+    #[cfg(windows)]
+    { return windows_job::probe(executable,working,args,timeout); }
+    #[cfg(not(windows))]
+    {
     let mut command=Command::new(executable);
     command.args(args).current_dir(working).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     for key in ["JAVA_TOOL_OPTIONS","_JAVA_OPTIONS","JDK_JAVA_OPTIONS","CLASSPATH","LD_PRELOAD","LD_LIBRARY_PATH","DYLD_INSERT_LIBRARIES","DYLD_LIBRARY_PATH","RUST_LOG","HORIZON_HOME"]{
@@ -40,7 +44,9 @@ pub(crate) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration
             }
         }
     }
+    }
 }
+#[cfg(not(windows))]
 // Called only while the child has not been reaped; the group's ID is its PID.
 fn stop(child:&mut std::process::Child)->io::Result<()>{
     #[cfg(unix)]
@@ -55,6 +61,9 @@ fn stop(child:&mut std::process::Child)->io::Result<()>{
     }
     child.kill()
 }
+#[cfg(windows)]
+#[path="windows_job.rs"]
+mod windows_job;
 #[cfg(test)]
 mod tests{
     use super::*;
