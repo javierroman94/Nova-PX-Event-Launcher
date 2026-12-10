@@ -1,3 +1,4 @@
+/* global window, document */
 'use strict';
 const invoke = window.__TAURI__?.core?.invoke;
 const version = document.getElementById('version');
