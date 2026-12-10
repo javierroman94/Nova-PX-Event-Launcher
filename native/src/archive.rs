@@ -1,5 +1,5 @@
 //! Restricted ZIP and TAR.GZ extraction for authenticated runtime archives.
-//! TAR links are materialized as bounded copies of internal regular files.
+//! TAR links are materialized as bounded copies of internal files and simple directories.
 //! Other special entries are rejected; caller owns and serializes the root.
 use std::{collections::BTreeMap, fs::{self, File, OpenOptions}, io::{self, Read, Seek}, path::{Path, PathBuf}};
 // Archive components may contain '+' (JDK build numbers) and dotfiles.
@@ -35,7 +35,7 @@ impl Extraction {
             let key=original.to_ascii_lowercase();
             let is_dir=i<parts.len() || directory;
             if let Some((old,old_dir))=self.seen.get(&key) {
-                if old!=&original || *old_dir!=is_dir || !is_dir {return Err(invalid());}
+                if old!=&original || *old_dir!=is_dir || !is_dir {return Err(io::Error::new(io::ErrorKind::InvalidData,format!("archive path collision: {original:?}")));}
             } else {self.seen.insert(key,(original,is_dir));}
         }
         let mut path=PathBuf::new();
@@ -138,8 +138,9 @@ fn untar(reader:impl Read,root:&Path)->io::Result<()> {
     }
     // Resolve against the original archive index. Directory aliases are expanded
     // into copies only when their subtree contains no other aliases.
+    let original_entries=state.seen.clone();
     let mut targets=regular.clone();
-    for (name,directory) in state.seen.values() {
+    for (name,directory) in original_entries.values() {
         if *directory {targets.insert(PathBuf::from(name));}
     }
     for path in links.keys() {
@@ -147,11 +148,23 @@ fn untar(reader:impl Read,root:&Path)->io::Result<()> {
         if !regular.contains(&target) {
             if path.starts_with(&target) || target.starts_with(path)
                 || links.keys().any(|p|p.starts_with(&target)) {
-                return Err(reason("recursive or nested directory alias"));
+                return Err(io::Error::new(io::ErrorKind::InvalidData,format!("recursive or nested directory alias: {path:?} -> {target:?}")));
+            }
+            // The alias was reserved as a leaf during parsing, so no archived
+            // child can exist beneath it. Promote only that exact reservation.
+            let portable=path.iter().map(|p|p.to_str().unwrap_or("")).collect::<Vec<_>>().join("/");
+            match state.seen.get_mut(&portable.to_ascii_lowercase()) {
+                Some((name,is_dir)) if *name==portable && !*is_dir => *is_dir=true,
+                _=>return Err(reason("invalid directory alias reservation")),
             }
             let dest=root.join(path);
-            fs::create_dir_all(dest)?;
-            for (name,directory) in state.seen.clone().values() {
+            fs::create_dir(&dest).or_else(|e| {
+                if e.kind()==io::ErrorKind::NotFound {
+                    fs::create_dir_all(dest.parent().ok_or_else(invalid)?)?;
+                    fs::create_dir(&dest)
+                } else {Err(e)}
+            })?;
+            for (name,directory) in original_entries.values() {
                 let original=Path::new(name);
                 if original==target || !original.starts_with(&target) {continue;}
                 let suffix=original.strip_prefix(&target).map_err(|_|invalid())?;
