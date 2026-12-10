@@ -73,9 +73,57 @@ pub fn verify(minecraft:&Path,server_jar:&Path,java_major:u8)->io::Result<Inputs
     Ok(inputs)
 }
 
+/// Fixed upstream CLI arguments, using OS-native paths (no shell or lossy
+/// string conversion). Kept private until full process-tree supervision exists.
+fn prepare_args(inputs:&Inputs,root:&Path)->Vec<std::ffi::OsString>{
+    use std::ffi::OsString;
+    vec![OsString::from("--prepare"),OsString::from("--server-jar"),
+        inputs.server_jar.as_os_str().to_owned(),OsString::from("--minecraft-dir"),
+        inputs.minecraft.as_os_str().to_owned(),OsString::from("--root"),
+        root.as_os_str().to_owned()]
+}
+/// A verified preparation plan is intentionally opaque; no public execution
+/// method yet. The caller must own and serialize the runtime root.
+#[derive(Debug)]
+pub struct PreparationPlan {
+    args:Vec<std::ffi::OsString>,
+    output:PathBuf,
+}
+impl PreparationPlan{
+    pub fn expected_output(&self)->&Path{&self.output}
+    pub fn argument_count(&self)->usize{self.args.len()}
+}
+pub fn plan_preparation(minecraft:&Path,server_jar:&Path,java_major:u8,root:&Path,consent:bool)->io::Result<PreparationPlan>{
+    if !consent{return Err(io::ErrorKind::PermissionDenied.into());}
+    if !root.is_absolute()||!fs::symlink_metadata(root)?.is_dir(){return Err(io::ErrorKind::InvalidInput.into());}
+    let root=fs::canonicalize(root)?;
+    let inputs=verify(minecraft,server_jar,java_major)?;
+    if root.starts_with(&inputs.minecraft)||inputs.minecraft.starts_with(&root){
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    Ok(PreparationPlan{args:prepare_args(&inputs,&root),output:root.join(".local/horizon-client/26.3")})
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test] fn preparation_arguments_preserve_path_boundaries(){
+        let dir=tempfile::tempdir().unwrap();
+        let game=dir.path().join("Minecraft local");
+        let server=dir.path().join("server 26.3.jar");
+        let root=dir.path().join("Horizon runtime");
+        let inputs=Inputs{minecraft:game.clone(),client_jar:game.join("client.jar"),manifest:game.join("version.json"),server_jar:server.clone()};
+        let args=prepare_args(&inputs,&root);
+        assert_eq!(args.len(),7);
+        assert_eq!(args[0],"--prepare");
+        assert_eq!(args[1],"--server-jar");
+        assert_eq!(args[2],server.as_os_str());
+        assert_eq!(args[3],"--minecraft-dir");
+        assert_eq!(args[4],game.as_os_str());
+        assert_eq!(args[5],"--root");
+        assert_eq!(args[6],root.as_os_str());
+        assert_eq!(plan_preparation(&game,&server,25,&root,false).unwrap_err().kind(),io::ErrorKind::PermissionDenied);
+    }
     #[test] fn verifies_known_digest_and_rejects_corruption(){
         let dir=tempfile::tempdir().unwrap();
         let p=dir.path().join("fixture");

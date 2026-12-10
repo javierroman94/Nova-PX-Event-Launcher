@@ -63,4 +63,6 @@ Horizon v0.2.97 permanece experimental y bloqueado para partidas. Los paquetes d
 
 Referencia: https://github.com/horizon-rust/horizon/blob/v0.2.97/packaging/PLAY.txt
 
-`horizon_resources` comprueba rutas y tamaños de entradas locales de Minecraft 26.3 y Java 25. No verifica aún los digests del research-lock, ni acredita propiedad, ni ejecuta el preparador. El selector Tauri expone información de motores por IPC de solo lectura; no habilita el juego ni acepta rutas del renderer.
+`horizon_resources` comprueba rutas y tamaños de entradas locales de Minecraft 26.3 y Java 25. Verifica los SHA-1 fijados del manifiesto (cinco variantes), cliente y servidor mediante ring; no acredita propiedad ni ejecuta el preparador. El selector Tauri expone información de motores por IPC de solo lectura; no habilita el juego ni acepta rutas del renderer.
+
+CI del commit cc1f8bb: seis workflows exitosos, 58 pruebas Windows y 59 Linux/macOS, con verificación de corrupción mediante fixtures. `plan_preparation` exige consentimiento, valida los archivos y construye argumentos OS-native para la CLI oficial sin shell, con destino separado del juego. No ejecuta el preparador: falta supervisión de procesos descendientes (exportadores Java), autenticación y prueba con recursos reales. SHA-1 solo por compatibilidad upstream; no sustituye la firma del paquete.
