@@ -4230,7 +4230,16 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
     // Invitación de un amigo: entrar al servidor que él tenía guardado.
     if (pack && typeof opts.joinHost === 'string' && opts.joinHost) {
       const addr = serversLib.parseAddress(opts.joinHost.slice(0, 260));
-      if (addr) Object.assign(launchOpts, pingLib.joinOptions(manifest.minecraftVersion, addr.host, addr.port));
+      if (addr) {
+        Object.assign(launchOpts, pingLib.joinOptions(manifest.minecraftVersion, addr.host, addr.port));
+        const core = require('./lib/nova-core');
+        const address = addr.port === 25565 ? addr.host : `${addr.host}:${addr.port}`;
+        const catalog = await core.getCatalog(USAGE_URL);
+        if (core.markOfficial(remoteCfg.servers || [], catalog).some(x => x.official && x.address === address)) {
+          customArgs.push(`-Dnovapx.officialServer=${address}`);
+          launchOpts.customArgs = customArgs;
+        }
+      }
     }
     if (pack && Number.isInteger(opts.serverIndex) && opts.serverIndex >= 0 && opts.serverIndex < 50) {
       const target = serversLib.listPackServers(eventDir)[opts.serverIndex];
