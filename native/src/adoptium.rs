@@ -41,6 +41,10 @@ fn parse(bytes:&[u8],major:u8,os:&str,arch:&str)->io::Result<Vec<Release>> {
 pub fn latest(major:u8)->io::Result<Vec<Release>> {
     if !matches!(major,8|16|17|21|25) {return Err(io::ErrorKind::InvalidInput.into());}
     let (os,arch)=platform().ok_or_else(invalid)?;
+    // Temurin 8 legacy Unix archives have incompatible layouts; use native Zulu.
+    if major==8 && ((os=="mac"&&arch=="aarch64")||(os=="linux"&&arch=="x64")) {
+        return zulu8(os,arch);
+    }
     let jre=query(major,os,arch,"jre")?;
     if !jre.is_empty(){return Ok(jre);}
     query(major,os,arch,"jdk")
@@ -60,6 +64,45 @@ fn query(major:u8,os:&str,arch:&str,image:&str)->io::Result<Vec<Release>> {
     Ok(parse(&bytes,major,os,arch)?.into_iter().filter(|r|r.binary.image_type==image).collect())
 }
 
+#[derive(Deserialize)]
+struct ZuluEntry {name:String,download_url:String,package_uuid:String,java_version:Vec<u32>,availability_type:String}
+#[derive(Deserialize)]
+struct ZuluDetail {sha256_hash:String}
+fn zulu_metadata<T:serde::de::DeserializeOwned>(url:Url)->io::Result<T>{
+    let response=Client::builder().https_only(true).redirect(Policy::none()).no_proxy()
+        .connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(30))
+        .user_agent("NovaPX/2.0-preview").build().map_err(|_|io::Error::other("Zulu client"))?
+        .get(url).send().map_err(|_|io::Error::other("Zulu metadata unavailable"))?;
+    if response.status()!=reqwest::StatusCode::OK{return Err(io::Error::other("Zulu metadata HTTP error"));}
+    let mut bytes=Vec::new();
+    response.take((MAX+1) as u64).read_to_end(&mut bytes)?;
+    if bytes.len()>MAX{return Err(invalid());}
+    serde_json::from_slice(&bytes).map_err(|_|invalid())
+}
+fn zulu_url(name:&str,link:&str,os:&str,arch:&str)->bool {
+    let suffix=match (os,arch){("mac","aarch64")=>"-macosx_aarch64.tar.gz",("linux","x64")=>"-linux_x64.tar.gz",_=>return false};
+    crate::artifact::safe_filename(name)&&name.starts_with("zulu8.")&&name.contains("-ca-jre8.")&&name.ends_with(suffix)
+        && link==format!("https://cdn.azul.com/zulu/bin/{name}")
+}
+fn zulu8(os:&str,arch:&str)->io::Result<Vec<Release>> {
+    let mut url=Url::parse("https://api.azul.com/metadata/v1/zulu/packages/").map_err(|_|invalid())?;
+    url.query_pairs_mut().append_pair("java_version","8").append_pair("os",if os=="mac"{"macos"}else{"linux"})
+        .append_pair("arch",if arch=="aarch64"{"arm"}else{"x86"}).append_pair("hw_bitness","64")
+        .append_pair("java_package_type","jre").append_pair("archive_type","tar.gz")
+        .append_pair("javafx_bundled","false").append_pair("release_status","ga")
+        .append_pair("availability_types","CA").append_pair("latest","true");
+    let entries:Vec<ZuluEntry>=zulu_metadata(url)?;
+    if entries.len()>128{return Err(invalid());}
+    for e in entries {
+        if e.java_version.first()!=Some(&8)||e.availability_type!="CA"||!zulu_url(&e.name,&e.download_url,os,arch)
+            ||e.package_uuid.len()!=36||!e.package_uuid.bytes().all(|b|b.is_ascii_hexdigit()||b==b'-'){continue;}
+        let detail:ZuluDetail=zulu_metadata(Url::parse(&format!("https://api.azul.com/metadata/v1/zulu/packages/{}",e.package_uuid)).map_err(|_|invalid())?)?;
+        if !crate::artifact::valid_sha256(&detail.sha256_hash){return Err(invalid());}
+        // A provider digest is mandatory. Zulu size is bounded during download.
+        return Ok(vec![Release{release_name:e.name.clone(),version:Version{major:8},binary:Binary{architecture:arch.into(),os:os.into(),image_type:"jre".into(),jvm_impl:"hotspot".into(),package:Package{name:e.name,link:e.download_url,checksum:detail.sha256_hash,size:0}}}]);
+    }
+    Ok(Vec::new())
+}
 fn stage_error(stage:&'static str,e:io::Error)->io::Error {
     io::Error::new(e.kind(),format!("{stage}: {e}"))
 }
@@ -76,11 +119,12 @@ pub fn install(release:&Release,root:&std::path::Path)->io::Result<crate::java::
     let major=release.version.major;
     let b=&release.binary;
     let p=&b.package;
+    let zulu=major==8 && p.size==0 && zulu_url(&p.name,&p.link,os,arch) && crate::artifact::valid_sha256(&p.checksum);
     if !matches!(major,8|16|17|21|25) || b.os!=os || b.architecture!=arch
-        || !matches!(b.image_type.as_str(),"jre"|"jdk") || b.jvm_impl!="hotspot" || !valid_package(p,major,os) {
+        || !matches!(b.image_type.as_str(),"jre"|"jdk") || b.jvm_impl!="hotspot" || (!zulu && !valid_package(p,major,os)) {
         return Err(invalid());
     }
-    let id=format!("temurin-{}-{}-{}-{}",major,os,arch,p.checksum.to_ascii_lowercase());
+    let id=format!("{}-{}-{}-{}-{}",if zulu {"zulu"}else{"temurin"},major,os,arch,p.checksum.to_ascii_lowercase());
     let dest=root.join(id);
     match fs::symlink_metadata(&dest) {
         Ok(_)=>return Err(io::ErrorKind::AlreadyExists.into()),
@@ -88,6 +132,7 @@ pub fn install(release:&Release,root:&std::path::Path)->io::Result<crate::java::
         Err(e)=>return Err(e),
     }
     let download=tempfile::tempdir_in(root)?;
+    let limit=if zulu {1024*1024*1024} else {p.size};
     let client=Client::builder().https_only(true).no_proxy()
         .redirect(Policy::custom(|a| {
             if a.previous().len()<=3 && asset_redirect(a.url()) {a.follow()} else {a.error("unapproved asset redirect")}
@@ -97,18 +142,18 @@ pub fn install(release:&Release,root:&std::path::Path)->io::Result<crate::java::
     let response=client.get(&p.link).header(reqwest::header::ACCEPT_ENCODING,"identity")
         .send().map_err(|_|io::Error::other("Temurin download failed"))?;
     if response.status()!=reqwest::StatusCode::OK
-        || response.content_length().is_some_and(|n|n!=p.size)
+        || response.content_length().is_some_and(|n|n>limit||(!zulu&&n!=p.size))
         || response.headers().get(reqwest::header::CONTENT_ENCODING).is_some_and(|v|v.as_bytes()!=b"identity") {
         return Err(io::Error::new(io::ErrorKind::InvalidData,format!("download response status={} length={:?}",response.status(),response.content_length())));
     }
-    let path=crate::install::install_verified(response,download.path(),&p.name,&p.checksum,p.size).map_err(|e|stage_error("checksum",e))?;
-    if fs::metadata(&path)?.len()!=p.size {return Err(invalid());}
+    let path=crate::install::install_verified(response,download.path(),&p.name,&p.checksum,limit).map_err(|e|stage_error("checksum",e))?;
+    if !zulu && fs::metadata(&path)?.len()!=p.size {return Err(invalid());}
     let stage=crate::archive::extract(&path,root).map_err(|e|stage_error("archive extraction",e))?;
     let mut entries=fs::read_dir(stage.path())?;
     let wrapper=entries.next().ok_or_else(invalid)??;
     if entries.next().is_some() || !wrapper.file_type()?.is_dir() {return Err(io::Error::new(io::ErrorKind::InvalidData,"unexpected archive root"));}
     let base=wrapper.path();
-    let relative=if os=="mac" {std::path::Path::new("Contents/Home")} else {std::path::Path::new("")};
+    let relative=if os=="mac" && base.join("Contents/Home").is_dir() {std::path::Path::new("Contents/Home")} else {std::path::Path::new("")};
     if crate::java::inspect_home(&base.join(relative)).map_err(|e|stage_error("runtime metadata",e))?.major!=major {return Err(invalid());}
     match fs::symlink_metadata(&dest) {
         Ok(_)=>return Err(io::ErrorKind::AlreadyExists.into()),
