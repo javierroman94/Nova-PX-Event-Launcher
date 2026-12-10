@@ -44,8 +44,6 @@ fn complete_range(value: &str, offset: u64, total: u64) -> bool {
 }
 /// Bounded retry/resume in one process; verifies the complete artifact before repair.
 pub fn download_resumable(url: &str, hosts: &[&str], directory: &Path, name: &str, digest: &str, limit: u64) -> io::Result<PathBuf> {
-    use reqwest::header::{ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_RANGE, ETAG, IF_RANGE, RANGE};
-    use std::io::{Read, Seek, SeekFrom, Write};
     if !safe_filename(name) || !valid_sha256(digest) || limit == 0 || !directory.is_dir() {
         return Err(invalid("invalid artifact parameters"));
     }
@@ -57,6 +55,12 @@ pub fn download_resumable(url: &str, hosts: &[&str], directory: &Path, name: &st
     let client = Client::builder().https_only(true).redirect(Policy::none()).no_proxy()
         .connect_timeout(Duration::from_secs(15)).timeout(Duration::from_secs(300))
         .build().map_err(|_| io::Error::other("cannot initialize HTTPS client"))?;
+    resume_with_client(&client,url,directory,name,digest,limit)
+}
+// Private transport seam: production always validates HTTPS before entering.
+fn resume_with_client(client:&Client,url:Url,directory:&Path,name:&str,digest:&str,limit:u64)->io::Result<PathBuf> {
+    use reqwest::header::{ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_RANGE, ETAG, IF_RANGE, RANGE};
+    use std::io::{Read, Seek, SeekFrom, Write};
     let mut stage = tempfile::tempfile_in(directory)?;
     let mut offset = 0u64;
     let mut expected: Option<u64> = None;
@@ -140,6 +144,46 @@ pub fn download_batch(jobs: &[Job<'_>], hosts: &[&str], directory: &Path, worker
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn resumes_after_interrupted_http_body() {
+        use std::{net::{TcpListener,TcpStream},io::{Read,Write}};
+        use sha2::{Digest,Sha256};
+        fn request(stream:&mut TcpStream)->String {
+            stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            let mut bytes=Vec::new();
+            while !bytes.ends_with(b"\r\n\r\n") && bytes.len()<8192 {
+                let mut b=[0];stream.read_exact(&mut b).unwrap();bytes.push(b[0]);
+            }
+            String::from_utf8(bytes).unwrap().to_ascii_lowercase()
+        }
+        let listener=TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr=listener.local_addr().unwrap();
+        let server=std::thread::spawn(move||{
+            let (mut first,_)=listener.accept().unwrap();
+            assert!(!request(&mut first).contains("range: bytes="));
+            first.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nETag: \"v1\"\r\nConnection: close\r\n\r\nabc").unwrap();
+            drop(first);
+            listener.set_nonblocking(true).unwrap();
+            let deadline=std::time::Instant::now()+Duration::from_secs(8);
+            let mut second=loop {
+                match listener.accept(){
+                    Ok((s,_))=>break s,
+                    Err(e) if e.kind()==io::ErrorKind::WouldBlock && std::time::Instant::now()<deadline=>std::thread::sleep(Duration::from_millis(10)),
+                    Err(e)=>panic!("no resume request: {e}")
+                }
+            };
+            let req=request(&mut second);
+            assert!(req.contains("range: bytes=3-"),"{req}");
+            assert!(req.contains("if-range: \"v1\""),"{req}");
+            second.write_all(b"HTTP/1.1 206 Partial Content\r\nContent-Length: 7\r\nContent-Range: bytes 3-9/10\r\nETag: \"v1\"\r\nConnection: close\r\n\r\ndefghij").unwrap();
+        });
+        let root=tempfile::tempdir().unwrap();
+        let digest=format!("{:x}",Sha256::digest(b"abcdefghij"));
+        let client=Client::builder().no_proxy().redirect(Policy::none()).timeout(Duration::from_secs(5)).build().unwrap();
+        let result=resume_with_client(&client,Url::parse(&format!("http://{addr}/file")).unwrap(),root.path(),"test.jar",&digest,10);
+        server.join().unwrap();
+        assert_eq!(std::fs::read(result.unwrap()).unwrap(),b"abcdefghij");
+    }
     #[test]
     fn resume_validators() {
         assert!(strong_etag("\"abc\""));
