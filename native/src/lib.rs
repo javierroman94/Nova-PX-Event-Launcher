@@ -16,6 +16,7 @@ pub mod adoptium;
 pub mod archive;
 pub mod engine;
 pub mod horizon;
+pub mod horizon_resources;
 mod process;
 pub mod java_launch;
 pub fn required_java(version: &str) -> Option<u8> {
