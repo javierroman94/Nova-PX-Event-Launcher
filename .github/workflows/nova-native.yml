@@ -22,3 +22,7 @@ jobs:
 
       - name: Measure SHA-256 throughput
         run: cargo run --release --locked --manifest-path native/Cargo.toml -- benchmark
+
+      - name: Install and execute real Temurin 21
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-temurin
