@@ -16,6 +16,6 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - run: rustup show
-      - run: cargo test --manifest-path native/Cargo.toml --offline
-      - run: cargo build --manifest-path native/Cargo.toml --release --offline
-      - run: cargo run --manifest-path native/Cargo.toml --offline -- java 1.21.11
+      - run: cargo test --manifest-path native/Cargo.toml
+      - run: cargo build --manifest-path native/Cargo.toml --release
+      - run: cargo run --manifest-path native/Cargo.toml -- java 1.21.11
