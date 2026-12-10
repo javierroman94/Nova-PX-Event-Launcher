@@ -35,17 +35,21 @@ discoverButton.addEventListener('click', async () => {
 });
 const installButton = document.getElementById('install-java');
 const installResult = document.getElementById('java-install-result');
-installButton.addEventListener('click', async () => {
+async function installJava() {
   installButton.disabled = true;
   installResult.textContent = 'Descargando y verificando Java…';
   try {
     const major = Number(document.getElementById('java-major').value);
     const result = await invoke('java_install', {major});
     installResult.textContent = 'Java ' + result + ' instalado. Comprueba las versiones detectadas.';
+    return result;
   } catch (error) {
     installResult.textContent = typeof error === 'string' ? error : 'No se pudo instalar Java.';
+    return null;
   } finally { installButton.disabled = false; }
-});
+}
+let installationTask;
+installButton.addEventListener('click', () => { installationTask = installJava(); });
 const diagnoseButton = document.getElementById('diagnose');
 const diagnosticResult = document.getElementById('diagnostic-result');
 diagnoseButton.addEventListener('click', async () => {
@@ -74,6 +78,13 @@ async function smoke() {
       && Array.isArray(await invoke('java_discover'));
     try { await invoke('java_install', {major:0}); passed = false; }
     catch (error) { passed = passed && error === 'Versión Java no admitida'; }
+    if (passed) {
+      document.getElementById('java-major').value = '21';
+      installButton.click();
+      passed = await installationTask === 21
+        && installResult.textContent.includes('Java 21 instalado')
+        && (await invoke('java_discover')).includes(21);
+    }
   } finally {
     await invoke('smoke_result', {passed});
   }
