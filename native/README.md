@@ -56,3 +56,9 @@ Versiones objetivo: 8, 16, 17, 21 y 25. La disponibilidad de Java 16 depende del
 Fase 2: validación técnica registrada en el commit 55f56fa; seis workflows exitosos. Java 8/17/21/25 en Windows x64, Linux x64 y macOS ARM64; Java 16.0.2 disponible en Windows/Linux, sin paquete compatible en el catálogo macOS ARM64. Mod Menu resolvió tres paquetes en cada plataforma. La reanudación durante una llamada se probó por HTTP local; HTTPS real se probó por separado. La distribución sigue pendiente. Consultar [inventario Rust](LICENSE-INVENTORY.md), generar avisos para distribución y revisar dependencias nativas, MPL y licencias de runtimes. La fase 3 deberá probar lanzamiento real de Minecraft y motores separados. No fusionar ni publicar automáticamente.
 
 Referencias de arquitectura, sin incorporar código: [CubicLauncher](https://github.com/CubicLauncherDevs/CubicLauncher), [OneLauncher](https://github.com/Polyfrost/OneLauncher).
+
+## Fase 3: motores externos
+
+Horizon v0.2.97 permanece experimental y bloqueado para partidas. Los paquetes de cliente fijados por SHA-256 se descargan, extraen e instalan por separado. CI ejecuta `--help` del cliente y del preparador en una instalación temporal, no el juego. Según `packaging/PLAY.txt` del tag upstream, preparar recursos exige Minecraft Java Edition 26.3 legítimo, iniciado previamente mediante el launcher oficial, el server.jar correspondiente y Java 25. La CLI oficial usa `horizon-prepare --prepare --server-jar PATH --minecraft-dir PATH --root PATH`; los recursos resultantes se guardan bajo `.local/horizon-client/26.3`. No se redistribuyen esos recursos. La preparación real, verificación de propiedad, firma upstream y ejecución de una partida siguen pendientes. La prueba de proceso supervisa únicamente el hijo directo.
+
+Referencia: https://github.com/horizon-rust/horizon/blob/v0.2.97/packaging/PLAY.txt
