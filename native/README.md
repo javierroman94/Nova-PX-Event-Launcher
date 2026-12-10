@@ -9,6 +9,10 @@ cargo run --manifest-path native/Cargo.toml -- java 1.21.11
 
 La biblioteca contiene reglas iniciales de Java para versiones numéricas conocidas y clasificación básica de errores. No descarga Java, no instala mods, no ejecuta Minecraft ni procesa credenciales. Las reglas actuales del Launcher siguen siendo autoritativas; faltan pruebas de paridad, especialmente Forge y versiones no numéricas.
 
+## Validación de artefactos
+
+El módulo `artifact` valida nombres de archivo portables, formato de digest SHA-256 y tamaño de flujos de lectura con un límite explícito. No calcula el digest, no descarga ni instala archivos. Las pruebas cubren rutas peligrosas, nombres reservados de Windows, formatos de digest inválidos y exceso de tamaño. Estas comprobaciones son preparatorias; no sustituyen la verificación criptográfica ni los controles de extracción y escritura atómica.
+
 ## Ruta de migración
 
 1. Medir arranque, memoria RSS, tamaño instalado y tiempos de descarga de Electron con datos reproducibles en el mismo equipo.
