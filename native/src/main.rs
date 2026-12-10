@@ -26,6 +26,9 @@ fn main() {
         [_, command] if command == "smoke-horizon-download" => {
             if let Err(e)=smoke_horizon_download(){eprintln!("Horizon download smoke: {e}");std::process::exit(1);}
         },
+        [_, command] if command == "smoke-horizon-install" => {
+            if let Err(e)=smoke_horizon_install(){eprintln!("Horizon installation smoke: {e}");std::process::exit(1);}
+        },
         [_, command] if command == "probe-java16" => {
             if let Err(e)=probe_java16(){eprintln!("Java 16 probe: {e}");std::process::exit(1);}
         },
@@ -46,7 +49,7 @@ fn main() {
             let median = benchmark::median(&values).unwrap().as_secs_f64();
             println!("SHA256 bytes=8388608 samples=21 median_ms={:.3} throughput_MiB_s={:.2}", median*1000.0, 8.0/median.max(f64::EPSILON));
         },
-        _ => { eprintln!("Uso: nova-native java VERSION | diagnose | benchmark | smoke-temurin [MAJOR] | smoke-modrinth | smoke-modrinth-dependencies | probe-java16 | smoke-horizon-download"); std::process::exit(2); }
+        _ => { eprintln!("Uso: nova-native java VERSION | diagnose | benchmark | smoke-temurin [MAJOR] | smoke-modrinth | smoke-modrinth-dependencies | probe-java16 | smoke-horizon-download | smoke-horizon-install"); std::process::exit(2); }
     }
 }
 
@@ -114,5 +117,24 @@ fn smoke_horizon_download()->std::io::Result<()> {
         return Err(std::io::Error::other("Horizon archive verification failed"));
     }
     println!("NOVA_HORIZON_DOWNLOAD PASS {} {} bytes={}",nova_native::horizon::TAG,a.name,a.size);
+    Ok(())
+}
+
+fn smoke_horizon_install()->std::io::Result<()> {
+    let root=tempfile::tempdir()?;
+    let archive=nova_native::horizon::download(root.path(),true)?;
+    let runtimes=root.path().join("runtimes");
+    std::fs::create_dir(&runtimes)?;
+    let installed=nova_native::horizon::install(&archive,&runtimes,true)?;
+    if !installed.starts_with(&runtimes)||!installed.is_dir(){
+        return Err(std::io::Error::other("Horizon installation escaped root"));
+    }
+    if nova_native::horizon::install(&archive,&runtimes,true).unwrap_err().kind()!=std::io::ErrorKind::AlreadyExists {
+        return Err(std::io::Error::other("Horizon overwrite guard failed"));
+    }
+    for entry in std::fs::read_dir(&installed)?.take(32){
+        println!("Horizon root entry: {:?}",entry?.file_name());
+    }
+    println!("NOVA_HORIZON_INSTALL PASS");
     Ok(())
 }
