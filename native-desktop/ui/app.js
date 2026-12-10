@@ -22,6 +22,33 @@ document.getElementById('validate').addEventListener('click', async () => {
   } catch { profileResult.textContent = 'Núcleo nativo no disponible.'; }
 });
 
+const discoverButton = document.getElementById('discover-java');
+const installed = document.getElementById('java-installed');
+discoverButton.addEventListener('click', async () => {
+  discoverButton.disabled = true;
+  installed.textContent = 'Buscando instalaciones…';
+  try {
+    const versions = await invoke('java_discover');
+    installed.textContent = versions.length ? 'Versiones detectadas: ' + versions.join(', ') : 'No se encontraron instalaciones en las rutas conocidas.';
+  } catch { installed.textContent = 'No se pudo consultar Java.'; }
+  finally { discoverButton.disabled = false; }
+});
+const diagnoseButton = document.getElementById('diagnose');
+const diagnosticResult = document.getElementById('diagnostic-result');
+diagnoseButton.addEventListener('click', async () => {
+  diagnoseButton.disabled = true;
+  diagnosticResult.replaceChildren();
+  try {
+    const advice = await invoke('diagnose_local', {log:document.getElementById('diagnostic-log').value});
+    for (const message of advice) {
+      const item = document.createElement('li');
+      item.textContent = message;
+      diagnosticResult.append(item);
+    }
+  } catch { diagnosticResult.textContent = 'No se pudo analizar el registro. Comprueba su tamaño.'; }
+  finally { diagnoseButton.disabled = false; }
+});
+
 async function smoke() {
   if (!invoke || !await invoke('smoke_enabled')) return;
   let passed = false;
@@ -29,7 +56,9 @@ async function smoke() {
     passed = await invoke('java_required', {version:'1.21.11'}) === 21
       && await invoke('java_required', {version:'invalid'}) === null
       && await invoke('validate_profile', {json:profile.value}) === true
-      && await invoke('validate_profile', {json:'{}'}) === false;
+      && await invoke('validate_profile', {json:'{}'}) === false
+      && (await invoke('diagnose_local', {log:'OutOfMemoryError'})).length === 1
+      && Array.isArray(await invoke('java_discover'));
   } finally {
     await invoke('smoke_result', {passed});
   }
