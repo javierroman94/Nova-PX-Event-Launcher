@@ -72,6 +72,42 @@ pub fn modrinth_versions(project: &str, minecraft: &str, loader: &str) -> io::Re
     response.take((MAX+1) as u64).read_to_end(&mut bytes)?;
     parse(&bytes,minecraft,loader)
 }
+/// Fetch a bounded dependency closure. Only required dependencies are fetched;
+/// optional/embedded entries are not installed automatically.
+pub fn dependency_catalog(project:&str,minecraft:&str,loader:&str)->io::Result<Vec<Version>> {
+    collect_catalog(project,|id|modrinth_versions(id,minecraft,loader))
+}
+fn collect_catalog(project:&str,mut fetch:impl FnMut(&str)->io::Result<Vec<Version>>)->io::Result<Vec<Version>> {
+    use std::collections::{BTreeSet,VecDeque};
+    let mut queue=VecDeque::from([project.to_owned()]);
+    let mut visited=BTreeSet::new();
+    let mut versions=BTreeSet::new();
+    let mut catalog=Vec::new();
+    while let Some(id)=queue.pop_front() {
+        if !token(&id) {return Err(invalid());}
+        if !visited.insert(id.clone()){continue;}
+        if visited.len()>32{return Err(io::Error::other("dependency project limit"));}
+        let entries=fetch(&id)?;
+        if entries.is_empty(){return Err(io::Error::other("dependency project has no compatible releases"));}
+        let canonical=entries[0].project_id.clone();
+        if !token(&canonical)||entries.iter().any(|v|v.project_id!=canonical){return Err(invalid());}
+        visited.insert(canonical);
+        for v in entries {
+            if !versions.insert(v.id.clone()){continue;}
+            if catalog.len()>=2048 || v.dependencies.len()>64 {return Err(io::Error::other("dependency catalog limit"));}
+            for d in &v.dependencies {
+                if d.dependency_type=="required" {
+                    let dep=d.project_id.as_ref().ok_or_else(||io::Error::other("required dependency missing project ID"))?;
+                    if !token(dep){return Err(invalid());}
+                    if !visited.contains(dep)&&!queue.contains(dep){queue.push_back(dep.clone());}
+                    if queue.len()>32{return Err(io::Error::other("dependency queue limit"));}
+                }
+            }
+            catalog.push(v);
+        }
+    }
+    Ok(catalog)
+}
 /// Only return an unambiguous primary JAR with valid metadata.
 pub fn primary_jar(version: &Version) -> Option<&ModFile> {
     let mut files=version.files.iter().filter(|f| f.primary && valid_file(f));
@@ -201,6 +237,17 @@ mod tests {
         let mut bad=versions.into_iter().next().unwrap();
         bad.files[0].url="https://cdn.modrinth.com.evil.test/mod.jar".into();
         assert!(primary_jar(&bad).is_none());
+    }
+    #[test] fn collects_transitive_dependencies_once() {
+        let mut calls=Vec::new();
+        let items=collect_catalog("a",|id|{
+            calls.push(id.to_owned());
+            let dep=match id {"a"=>Some("b"),"b"=>Some("c"),"c"=>Some("a"),_=>None};
+            let dependencies=dep.into_iter().map(|p|Dependency{project_id:Some(p.into()),version_id:None,dependency_type:"required".into()}).collect();
+            Ok(vec![Version{id:format!("{id}1"),project_id:id.into(),version_number:"1".into(),game_versions:vec!["1.21.1".into()],loaders:vec!["fabric".into()],version_type:"release".into(),files:vec![ModFile{filename:format!("{id}.jar"),url:"https://cdn.modrinth.com/data/p/mod.jar".into(),size:3,primary:true,hashes:Hashes{sha512:"a".repeat(128)}}],dependencies}])
+        }).unwrap();
+        assert_eq!(calls,vec!["a","b","c"]);
+        assert_eq!(resolve_catalog(&items,&[crate::mods::Requirement{id:"a".into(),versions:vec![]}],"1.21.1","fabric").unwrap().len(),3);
     }
     #[test] fn rejects_path_input_before_network() {
         assert!(modrinth_versions("../foo","1.21.1","fabric").is_err());
