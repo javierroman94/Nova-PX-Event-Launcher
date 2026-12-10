@@ -136,5 +136,7 @@ fn smoke_horizon_install()->std::io::Result<()> {
         println!("Horizon root entry: {:?}",entry?.file_name());
     }
     println!("NOVA_HORIZON_INSTALL PASS");
+    nova_native::horizon::smoke_client(&archive,root.path(),true)?;
+    println!("NOVA_HORIZON_PROCESS PASS");
     Ok(())
 }
