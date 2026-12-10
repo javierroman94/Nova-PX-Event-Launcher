@@ -32,7 +32,7 @@ pub struct Dependency {
 }
 fn invalid() -> io::Error { io::ErrorKind::InvalidData.into() }
 fn token(s: &str) -> bool {
-    !s.is_empty() && s.len() <= 128 && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b,b'-'|b'_'|b'.'))
+    !s.is_empty() && s != "." && s != ".." && s.len() <= 128 && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b,b'-'|b'_'|b'.'))
 }
 fn valid_file(f: &ModFile) -> bool {
     let Ok(u) = Url::parse(&f.url) else { return false; };
@@ -89,5 +89,7 @@ mod tests {
     }
     #[test] fn rejects_path_input_before_network() {
         assert!(modrinth_versions("../foo","1.21.1","fabric").is_err());
+        assert!(!token(".."));
+        assert!(!token("."));
     }
 }
