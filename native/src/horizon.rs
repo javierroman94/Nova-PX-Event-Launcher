@@ -97,6 +97,16 @@ pub fn smoke_client(archive:&Path,root:&Path,consent:bool)->io::Result<()>{
     let exe=folder.join(if cfg!(windows){"horizon-client.exe"}else{"horizon-client"});
     let executable=std::fs::canonicalize(&exe)?;
     if !executable.starts_with(std::fs::canonicalize(&folder)?)||!std::fs::symlink_metadata(&exe)?.is_file(){return Err(invalid());}
+    // The official preparer must also start before the resource workflow is enabled.
+    let prepare=folder.join(if cfg!(windows){"horizon-prepare.exe"}else{"horizon-prepare"});
+    let prepared_exe=std::fs::canonicalize(&prepare)?;
+    if !prepared_exe.starts_with(std::fs::canonicalize(&folder)?)||!std::fs::symlink_metadata(&prepare)?.is_file(){return Err(invalid());}
+    if !std::fs::symlink_metadata(folder.join("research-lock.json"))?.is_file(){return Err(invalid());}
+    let exporters=folder.join("exporters");
+    if !std::fs::symlink_metadata(&exporters)?.is_dir()||!std::fs::symlink_metadata(exporters.join("manifest.json"))?.is_file(){return Err(invalid());}
+    let status=crate::process::probe(&prepared_exe,&std::fs::canonicalize(&instance)?,&["--help"],Duration::from_secs(30))?;
+    if !status.success(){return Err(io::Error::other("Horizon preparer probe failed"));}
+    println!("NOVA_HORIZON_PREPARE_PROBE PASS");
     let status=crate::process::probe(&executable,&std::fs::canonicalize(&instance)?,&["--help"],Duration::from_secs(30))?;
     if !status.success(){return Err(io::Error::other("Horizon client probe failed"));}
     Ok(())
