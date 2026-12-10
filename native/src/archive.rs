@@ -1,0 +1,151 @@
+//! Restricted ZIP and TAR.GZ extraction for authenticated runtime archives.
+//! Rejects links and special entries; caller owns and serializes the root.
+use std::{collections::BTreeMap, fs::{self, File, OpenOptions}, io::{self, Read, Seek}, path::{Path, PathBuf}};
+use crate::artifact::safe_filename;
+
+const MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+const MAX_ENTRIES: usize = 20000;
+fn invalid() -> io::Error { io::ErrorKind::InvalidData.into() }
+
+struct Extraction {
+    entries: usize,
+    bytes: u64,
+    seen: BTreeMap<String, (String, bool)>,
+}
+impl Extraction {
+    fn new() -> Self { Self { entries:0, bytes:0, seen:BTreeMap::new() } }
+    fn path(&mut self, raw: &str, directory: bool) -> io::Result<PathBuf> {
+        self.entries += 1;
+        if self.entries>MAX_ENTRIES || raw.len()>512 { return Err(invalid()); }
+        let name=if directory {raw.strip_suffix('/').unwrap_or(raw)} else {raw};
+        let parts:Vec<_>=name.split('/').collect();
+        if parts.len()>16 || !parts.iter().all(|p|safe_filename(p)) {return Err(invalid());}
+        for i in 1..=parts.len() {
+            let original=parts[..i].join("/");
+            let key=original.to_ascii_lowercase();
+            let is_dir=i<parts.len() || directory;
+            if let Some((old,old_dir))=self.seen.get(&key) {
+                if old!=&original || *old_dir!=is_dir || !is_dir {return Err(invalid());}
+            } else {self.seen.insert(key,(original,is_dir));}
+        }
+        let mut path=PathBuf::new();
+        for p in parts {path.push(p);}
+        Ok(path)
+    }
+    fn write(&mut self, root:&Path, path:&Path, source:impl Read, size:u64, executable:bool)->io::Result<()> {
+        self.bytes=self.bytes.checked_add(size).ok_or_else(invalid)?;
+        if self.bytes>MAX_BYTES {return Err(invalid());}
+        let dest=root.join(path);
+        fs::create_dir_all(dest.parent().ok_or_else(invalid)?)?;
+        let mut file=OpenOptions::new().write(true).create_new(true).open(&dest)?;
+        let actual=io::copy(&mut source.take(size+1),&mut file)?;
+        if actual!=size {return Err(invalid());}
+        #[cfg(unix)] {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&dest,fs::Permissions::from_mode(if executable {0o755}else{0o644}))?;
+        }
+        #[cfg(not(unix))]
+        let _=executable;
+        Ok(())
+    }
+}
+fn unzip(reader:impl Read+Seek,root:&Path)->io::Result<()> {
+    let mut zip=zip::ZipArchive::new(reader).map_err(|_|invalid())?;
+    if zip.len()>MAX_ENTRIES {return Err(invalid());}
+    let mut state=Extraction::new();
+    for i in 0..zip.len() {
+        let mut entry=zip.by_index(i).map_err(|_|invalid())?;
+        let directory=entry.is_dir();
+        let mode=entry.unix_mode().unwrap_or(0);
+        let kind=mode & 0o170000;
+        if kind!=0 && kind!=(if directory {0o040000}else{0o100000}) {return Err(invalid());}
+        let path=state.path(entry.name(),directory)?;
+        if directory {fs::create_dir_all(root.join(path))?;}
+        else {
+            let size=entry.size();
+            state.write(root,&path,&mut entry,size,mode&0o111!=0)?;
+        }
+    }
+    Ok(())
+}
+fn untar(reader:impl Read,root:&Path)->io::Result<()> {
+    let decoder=flate2::read::GzDecoder::new(reader);
+    let mut archive=tar::Archive::new(decoder);
+    let mut state=Extraction::new();
+    for item in archive.entries()? {
+        let mut entry=item?;
+        let kind=entry.header().entry_type();
+        if !kind.is_file() && !kind.is_dir() {return Err(invalid());}
+        let raw=entry.path_bytes();
+        let name=std::str::from_utf8(&raw).map_err(|_|invalid())?;
+        let path=state.path(name,kind.is_dir())?;
+        if kind.is_dir() {fs::create_dir_all(root.join(path))?;}
+        else {
+            let size=entry.header().size()?;
+            let executable=entry.header().mode()?&0o111!=0;
+            state.write(root,&path,&mut entry,size,executable)?;
+        }
+    }
+    Ok(())
+}
+/// Extract in a fresh private temporary directory. Failed operations clean up.
+/// Archive authenticity must be verified independently before calling.
+pub fn extract(archive:&Path,root:&Path)->io::Result<tempfile::TempDir> {
+    let name=archive.file_name().and_then(|n|n.to_str()).ok_or_else(invalid)?;
+    let meta=fs::symlink_metadata(archive)?;
+    if !meta.is_file() || meta.len()>1024*1024*1024 {return Err(invalid());}
+    let stage=tempfile::tempdir_in(root)?;
+    let file=File::open(archive)?;
+    if name.ends_with(".zip") {unzip(file,stage.path())?;}
+    else if name.ends_with(".tar.gz") {untar(file,stage.path())?;}
+    else {return Err(invalid());}
+    Ok(stage)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test] fn rejects_paths_and_collisions() {
+        for p in ["../escape","/absolute","a/../../b","a\\b","C:drive","a//b","a/CON.txt"] {
+            assert!(Extraction::new().path(p,false).is_err(),"{p}");
+        }
+        let mut s=Extraction::new();
+        assert!(s.path("jdk/bin/java",false).is_ok());
+        assert!(s.path("jdk/BIN/other",false).is_err());
+        assert!(s.path("jdk/bin/java",false).is_err());
+        assert!(s.path("jdk/bin/java/child",false).is_err());
+    }
+    #[test] fn extracts_tar_and_rejects_links() {
+        use std::io::Write;
+        let root=tempfile::tempdir().unwrap();
+        let data=Vec::new();
+        let enc=flate2::write::GzEncoder::new(data,flate2::Compression::fast());
+        let mut tar=tar::Builder::new(enc);
+        let mut header=tar::Header::new_gnu();
+        header.set_size(3); header.set_mode(0o755); header.set_cksum();
+        tar.append_data(&mut header,"jdk/bin/java",&b"abc"[..]).unwrap();
+        let bytes=tar.into_inner().unwrap().finish().unwrap();
+        let archive=root.path().join("java.tar.gz");
+        File::create(&archive).unwrap().write_all(&bytes).unwrap();
+        let stage=extract(&archive,root.path()).unwrap();
+        assert_eq!(fs::read(stage.path().join("jdk/bin/java")).unwrap(),b"abc");
+        let enc=flate2::write::GzEncoder::new(Vec::new(),flate2::Compression::fast());
+        let mut tar=tar::Builder::new(enc);
+        let mut header=tar::Header::new_gnu();
+        header.set_entry_type(tar::EntryType::Symlink); header.set_size(0); header.set_mode(0o777);
+        tar.append_link(&mut header,"jdk/link","../outside").unwrap();
+        fs::write(&archive,tar.into_inner().unwrap().finish().unwrap()).unwrap();
+        assert!(extract(&archive,root.path()).is_err());
+    }
+    #[test] fn extracts_zip() {
+        use std::io::Write;
+        let root=tempfile::tempdir().unwrap();
+        let archive=root.path().join("java.zip");
+        let mut zip=zip::ZipWriter::new(File::create(&archive).unwrap());
+        zip.start_file("jdk/bin/java.exe",zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(b"abc").unwrap();
+        zip.finish().unwrap();
+        let stage=extract(&archive,root.path()).unwrap();
+        assert_eq!(fs::read(stage.path().join("jdk/bin/java.exe")).unwrap(),b"abc");
+    }
+}
