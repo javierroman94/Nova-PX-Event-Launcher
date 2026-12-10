@@ -17,6 +17,7 @@ pub mod archive;
 pub mod engine;
 pub mod horizon;
 mod process;
+pub mod java_launch;
 pub fn required_java(version: &str) -> Option<u8> {
     let parts: Vec<&str> = version.split('.').collect();
     if parts.len() < 2 || parts.len() > 3 { return None; }
