@@ -1,5 +1,6 @@
 //! Restricted ZIP and TAR.GZ extraction for authenticated runtime archives.
-//! Rejects links and special entries; caller owns and serializes the root.
+//! TAR links are materialized as bounded copies of internal regular files.
+//! Other special entries are rejected; caller owns and serializes the root.
 use std::{collections::BTreeMap, fs::{self, File, OpenOptions}, io::{self, Read, Seek}, path::{Path, PathBuf}};
 // Archive components may contain '+' (JDK build numbers) and dotfiles.
 // Keep the stricter download filename validator unchanged.
@@ -77,23 +78,66 @@ fn unzip(reader:impl Read+Seek,root:&Path)->io::Result<()> {
     }
     Ok(())
 }
+// Resolve relative symbolic links or archive-root-relative hard links.
+// The first component (runtime wrapper) must never be escaped.
+fn link_target(path:&Path,raw:&str,symbolic:bool)->io::Result<PathBuf> {
+    if raw.is_empty() || raw.len()>512 {return Err(reason("invalid TAR link target"));}
+    let mut parts:Vec<String>=if symbolic {
+        path.parent().ok_or_else(invalid)?.iter().map(|p|p.to_str().unwrap_or("").to_owned()).collect()
+    } else {Vec::new()};
+    for part in raw.split('/') {
+        match part {
+            "."=>(),
+            ".." if symbolic && parts.len()>1=>{parts.pop();},
+            _ if safe_component(part)=>parts.push(part.to_owned()),
+            _=>return Err(reason("unsafe TAR link target")),
+        }
+        if parts.len()>16 {return Err(invalid());}
+    }
+    if parts.len()<2 || path.iter().next().and_then(|p|p.to_str())!=Some(parts[0].as_str()) {
+        return Err(reason("TAR link escapes runtime wrapper"));
+    }
+    Ok(parts.iter().collect())
+}
 fn untar(reader:impl Read,root:&Path)->io::Result<()> {
     let decoder=flate2::read::GzDecoder::new(reader);
     let mut archive=tar::Archive::new(decoder);
     let mut state=Extraction::new();
+    let mut links=Vec::new();
+    let mut regular=std::collections::BTreeSet::new();
     for item in archive.entries()? {
         let mut entry=item?;
         let kind=entry.header().entry_type();
-        if !kind.is_file() && !kind.is_dir() {return Err(reason("unsupported TAR entry type"));}
+        if !kind.is_file() && !kind.is_dir() && !kind.is_symlink() && !kind.is_hard_link() {return Err(reason("unsupported TAR entry type"));}
         let raw=entry.path_bytes();
         let name=std::str::from_utf8(&raw).map_err(|_|invalid())?;
         let path=state.path(name,kind.is_dir())?;
         if kind.is_dir() {fs::create_dir_all(root.join(path))?;}
+        else if kind.is_symlink() || kind.is_hard_link() {
+            if entry.header().size()?!=0 {return Err(invalid());}
+            let target=entry.link_name_bytes().ok_or_else(invalid)?;
+            let target=std::str::from_utf8(&target).map_err(|_|invalid())?;
+            links.push((link_target(&path,target,kind.is_symlink())?,path));
+        }
         else {
             let size=entry.header().size()?;
             let executable=entry.header().mode()?&0o111!=0;
             state.write(root,&path,&mut entry,size,executable)?;
+            regular.insert(path);
         }
+    }
+    // No actual symlinks are created. Targets must be original regular entries,
+    // not directories, other links, or files supplied by the host.
+    for (target,path) in links {
+        if !regular.contains(&target) {return Err(reason("TAR link target is not a regular archive file"));}
+        let source=root.join(target);
+        let meta=fs::symlink_metadata(&source)?;
+        if !meta.is_file() {return Err(invalid());}
+        #[cfg(unix)]
+        let executable={use std::os::unix::fs::PermissionsExt;meta.permissions().mode()&0o111!=0};
+        #[cfg(not(unix))]
+        let executable=false;
+        state.write(root,&path,File::open(source)?,meta.len(),executable)?;
     }
     Ok(())
 }
@@ -146,6 +190,27 @@ mod tests {
         tar.append_link(&mut header,"jdk/link","../outside").unwrap();
         fs::write(&archive,tar.into_inner().unwrap().finish().unwrap()).unwrap();
         assert!(extract(&archive,root.path()).is_err());
+    }
+    #[test] fn copies_internal_tar_links() {
+        let root=tempfile::tempdir().unwrap();
+        let enc=flate2::write::GzEncoder::new(Vec::new(),flate2::Compression::fast());
+        let mut tar=tar::Builder::new(enc);
+        let mut h=tar::Header::new_gnu();
+        h.set_entry_type(tar::EntryType::Symlink); h.set_size(0); h.set_mode(0o777);
+        tar.append_link(&mut h,"jdk/lib/alias","../bin/java").unwrap();
+        let mut h=tar::Header::new_gnu();
+        h.set_size(3);h.set_mode(0o755);h.set_cksum();
+        tar.append_data(&mut h,"jdk/bin/java",&b"abc"[..]).unwrap();
+        let archive=root.path().join("java.tar.gz");
+        fs::write(&archive,tar.into_inner().unwrap().finish().unwrap()).unwrap();
+        let stage=extract(&archive,root.path()).unwrap();
+        let alias=stage.path().join("jdk/lib/alias");
+        assert!(fs::symlink_metadata(&alias).unwrap().is_file());
+        assert_eq!(fs::read(alias).unwrap(),b"abc");
+        for target in ["/etc/passwd","../../outside","../other/file","C:drive","a\\b"] {
+            assert!(link_target(Path::new("jdk/link"),target,true).is_err(),"{target}");
+        }
+        assert_eq!(link_target(Path::new("jdk/link"),"jdk/bin/java",false).unwrap(),PathBuf::from("jdk/bin/java"));
     }
     #[test] fn extracts_zip() {
         use std::io::Write;
