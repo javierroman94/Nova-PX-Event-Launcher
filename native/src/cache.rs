@@ -29,10 +29,24 @@ pub fn store(source: impl Read, directory: &Path, digest: &str, limit: u64) -> i
     install_verified(source,directory,&digest.to_ascii_lowercase(),digest,limit)
 }
 
+/// Reuse valid cached data or repair corrupted data from a verified source.
+/// Caller serializes operations per digest in a controlled directory.
+pub fn ensure(source: impl Read, directory: &Path, digest: &str, limit: u64) -> io::Result<PathBuf> {
+    crate::repair::repair(source, directory, &digest.to_ascii_lowercase(), digest, limit)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     const SHA:&str="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    #[test] fn repairs_cached_content() {
+        let dir=tempfile::tempdir().unwrap();
+        let p=ensure(&b"abc"[..],dir.path(),SHA,3).unwrap();
+        std::fs::write(&p,b"bad").unwrap();
+        assert!(ensure(&b"bad"[..],dir.path(),SHA,3).is_err());
+        ensure(&b"abc"[..],dir.path(),SHA,3).unwrap();
+        assert_eq!(lookup(dir.path(),SHA,3).unwrap(),Some(p));
+    }
     #[test] fn detects_tampering() {
         let dir=tempfile::tempdir().unwrap();
         assert!(lookup(dir.path(),SHA,3).unwrap().is_none());
