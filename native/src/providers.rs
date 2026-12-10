@@ -34,9 +34,13 @@ fn invalid() -> io::Error { io::ErrorKind::InvalidData.into() }
 fn token(s: &str) -> bool {
     !s.is_empty() && s != "." && s != ".." && s.len() <= 128 && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b,b'-'|b'_'|b'.'))
 }
+fn safe_mod_name(name:&str)->bool {
+    // Modrinth build names may contain +. Keep device names and path checks.
+    crate::artifact::safe_filename(&name.replace('+',"_"))
+}
 fn valid_file(f: &ModFile) -> bool {
     let Ok(u) = Url::parse(&f.url) else { return false; };
-    crate::artifact::safe_filename(&f.filename) && f.filename.to_ascii_lowercase().ends_with(".jar")
+    safe_mod_name(&f.filename) && f.filename.to_ascii_lowercase().ends_with(".jar")
         && f.size > 0 && f.size <= 512*1024*1024
         && f.hashes.sha512.len()==128 && f.hashes.sha512.bytes().all(|b| b.is_ascii_hexdigit())
         && u.scheme()=="https" && u.host_str()==Some("cdn.modrinth.com")
@@ -116,6 +120,57 @@ fn install_sha512(mut source: impl Read, file: &ModFile, directory: &std::path::
     let destination=directory.join(&file.filename);
     stage.persist_noclobber(&destination).map_err(|e|e.error)?;
     Ok(destination)
+}
+
+/// Convert a fully fetched provider catalog into exact version requirements.
+/// Missing project IDs and version-specific conflicts fail closed.
+pub fn resolve_catalog(catalog:&[Version],requested:&[crate::mods::Requirement],minecraft:&str,loader:&str)->io::Result<Vec<usize>> {
+    use crate::mods::{Candidate,Requirement};
+    let mut candidates=Vec::new();
+    for v in catalog {
+        if primary_jar(v).is_none() || !v.game_versions.iter().any(|x|x==minecraft)
+            || !v.loaders.iter().any(|x|x==loader) || v.version_type!="release" {continue;}
+        let mut requires=Vec::new();
+        let mut conflicts=Vec::new();
+        for d in &v.dependencies {
+            match d.dependency_type.as_str() {
+                "required"=>{
+                    let id=d.project_id.clone().or_else(||catalog.iter().find(|x|Some(&x.id)==d.version_id.as_ref()).map(|x|x.project_id.clone())).ok_or_else(invalid)?;
+                    requires.push(Requirement{id,versions:d.version_id.iter().cloned().collect()});
+                },
+                "incompatible"=>{if d.version_id.is_some(){return Err(invalid());} conflicts.push(d.project_id.clone().ok_or_else(invalid)?);},
+                "optional"|"embedded"=>(),
+                _=>return Err(invalid()),
+            }
+        }
+        candidates.push(Candidate{id:v.project_id.clone(),version:v.id.clone(),minecraft:minecraft.into(),loader:loader.into(),requires,conflicts});
+    }
+    let selected=crate::mods::resolve(&candidates,requested,minecraft,loader).map_err(|_|io::Error::other("mod dependencies unsatisfied"))?;
+    selected.iter().map(|s|catalog.iter().position(|v|v.id==s.version&&v.project_id==s.id).ok_or_else(invalid)).collect()
+}
+/// Publish a new isolated mod directory only after all selected files verify.
+/// Caller controls root and serializes installations. No existing profile is overwritten.
+pub fn install_selection(catalog:&[Version],selection:&[usize],root:&std::path::Path,name:&str)->io::Result<std::path::PathBuf> {
+    use std::{fs,collections::BTreeSet};
+    if !crate::artifact::safe_filename(name)||selection.is_empty()||selection.len()>128 {return Err(invalid());}
+    let dest=root.join(name);
+    let absent=|p:&std::path::Path|->io::Result<()> {match fs::symlink_metadata(p){Ok(_)=>Err(io::ErrorKind::AlreadyExists.into()),Err(e) if e.kind()==io::ErrorKind::NotFound=>Ok(()),Err(e)=>Err(e)}};
+    absent(&dest)?;
+    let mut names=BTreeSet::new();
+    let mut total=0u64;
+    let mut files=Vec::new();
+    for &i in selection {
+        let f=primary_jar(catalog.get(i).ok_or_else(invalid)?).ok_or_else(invalid)?;
+        if !names.insert(f.filename.to_ascii_lowercase()) {return Err(invalid());}
+        total=total.checked_add(f.size).ok_or_else(invalid)?;
+        if total>2*1024*1024*1024 {return Err(invalid());}
+        files.push(f);
+    }
+    let stage=tempfile::tempdir_in(root)?;
+    for f in files {install_mod(f,stage.path())?;}
+    absent(&dest)?;
+    fs::rename(stage.path(),&dest)?;
+    Ok(dest)
 }
 
 #[cfg(test)]
