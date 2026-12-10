@@ -1,0 +1,24 @@
+name: Nova Rust security audit
+on:
+  pull_request:
+    branches: [main]
+    paths: ['native/**', 'native-desktop/**', '.github/workflows/nova-rust-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - name: Install pinned RustSec scanner
+        working-directory: ${{ runner.temp }}
+        run: cargo install cargo-audit --version 0.23.0 --locked
+      - name: Audit native core
+        working-directory: ${{ runner.temp }}
+        run: cargo audit --file "$GITHUB_WORKSPACE/native/Cargo.lock"
+      - name: Audit desktop
+        if: always()
+        working-directory: ${{ runner.temp }}
+        run: cargo audit --file "$GITHUB_WORKSPACE/native-desktop/Cargo.lock"
