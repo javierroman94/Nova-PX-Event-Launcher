@@ -6,7 +6,7 @@ use std::{collections::BTreeMap, fs::{self, File, OpenOptions}, io::{self, Read,
 // Keep the stricter download filename validator unchanged.
 fn safe_component(s:&str)->bool {
     if s.is_empty() || s.len()>128 || s=="." || s==".." || s.ends_with('.') {return false;}
-    if !s.bytes().all(|b|b.is_ascii_alphanumeric() || matches!(b,b'.'|b'-'|b'_'|b'+'|b') {return false;}
+    if !s.bytes().all(|b|b.is_ascii_alphanumeric() || matches!(b,b'.'|b'-'|b'_'|b'+'|0x24) {return false;}
     let stem=s.split('.').next().unwrap_or("").to_ascii_uppercase();
     !matches!(stem.as_str(),"CON"|"PRN"|"AUX"|"NUL")
         && !(stem.len()==4 && (stem.starts_with("COM")||stem.starts_with("LPT")) && stem.as_bytes()[3].is_ascii_digit())
