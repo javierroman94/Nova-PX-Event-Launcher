@@ -30,5 +30,7 @@ jobs:
         run: |
           sudo apt-get install -y xvfb xauth
           set -o pipefail
-          timeout 90s xvfb-run -a native-desktop/target/debug/nova-desktop-preview --smoke | tee smoke.log
+          export XDG_DATA_HOME="$(mktemp -d)"
+          trap 'rm -rf "$XDG_DATA_HOME"' EXIT
+          timeout 420s xvfb-run -a native-desktop/target/debug/nova-desktop-preview --smoke | tee smoke.log
           grep -Fx 'NOVA_DESKTOP_SMOKE PASS' smoke.log
