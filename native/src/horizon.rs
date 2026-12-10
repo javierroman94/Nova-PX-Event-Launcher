@@ -80,6 +80,27 @@ pub fn install(archive:&Path,root:&Path,consent:bool)->io::Result<std::path::Pat
     fs::rename(stage.path(),&dest)?;
     Ok(dest)
 }
+/// Probe the official client in a fresh private installation, never a path
+/// provided by an imported profile. No world, account or asset preparation.
+pub fn smoke_client(archive:&Path,root:&Path,consent:bool)->io::Result<()>{
+    if !consent{return Err(io::ErrorKind::PermissionDenied.into());}
+    let workspace=tempfile::tempdir_in(root)?;
+    let runtime_root=workspace.path().join("runtime");
+    let instance=workspace.path().join("instance");
+    std::fs::create_dir(&runtime_root)?;
+    std::fs::create_dir(&instance)?;
+    let installed=install(archive,&runtime_root,true)?;
+    let a=asset_for(std::env::consts::OS,std::env::consts::ARCH).ok_or(io::ErrorKind::Unsupported)?;
+    let wrapper=a.name.strip_suffix(".tar.gz").or_else(||a.name.strip_suffix(".zip")).ok_or_else(invalid)?;
+    let folder=installed.join(wrapper);
+    if !std::fs::symlink_metadata(&folder)?.is_dir(){return Err(invalid());}
+    let exe=folder.join(if cfg!(windows){"horizon-client.exe"}else{"horizon-client"});
+    let executable=std::fs::canonicalize(&exe)?;
+    if !executable.starts_with(std::fs::canonicalize(&folder)?)||!std::fs::symlink_metadata(&exe)?.is_file(){return Err(invalid());}
+    let status=crate::process::probe(&executable,&std::fs::canonicalize(&instance)?,&["--help"],Duration::from_secs(30))?;
+    if !status.success(){return Err(io::Error::other("Horizon client probe failed"));}
+    Ok(())
+}
 #[cfg(test)]
 mod tests{
     use super::*;
