@@ -1,16 +1,54 @@
 //! Windows-only bounded probe. Create suspended, assign to job, then resume.
 use std::{ffi::{OsStr,OsString},io,mem::{size_of,zeroed},os::windows::{ffi::OsStrExt,process::ExitStatusExt},path::Path,process::ExitStatus,ptr::{null,null_mut},time::Duration};
 use windows_sys::Win32::{
-    Foundation::{CloseHandle,HANDLE,WAIT_OBJECT_0,WAIT_TIMEOUT},
+    Foundation::{CloseHandle,DuplicateHandle,DUPLICATE_SAME_ACCESS,HANDLE,WAIT_OBJECT_0,WAIT_TIMEOUT},
     System::{
         JobObjects::{CreateJobObjectW,SetInformationJobObject,AssignProcessToJobObject,TerminateJobObject,JobObjectExtendedLimitInformation,JOBOBJECT_EXTENDED_LIMIT_INFORMATION,JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE},
-        Threading::{CreateProcessW,ResumeThread,TerminateProcess,WaitForSingleObject,GetExitCodeProcess,STARTUPINFOW,PROCESS_INFORMATION,CREATE_SUSPENDED,CREATE_NO_WINDOW,CREATE_UNICODE_ENVIRONMENT},
+        Threading::{CreateProcessW,ResumeThread,TerminateProcess,WaitForSingleObject,GetExitCodeProcess,PROCESS_INFORMATION,CREATE_SUSPENDED,CREATE_NO_WINDOW,CREATE_UNICODE_ENVIRONMENT,GetCurrentProcess,STARTUPINFOEXW,STARTF_USESTDHANDLES,EXTENDED_STARTUPINFO_PRESENT,InitializeProcThreadAttributeList,UpdateProcThreadAttribute,DeleteProcThreadAttributeList,PROC_THREAD_ATTRIBUTE_HANDLE_LIST},
     },
 };
 
 struct Handle(HANDLE);
 impl Drop for Handle{
     fn drop(&mut self){unsafe{CloseHandle(self.0);}}
+}
+// Backing storage is pointer-aligned and lives until the attribute list is deleted.
+struct Attributes {
+    storage:Vec<usize>,
+}
+impl Attributes {
+    fn new(handle:&mut HANDLE)->io::Result<Self>{
+        let mut bytes=0usize;
+        unsafe{InitializeProcThreadAttributeList(null_mut(),1,0,&mut bytes);}
+        if bytes==0{return Err(io::Error::last_os_error());}
+        let mut storage=vec![0usize;bytes.div_ceil(size_of::<usize>())];
+        let list=storage.as_mut_ptr().cast();
+        if unsafe{InitializeProcThreadAttributeList(list,1,0,&mut bytes)}==0{return Err(io::Error::last_os_error());}
+        let mut attrs=Self{storage};
+        if unsafe{UpdateProcThreadAttribute(attrs.ptr(),0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST as usize,(handle as *mut HANDLE).cast(),size_of::<HANDLE>(),null_mut(),null_mut())}==0{
+            return Err(io::Error::last_os_error());
+        }
+        Ok(attrs)
+    }
+    fn ptr(&mut self)->windows_sys::Win32::System::Threading::LPPROC_THREAD_ATTRIBUTE_LIST{
+        self.storage.as_mut_ptr().cast()
+    }
+}
+impl Drop for Attributes{
+    fn drop(&mut self){unsafe{DeleteProcThreadAttributeList(self.ptr());}}
+}
+// Java expects usable standard handles even for a console-less process.
+fn null_handle()->io::Result<Handle>{
+    use std::os::windows::io::AsRawHandle;
+    let file=std::fs::OpenOptions::new().read(true).write(true).open("NUL")?;
+    let mut raw=null_mut();
+    unsafe{
+        let current=GetCurrentProcess();
+        if DuplicateHandle(current,file.as_raw_handle(),current,&mut raw,0,1,DUPLICATE_SAME_ACCESS)==0{
+            return Err(io::Error::last_os_error());
+        }
+    }
+    Ok(Handle(raw))
 }
 fn wide(s:&OsStr)->io::Result<Vec<u16>>{
     let v:Vec<_>=s.encode_wide().collect();
@@ -66,10 +104,18 @@ pub(super) fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration
         if SetInformationJobObject(job.0,JobObjectExtendedLimitInformation,(&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32)==0{
             return Err(io::Error::last_os_error());
         }
-        let mut startup:STARTUPINFOW=zeroed();
-        startup.cb=size_of::<STARTUPINFOW>() as u32;
+        let nul=null_handle()?;
+        let mut inherited=nul.0;
+        let mut attrs=Attributes::new(&mut inherited)?;
+        let mut startup:STARTUPINFOEXW=zeroed();
+        startup.StartupInfo.cb=size_of::<STARTUPINFOEXW>() as u32;
+        startup.StartupInfo.dwFlags=STARTF_USESTDHANDLES;
+        startup.StartupInfo.hStdInput=nul.0;
+        startup.StartupInfo.hStdOutput=nul.0;
+        startup.StartupInfo.hStdError=nul.0;
+        startup.lpAttributeList=attrs.ptr();
         let mut info:PROCESS_INFORMATION=zeroed();
-        if CreateProcessW(app.as_ptr(),cmd.as_mut_ptr(),null(),null(),0,CREATE_SUSPENDED|CREATE_NO_WINDOW|CREATE_UNICODE_ENVIRONMENT,env.as_ptr().cast(),cwd.as_ptr(),&startup,&mut info)==0{
+        if CreateProcessW(app.as_ptr(),cmd.as_mut_ptr(),null(),null(),1,CREATE_SUSPENDED|CREATE_NO_WINDOW|CREATE_UNICODE_ENVIRONMENT|EXTENDED_STARTUPINFO_PRESENT,env.as_ptr().cast(),cwd.as_ptr(),&startup.StartupInfo,&mut info)==0{
             return Err(io::Error::last_os_error());
         }
         let process=Handle(info.hProcess);

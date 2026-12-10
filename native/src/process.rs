@@ -1,5 +1,7 @@
 //! Internal bounded process probe. Not exposed to renderer or imported profiles.
-use std::{io, path::Path, process::{Command,Stdio,ExitStatus}, time::{Duration,Instant}, thread};
+use std::{io,path::Path,process::ExitStatus,time::Duration};
+#[cfg(not(windows))]
+use std::{process::{Command,Stdio},time::Instant,thread};
 
 /// Run a fixed, caller-approved command in a private working directory.
 /// Discard output, avoid shell interpretation, remove injection variables.

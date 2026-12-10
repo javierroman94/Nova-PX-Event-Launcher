@@ -41,7 +41,7 @@ fn probe_runtime(runtime:&Runtime,major:u8,root:&Path,instance:&Path)->io::Resul
         return Err(io::ErrorKind::InvalidData.into());
     }
     let status=crate::process::probe(&executable,&std::fs::canonicalize(instance)?,&["-version"],Duration::from_secs(30))?;
-    if !status.success(){return Err(io::Error::other("Java runtime probe failed"));}
+    if !status.success(){return Err(io::Error::other(format!("Java runtime probe failed: {status}")));}
     Ok(())
 }
 
