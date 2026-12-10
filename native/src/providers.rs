@@ -1,4 +1,4 @@
-//! Read-only Modrinth v2 metadata; no implicit installation or trust elevation.
+//! Modrinth v2 metadata and explicit verified file installation.
 use reqwest::{blocking::Client, redirect::Policy, Url};
 use serde::Deserialize;
 use std::{io::{self, Read}, time::Duration};
@@ -74,9 +74,69 @@ pub fn primary_jar(version: &Version) -> Option<&ModFile> {
     let first=files.next()?;
     if files.next().is_some() { None } else { Some(first) }
 }
+
+/// Install a specifically selected Modrinth file. The caller must approve the
+/// project/version and its dependencies; metadata hashes are not signatures.
+/// Directory must be caller-controlled; existing files are never replaced.
+pub fn install_mod(file: &ModFile, directory: &std::path::Path) -> io::Result<std::path::PathBuf> {
+    if !valid_file(file) || !directory.is_dir() { return Err(invalid()); }
+    let response=Client::builder().https_only(true).redirect(Policy::none()).no_proxy()
+        .user_agent("NovaPX/2.0-preview (https://github.com/javierroman94/Nova-PX-Event-Launcher)")
+        .connect_timeout(Duration::from_secs(15)).timeout(Duration::from_secs(300))
+        .build().map_err(|_|io::Error::other("client"))?
+        .get(&file.url).header(reqwest::header::ACCEPT_ENCODING,"identity")
+        .send().map_err(|_|io::Error::other("Modrinth download unavailable"))?;
+    if response.status()!=reqwest::StatusCode::OK
+        || response.content_length().is_some_and(|n|n!=file.size)
+        || response.headers().get(reqwest::header::CONTENT_ENCODING).is_some_and(|v|v.as_bytes()!=b"identity") {
+        return Err(invalid());
+    }
+    install_sha512(response,file,directory)
+}
+fn install_sha512(mut source: impl Read, file: &ModFile, directory: &std::path::Path) -> io::Result<std::path::PathBuf> {
+    use sha2::{Digest,Sha512};
+    use std::io::Write;
+    if !valid_file(file) { return Err(invalid()); }
+    let mut stage=tempfile::NamedTempFile::new_in(directory)?;
+    let mut hash=Sha512::new();
+    let mut total=0u64;
+    let mut buf=[0u8;65536];
+    loop {
+        let n=source.read(&mut buf)?;
+        if n==0 { break; }
+        total=total.checked_add(n as u64).ok_or_else(invalid)?;
+        if total>file.size { return Err(invalid()); }
+        hash.update(&buf[..n]);
+        stage.write_all(&buf[..n])?;
+    }
+    if total!=file.size || !format!("{:x}",hash.finalize()).eq_ignore_ascii_case(&file.hashes.sha512) {
+        return Err(invalid());
+    }
+    stage.as_file().sync_all()?;
+    let destination=directory.join(&file.filename);
+    stage.persist_noclobber(&destination).map_err(|e|e.error)?;
+    Ok(destination)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test] fn installs_only_exact_size_and_sha512() {
+        use sha2::{Digest,Sha512};
+        let dir=tempfile::tempdir().unwrap();
+        let f=ModFile{filename:"fixture.jar".into(),url:"https://cdn.modrinth.com/data/p/fixture.jar".into(),
+            size:3,primary:true,hashes:Hashes{sha512:format!("{:x}",Sha512::digest(b"abc"))}};
+        for data in [&b"ab"[..],&b"abd"[..],&b"abcd"[..]] {
+            assert!(install_sha512(data,&f,dir.path()).is_err());
+        }
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(),0);
+        let p=install_sha512(&b"abc"[..],&f,dir.path()).unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(),b"abc");
+        assert!(install_sha512(&b"abc"[..],&f,dir.path()).is_err());
+        assert_eq!(std::fs::read(p).unwrap(),b"abc");
+    }
+
     #[test] fn validates_provider_metadata() {
         let data=serde_json::json!([{"id":"v1","project_id":"p1","version_number":"1.0","game_versions":["1.21.1"],"loaders":["fabric"],"version_type":"release","dependencies":[],"files":[{"filename":"mod.jar","url":"https://cdn.modrinth.com/data/p1/mod.jar","size":100,"primary":true,"hashes":{"sha512":"a".repeat(128)}}]}]);
         let bytes=serde_json::to_vec(&data).unwrap();
