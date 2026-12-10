@@ -59,7 +59,7 @@ fn unzip(reader:impl Read+Seek,root:&Path)->io::Result<()> {
         let mode=entry.unix_mode().unwrap_or(0);
         let kind=mode & 0o170000;
         if kind!=0 && kind!=(if directory {0o040000}else{0o100000}) {return Err(invalid());}
-        let path=state.path(entry.name(),directory)?;
+        let path=state.path(entry.name().map_err(|_|invalid())?.as_ref(),directory)?;
         if directory {fs::create_dir_all(root.join(path))?;}
         else {
             let size=entry.size();
