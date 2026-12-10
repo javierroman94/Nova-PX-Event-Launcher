@@ -45,3 +45,13 @@ jobs:
         if: success() || failure()
         timeout-minutes: 10
         run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-temurin 25
+
+      - name: Probe Java 16 availability and install if available
+        if: success() || failure()
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- probe-java16
+
+      - name: Resolve and install real external mod dependencies
+        if: success() || failure()
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-modrinth-dependencies
