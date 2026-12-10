@@ -17,7 +17,14 @@ El módulo `artifact` valida nombres de archivo portables, formato de digest SHA
 
 `install::install_verified` calcula SHA-256 mientras escribe en un archivo temporal, aplica un límite de tamaño, sincroniza y publica sin sobrescribir destinos existentes. El directorio debe estar controlado por el usuario de la aplicación.
 
-`download::download` añade HTTPS con TLS, orígenes explícitamente autorizados, sin credenciales, proxies ambientales ni redirecciones, tiempos límite y respuesta HTTP 200 obligatoria. El digest debe proceder de un manifiesto confiable independiente. La lista de dominios no debe venir de datos no confiables. No se implementan todavía reanudación, descargas concurrentes ni integración con Electron. No admite URLs de GitHub Releases que requieran redirecciones. Faltan pruebas reales de transporte TLS y un Cargo.lock versionado antes de distribuir.
+`download::download` añade HTTPS con TLS, orígenes explícitamente autorizados, sin credenciales, proxies ambientales ni redirecciones, tiempos límite y respuesta HTTP 200 obligatoria. El digest debe proceder de un manifiesto confiable independiente. La lista de dominios no debe venir de datos no confiables. Incluye descarga por lotes de hasta ocho trabajos y hasta dos reintentos por error transitorio de conexión. No implementa reanudación parcial ni integración con Electron. No admite URLs de GitHub Releases que requieran redirecciones. Faltan pruebas reales de transporte TLS y un Cargo.lock versionado antes de distribuir.
+
+## Módulos adicionales
+
+- `batch`: concurrencia acotada y reintentos de errores transitorios.
+- `cache`: almacenamiento por SHA-256 y comprobación al consultar. El consumidor debe volver a verificar durante la instalación; no confiar en rutas modificables por terceros.
+- `java`: selección de versión compatible a partir de runtimes conocidos, con la regla especial de Forge antiguo; no descubre ni instala ejecutables.
+- `mods`: detección de duplicados, dependencias ausentes y conflictos por ID exacto; no resuelve rangos de versiones ni inspecciona archivos JAR.
 
 ## Ruta de migración
 
