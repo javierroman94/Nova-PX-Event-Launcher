@@ -2,6 +2,10 @@
 pub mod artifact;
 pub mod install;
 pub mod download;
+pub mod batch;
+pub mod cache;
+pub mod java;
+pub mod mods;
 pub fn required_java(version: &str) -> Option<u8> {
     let parts: Vec<&str> = version.split('.').collect();
     if parts.len() < 2 || parts.len() > 3 { return None; }
