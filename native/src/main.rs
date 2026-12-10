@@ -17,6 +17,9 @@ fn main() {
                 Err(_) => { eprintln!("Registro demasiado grande"); std::process::exit(2); }
             }
         },
+        [_, command] if command == "smoke-modrinth" => {
+            if let Err(e)=smoke_modrinth(){eprintln!("Modrinth smoke: {e}");std::process::exit(1);}
+        },
         [_, command] if command == "smoke-temurin" => {
             if let Err(e) = smoke_temurin() {
                 eprintln!("Temurin smoke: {e}"); std::process::exit(1);
@@ -30,7 +33,7 @@ fn main() {
             let median = benchmark::median(&values).unwrap().as_secs_f64();
             println!("SHA256 bytes=8388608 samples=21 median_ms={:.3} throughput_MiB_s={:.2}", median*1000.0, 8.0/median.max(f64::EPSILON));
         },
-        _ => { eprintln!("Uso: nova-native java VERSION | diagnose | benchmark | smoke-temurin"); std::process::exit(2); }
+        _ => { eprintln!("Uso: nova-native java VERSION | diagnose | benchmark | smoke-temurin | smoke-modrinth"); std::process::exit(2); }
     }
 }
 
@@ -51,5 +54,28 @@ fn smoke_temurin() -> std::io::Result<()> {
         return Err(Error::other("java -version failed"));
     }
     println!("NOVA_TEMURIN_SMOKE PASS Java 21");
+    Ok(())
+}
+
+fn smoke_modrinth()->std::io::Result<()> {
+    use nova_native::{providers,mods::Requirement};
+    let root=tempfile::tempdir()?;
+    let catalog=providers::modrinth_versions("fabric-api","1.21.1","fabric")?;
+    let first=catalog.first().ok_or_else(||std::io::Error::other("no Fabric API release"))?;
+    let chosen=providers::resolve_catalog(&catalog,&[Requirement{id:first.project_id.clone(),versions:vec![]}],"1.21.1","fabric")?;
+    let directory=providers::install_selection(&catalog,&chosen,root.path(),"mods")?;
+    use sha2::{Digest,Sha256};
+    for i in chosen {
+        let file=providers::primary_jar(&catalog[i]).ok_or_else(||std::io::Error::other("missing primary jar"))?;
+        let bytes=std::fs::read(directory.join(&file.filename))?;
+        let digest=format!("{:x}",Sha256::digest(&bytes));
+        let repair=tempfile::tempdir()?;
+        let path=nova_native::download::download_resumable(&file.url,&["cdn.modrinth.com"],repair.path(),"fixture.jar",&digest,file.size)?;
+        if std::fs::read(&path)?!=bytes {return Err(std::io::Error::other("download differs"));}
+        std::fs::write(&path,b"corrupt")?;
+        nova_native::download::download_resumable(&file.url,&["cdn.modrinth.com"],repair.path(),"fixture.jar",&digest,file.size)?;
+        if std::fs::read(path)?!=bytes {return Err(std::io::Error::other("repair differs"));}
+    }
+    println!("NOVA_MODRINTH_SMOKE PASS");
     Ok(())
 }
