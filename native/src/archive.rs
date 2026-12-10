@@ -1,7 +1,16 @@
 //! Restricted ZIP and TAR.GZ extraction for authenticated runtime archives.
 //! Rejects links and special entries; caller owns and serializes the root.
 use std::{collections::BTreeMap, fs::{self, File, OpenOptions}, io::{self, Read, Seek}, path::{Path, PathBuf}};
-use crate::artifact::safe_filename;
+// Archive components may contain '+' (JDK build numbers) and dotfiles.
+// Keep the stricter download filename validator unchanged.
+fn safe_component(s:&str)->bool {
+    if s.is_empty() || s.len()>128 || s=="." || s==".." || s.ends_with('.') {return false;}
+    if !s.bytes().all(|b|b.is_ascii_alphanumeric() || matches!(b,b'.'|b'-'|b'_'|b'+')) {return false;}
+    let stem=s.split('.').next().unwrap_or("").to_ascii_uppercase();
+    !matches!(stem.as_str(),"CON"|"PRN"|"AUX"|"NUL")
+        && !(stem.len()==4 && (stem.starts_with("COM")||stem.starts_with("LPT")) && stem.as_bytes()[3].is_ascii_digit())
+}
+fn reason(s:&'static str)->io::Error {io::Error::new(io::ErrorKind::InvalidData,s)}
 
 const MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_ENTRIES: usize = 20000;
@@ -19,7 +28,7 @@ impl Extraction {
         if self.entries>MAX_ENTRIES || raw.len()>512 { return Err(invalid()); }
         let name=if directory {raw.strip_suffix('/').unwrap_or(raw)} else {raw};
         let parts:Vec<_>=name.split('/').collect();
-        if parts.len()>16 || !parts.iter().all(|p|safe_filename(p)) {return Err(invalid());}
+        if parts.len()>16 || !parts.iter().all(|p|safe_component(p)) {return Err(reason("unsafe archive path component"));}
         for i in 1..=parts.len() {
             let original=parts[..i].join("/");
             let key=original.to_ascii_lowercase();
@@ -58,7 +67,7 @@ fn unzip(reader:impl Read+Seek,root:&Path)->io::Result<()> {
         let directory=entry.is_dir();
         let mode=entry.unix_mode().unwrap_or(0);
         let kind=mode & 0o170000;
-        if kind!=0 && kind!=(if directory {0o040000}else{0o100000}) {return Err(invalid());}
+        if kind!=0 && kind!=(if directory {0o040000}else{0o100000}) {return Err(reason("unsupported ZIP entry type"));}
         let path=state.path(entry.name().map_err(|_|invalid())?.as_ref(),directory)?;
         if directory {fs::create_dir_all(root.join(path))?;}
         else {
@@ -75,7 +84,7 @@ fn untar(reader:impl Read,root:&Path)->io::Result<()> {
     for item in archive.entries()? {
         let mut entry=item?;
         let kind=entry.header().entry_type();
-        if !kind.is_file() && !kind.is_dir() {return Err(invalid());}
+        if !kind.is_file() && !kind.is_dir() {return Err(reason("unsupported TAR entry type"));}
         let raw=entry.path_bytes();
         let name=std::str::from_utf8(&raw).map_err(|_|invalid())?;
         let path=state.path(name,kind.is_dir())?;
@@ -110,6 +119,7 @@ mod tests {
             assert!(Extraction::new().path(p,false).is_err(),"{p}");
         }
         let mut s=Extraction::new();
+        assert!(s.path("jdk-21.0.13+2-jre/.metadata",false).is_ok());
         assert!(s.path("jdk/bin/java",false).is_ok());
         assert!(s.path("jdk/BIN/other",false).is_err());
         assert!(s.path("jdk/bin/java",false).is_err());
