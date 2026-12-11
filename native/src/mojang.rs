@@ -290,7 +290,7 @@ fn inspect_native(path:&std::path::Path,extension:&str)->io::Result<usize>{
     for i in 0..zip.len(){
         let mut e=zip.by_index(i).map_err(|_|invalid())?;
         if e.enclosed_name().is_none(){return Err(invalid());}
-        let name=e.name().map_err(|_|invalid())?.to_owned();
+        let name=e.name().map_err(|_|invalid())?.into_owned();
         if name.contains('\\')||name.split('/').any(|v|v==".."||v=="."){return Err(invalid());}
         if e.is_dir(){continue;}
         let kind=e.unix_mode().unwrap_or(0)&0o170000;
