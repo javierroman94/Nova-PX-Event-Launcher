@@ -7,6 +7,20 @@ fn main() {
             Some(major) => println!("{major}"),
             None => { eprintln!("Versión no reconocida"); std::process::exit(2); }
         },
+        [_, command] if command == "verify-java-access-pipe" => {
+            // One-shot private parent/child protocol. No token in argv,
+            // stdout, stderr, environment variables or temporary files.
+            if let Err(error)=nova_native::java_launch::verify_access_pipe(std::io::stdin().lock()){
+                let code=match error.kind(){
+                    std::io::ErrorKind::PermissionDenied=>3,
+                    std::io::ErrorKind::InvalidInput|std::io::ErrorKind::InvalidData|std::io::ErrorKind::Unsupported=>2,
+                    _=>1,
+                };
+                eprintln!("NOVA_ACCESS_PREFLIGHT FAIL");
+                std::process::exit(code);
+            }
+            println!("NOVA_ACCESS_PREFLIGHT PASS");
+        },
         [_, command] if command == "diagnose" => {
             let mut log = String::new();
             if std::io::stdin().take(1048577).read_to_string(&mut log).is_err() {
