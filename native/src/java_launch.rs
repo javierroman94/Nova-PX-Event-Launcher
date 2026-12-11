@@ -74,6 +74,25 @@ const LAUNCH_FIXTURE:&[u8]=&[
     0xb8,0x00,0x15,0xb1,0x00,0x00,0x00,0x00,0x00,0x00,
 ];
 
+// Fixed fixture command composition. No external input, Minecraft token,
+// arbitrary main class or classpath can enter the production smoke command.
+fn supervised_fixture_arguments(argument:&str)->io::Result<Vec<std::ffi::OsString>>{
+    if !matches!(argument,"nova smoke"|"incorrect"){return Err(io::ErrorKind::InvalidInput.into());}
+    let preview=LaunchPreview{
+        jvm:["-Xms64m","-Xmx128m","-cp","."].map(std::ffi::OsString::from).to_vec(),
+        game:vec![argument.into()],
+        main_class:"NovaLaunchProbe",
+    };
+    Ok(compose_process_arguments(preview.jvm,preview.main_class,preview.game))
+}
+
+// Internal argument composition only; never log or format the resulting vector.
+fn compose_process_arguments(mut jvm:Vec<std::ffi::OsString>,main_class:&str,game:Vec<std::ffi::OsString>)->Vec<std::ffi::OsString>{
+    jvm.push(main_class.into());
+    jvm.extend(game);
+    jvm
+}
+
 /// Execute a real JVM class under the managed supervisor with fixed arguments.
 /// No account data, Minecraft files, arbitrary classpath, or renderer input.
 pub fn smoke_class(root:&Path)->io::Result<()>{
@@ -89,6 +108,12 @@ pub fn smoke_class(root:&Path)->io::Result<()>{
     std::fs::write(instance.join("NovaLaunchProbe.class"),LAUNCH_FIXTURE)?;
     let executable=std::fs::canonicalize(&runtime.executable)?;
     let home=std::fs::canonicalize(&runtime.home)?;
+    // Exercise the same internal argument-composition boundary used by the
+    // authenticated prototype, but execute only the fixed original fixture.
+    let fixture_args=supervised_fixture_arguments("nova smoke")?;
+    if !crate::process::run(&executable,&instance,&fixture_args,Duration::from_secs(30),Some(&home))?.success(){
+        return Err(io::Error::other("Composed Java fixture execution failed"));
+    }
     // Relative classpath is safe here: the current directory is freshly created.
     // Test an argument containing a space and an intentional nonzero exit.
     let run=|argument:&str|{
@@ -404,8 +429,7 @@ fn bind_account_arguments(templates:&[String],request:&AccessRequest,xuid:&str,c
 #[cfg(test)]
 fn combine_authenticated_preview(preview:LaunchPreview,templates:&[String],bound:AuthenticatedArguments)->io::Result<AuthenticatedArguments>{
     if preview.game.len()!=templates.len()||bound.args.len()!=templates.len(){return Err(io::ErrorKind::InvalidData.into());}
-    let mut args=preview.jvm;
-    args.push(preview.main_class.into());
+    let mut args=Vec::new();
     for ((template,public),authenticated) in templates.iter().zip(preview.game).zip(bound.args){
         if matches!(template.as_str(),"${auth_player_name}"|"${auth_uuid}"|"${auth_access_token}"|"${auth_xuid}"|"${clientid}"|"${user_type}"|"${user_properties}"){
             args.push(authenticated);
@@ -413,7 +437,7 @@ fn combine_authenticated_preview(preview:LaunchPreview,templates:&[String],bound
             return Err(io::ErrorKind::Unsupported.into());
         }else{args.push(public);}
     }
-    Ok(AuthenticatedArguments{args})
+    Ok(AuthenticatedArguments{args:compose_process_arguments(preview.jvm,preview.main_class,args)})
 }
 
 impl PreparedVanilla{
@@ -484,6 +508,12 @@ mod tests{
     use super::*;
     fn profile()->EngineProfile{
         EngineProfile{schema:1,id:"nova-test".into(),engine:Engine::Java,minecraft:"1.21.11".into(),loader:"fabric".into()}
+    }
+    #[test] fn supervised_fixture_command_is_fixed_and_preserves_spaces(){
+        use std::ffi::OsString;
+        let args=supervised_fixture_arguments("nova smoke").unwrap();
+        assert_eq!(args,["-Xms64m","-Xmx128m","-cp",".","NovaLaunchProbe","nova smoke"].map(OsString::from).to_vec());
+        assert!(supervised_fixture_arguments("external command").is_err());
     }
     #[test] fn combined_arguments_do_not_reinterpret_public_paths(){
         use std::ffi::OsString;
