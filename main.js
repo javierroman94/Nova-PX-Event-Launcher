@@ -4166,6 +4166,17 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
       );
     }
 
+    // Experimental preflight only: trusted local build, explicit developer opt-in.
+    // Never expose a token or executable selection to the renderer.
+    if (!app.isPackaged && process.env.NOVA_NATIVE_DEV_PREFLIGHT === '1'
+        && session && session.mode === 'premium' && loaderType === 'vanilla'
+        && manifest.minecraftVersion === '1.21.11') {
+      const activeSession = session;
+      send('game:status', { text: 'Verificando acceso Java con Nova Native…' });
+      await require('./lib/native-access').verifyNativeAccess(activeSession);
+      if (session !== activeSession) throw new Error('La sesión cambió durante la verificación.');
+    }
+
     // Primero lo que puede fallar rápido: la contraseña (solo si falta instalar mods cifrados).
     const password = typeof opts.password === 'string' ? opts.password : '';
     // Cada evento vive en su propia carpeta: los mods de un evento no chocan con los de otro.
