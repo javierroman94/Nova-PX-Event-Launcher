@@ -56,16 +56,25 @@ struct Library{
     name:String,downloads:LibraryDownloads,#[serde(default)] rules:Vec<Rule>,
     #[serde(default)] natives:serde_json::Map<String,serde_json::Value>,
 }
+#[derive(Debug,Clone,Deserialize)]
+struct AssetDescriptor{
+    id:String,
+    #[serde(flatten)] artifact:Artifact,
+}
+fn asset_id_ok(id:&str)->bool{
+    !id.is_empty()&&id.len()<=32&&id.bytes().all(|b|b.is_ascii_digit())
+}
 #[derive(Deserialize)]
 struct Manifest{
     id:String,#[serde(rename="type")] kind:String,#[serde(rename="mainClass")] main_class:String,
     #[serde(rename="javaVersion")] java:JavaVersion,downloads:Downloads,libraries:Vec<Library>,
-    #[serde(rename="assetIndex")] asset_index:Artifact,
+    #[serde(rename="assetIndex")] asset_index:AssetDescriptor,
+    assets:String,
 }
 #[derive(Debug)]
 pub struct VanillaPlan{
     pub version:String,pub main_class:String,pub java_major:u8,
-    pub client:Artifact,pub libraries:Vec<Artifact>,pub asset_index:Artifact,
+    pub client:Artifact,pub libraries:Vec<Artifact>,asset_index:AssetDescriptor,
 }
 fn path_ok(path:&str)->bool{
     path.len()<=512&&path.split('/').count()<=16&&path.split('/').all(crate::artifact::safe_filename)
@@ -95,7 +104,7 @@ fn parse(bytes:&[u8],os:&str,arch:&str)->io::Result<VanillaPlan>{
     let m:Manifest=serde_json::from_slice(bytes).map_err(|_|invalid())?;
     if m.id!=VERSION||m.kind!="release"||m.java.major!=21||m.main_class!="net.minecraft.client.main.Main"
         ||m.libraries.len()>512||!artifact_ok(&m.downloads.client,"piston-data.mojang.com",512*1024*1024)
-        ||!artifact_ok(&m.asset_index,"piston-meta.mojang.com",LIMIT){return Err(invalid());}
+        ||!asset_descriptor_ok(&m.asset_index)||m.assets!=m.asset_index.id{return Err(invalid());}
     let mut seen=BTreeSet::new();
     let mut libraries=Vec::new();
     for l in m.libraries{
@@ -409,17 +418,23 @@ struct AssetIndex{
 /// Opaque verified index. Logical names are never used as filesystem paths.
 #[derive(Debug)]
 pub struct AssetPlan{
-    index:Artifact,
+    index:AssetDescriptor,
     objects:std::collections::BTreeMap<String,u64>,
     logical_count:usize,
 }
 impl AssetPlan{
+    pub fn id(&self)->&str{&self.index.id}
     pub fn logical_count(&self)->usize{self.logical_count}
     pub fn unique_count(&self)->usize{self.objects.len()}
 }
-fn parse_assets(index:&Artifact,bytes:&[u8])->io::Result<AssetPlan>{
-    if !artifact_ok(index,"piston-meta.mojang.com",LIMIT)
-        ||bytes.len() as u64!=index.size||digest(bytes)!=index.sha1{return Err(invalid());}
+fn asset_descriptor_ok(index:&AssetDescriptor)->bool{
+    let a=&index.artifact;
+    asset_id_ok(&index.id)&&artifact_ok(a,"piston-meta.mojang.com",LIMIT)&&a.path.is_none()
+        &&Url::parse(&a.url).is_ok_and(|u|u.path()==format!("/v1/packages/{}/{}.json",a.sha1,index.id))
+}
+fn parse_assets(index:&AssetDescriptor,bytes:&[u8])->io::Result<AssetPlan>{
+    if !asset_descriptor_ok(index)
+        ||bytes.len() as u64!=index.artifact.size||digest(bytes)!=index.artifact.sha1{return Err(invalid());}
     let parsed:AssetIndex=serde_json::from_slice(bytes).map_err(|_|invalid())?;
     if parsed.virtual_assets||parsed.map_to_resources||parsed.objects.is_empty()
         ||parsed.objects.len()>100000{return Err(invalid());}
@@ -441,8 +456,8 @@ fn parse_assets(index:&Artifact,bytes:&[u8])->io::Result<AssetPlan>{
 }
 /// Resolve the asset index from the verified official version metadata.
 pub fn resolve_assets(plan:&VanillaPlan)->io::Result<AssetPlan>{
-    if plan.version!=VERSION||!artifact_ok(&plan.asset_index,"piston-meta.mojang.com",LIMIT){return Err(invalid());}
-    let bytes=fetch(&client()?,&plan.asset_index.url,"piston-meta.mojang.com")?;
+    if plan.version!=VERSION||!asset_descriptor_ok(&plan.asset_index){return Err(invalid());}
+    let bytes=fetch(&client()?,&plan.asset_index.artifact.url,"piston-meta.mojang.com")?;
     parse_assets(&plan.asset_index,&bytes)
 }
 fn asset_artifact(hash:&str,size:u64)->io::Result<Artifact>{
@@ -497,13 +512,16 @@ pub fn cache_assets(plan:&AssetPlan,root:&std::path::Path,consent:bool)->io::Res
     let c=client()?;
     let entries:Vec<_>=plan.objects.iter().collect();
     for chunk in entries.chunks(ASSET_WORKERS){asset_batch(&c,&objects,chunk)?;}
-    // The index is published only after every referenced object is verified.
-    // Use its digest as the local filename until the official asset ID is wired.
-    let indexes=private_dir(&root.join("indexes"))?;
-    if indexes.parent()!=Some(root.as_path()){return Err(invalid());}
-    let dest=indexes.join(format!("{}.json",plan.index.sha1));
-    ensure_file(&c,&indexes,&plan.index,dest)?;
+    // Publish under the official identifier only after every object is verified.
+    publish_asset_index(&c,plan,&root)?;
     Ok(plan.unique_count())
+}
+fn publish_asset_index(c:&Client,plan:&AssetPlan,root:&std::path::Path)->io::Result<std::path::PathBuf>{
+    if !asset_descriptor_ok(&plan.index){return Err(invalid());}
+    let indexes=private_dir(&root.join("indexes"))?;
+    if indexes.parent()!=Some(root){return Err(invalid());}
+    let dest=indexes.join(format!("{}.json",plan.id()));
+    ensure_file(c,&indexes,&plan.index.artifact,dest).map(|(path,_)|path)
 }
 /// Real index verification and eight small concurrent asset downloads,
 /// reuse of all eight, and repair of one.
@@ -529,6 +547,12 @@ pub fn smoke_assets(root:&std::path::Path)->io::Result<(usize,usize)>{
     std::fs::write(&p,b"corrupt")?;
     if ensure_asset(&c,&objects,hash,*size)?.1!=CacheResult::Downloaded
         ||!matches_artifact(&p,&asset_artifact(hash,*size)?)?{return Err(invalid());}
+    // The temporary smoke tree is not a complete installation. Exercise
+    // index publication separately without marking the asset set complete.
+    let index=publish_asset_index(&c,&plan,&root)?;
+    if index.file_name().and_then(|n|n.to_str())!=Some(format!("{}.json",plan.id()).as_str())
+        ||!matches_artifact(&index,&plan.index.artifact)?{return Err(invalid());}
+    println!("NOVA_MOJANG_ASSET_ID PASS id={}",plan.id());
     Ok((plan.logical_count(),plan.unique_count()))
 }
 
@@ -573,16 +597,38 @@ mod tests{
         let size=1u64;
         assert!(asset_batch(&c,root.path(),&vec![(&hash,&size);ASSET_WORKERS+1]).is_err());
     }
+    fn fixture_index(bytes:&[u8])->AssetDescriptor{
+        let hash=digest(bytes);
+        AssetDescriptor{id:"42".into(),artifact:Artifact{
+            url:format!("https://piston-meta.mojang.com/v1/packages/{hash}/42.json"),
+            sha1:hash,size:bytes.len() as u64,path:None}}
+    }
+    #[test] fn asset_identifier_is_bound_to_official_url(){
+        let good=fixture_index(b"abc");
+        assert!(asset_descriptor_ok(&good));
+        for id in ["","../42","C:42","42.json","CON","a/b","42\\x"]{
+            let mut bad=good.clone();
+            bad.id=id.into();
+            assert!(!asset_descriptor_ok(&bad));
+        }
+        let mut mismatch=good.clone();
+        mismatch.id="43".into();
+        assert!(!asset_descriptor_ok(&mismatch));
+        let mut wrong=good.clone();
+        wrong.artifact.url=wrong.artifact.url.replace(&wrong.artifact.sha1,&"0".repeat(40));
+        assert!(!asset_descriptor_ok(&wrong));
+    }
     #[test] fn asset_index_integrity_and_deduplication(){
         let hash=digest(b"abc");
         let bytes=format!(r#"{{"objects":{{"a/b":{{"hash":"{hash}","size":3}},"c/d":{{"hash":"{hash}","size":3}}}}}}"#);
-        let mut index=Artifact{url:"https://piston-meta.mojang.com/v1/packages/index.json".into(),sha1:digest(bytes.as_bytes()),size:bytes.len() as u64,path:None};
+        let mut index=fixture_index(bytes.as_bytes());
         let plan=parse_assets(&index,bytes.as_bytes()).unwrap();
         assert_eq!((plan.logical_count(),plan.unique_count()),(2,1));
+        assert_eq!(plan.id(),"42");
         assert_eq!(asset_artifact(&hash,3).unwrap().url,format!("https://resources.download.minecraft.net/{}/{hash}",&hash[..2]));
         assert!(asset_artifact("../bad",3).is_err());
         assert_eq!(cache_assets(&plan,std::path::Path::new("missing"),false).unwrap_err().kind(),io::ErrorKind::PermissionDenied);
-        index.sha1="0".repeat(40);
+        index.artifact.sha1="0".repeat(40);
         assert!(parse_assets(&index,bytes.as_bytes()).is_err());
     }
     #[test] fn asset_index_rejects_unsafe_names_and_conflicting_sizes(){
@@ -592,7 +638,7 @@ mod tests{
             format!(r#"{{"objects":{{"a":{{"hash":"{hash}","size":3}},"b":{{"hash":"{hash}","size":4}}}}}}"#),
             format!(r#"{{"virtual":true,"objects":{{"a":{{"hash":"{hash}","size":3}}}}}}"#),
         ]{
-            let index=Artifact{url:"https://piston-meta.mojang.com/index.json".into(),sha1:digest(bytes.as_bytes()),size:bytes.len() as u64,path:None};
+            let index=fixture_index(bytes.as_bytes());
             assert!(parse_assets(&index,bytes.as_bytes()).is_err());
         }
     }
@@ -634,7 +680,7 @@ mod tests{
     }
     #[test] fn client_download_requires_consent_before_io(){
         let a=Artifact{url:"invalid".into(),sha1:String::new(),size:0,path:None};
-        let plan=VanillaPlan{version:VERSION.into(),main_class:String::new(),java_major:21,client:a.clone(),libraries:vec![],asset_index:a};
+        let plan=VanillaPlan{version:VERSION.into(),main_class:String::new(),java_major:21,client:a.clone(),libraries:vec![],asset_index:AssetDescriptor{id:"1".into(),artifact:a}};
         let root=std::path::Path::new("not-existing");
         assert_eq!(cache_client(&plan,root,false).unwrap_err().kind(),io::ErrorKind::PermissionDenied);
         assert!(cache_client(&plan,root,true).is_err());
