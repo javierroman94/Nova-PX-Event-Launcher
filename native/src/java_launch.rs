@@ -96,6 +96,7 @@ fn compose_process_arguments(mut jvm:Vec<std::ffi::OsString>,main_class:&str,gam
 /// Execute a real JVM class under the managed supervisor with fixed arguments.
 /// No account data, Minecraft files, arbitrary classpath, or renderer input.
 pub fn smoke_class(root:&Path)->io::Result<()>{
+    smoke_official_templates()?;
     let workspace=tempfile::tempdir_in(root)?;
     let runtime_root=workspace.path().join("runtime");
     let instance=workspace.path().join("instance with spaces");
@@ -440,6 +441,43 @@ fn combine_authenticated_preview(preview:LaunchPreview,templates:&[String],bound
     Ok(AuthenticatedArguments{args:compose_process_arguments(preview.jvm,preview.main_class,args)})
 }
 
+/// Validate selected live official templates with non-secret sample values.
+/// No game files, account credentials or game execution are required.
+pub fn smoke_official_templates()->io::Result<()>{
+    use std::ffi::OsStr;
+    let plan=crate::mojang::resolve()?;
+    let (os,arch)=match (std::env::consts::OS,std::env::consts::ARCH){
+        ("windows","x86_64")=>("windows","x86_64"),
+        ("linux","x86_64")=>("linux","x86_64"),
+        ("macos","aarch64")=>("osx","arm64"),
+        _=>return Err(io::ErrorKind::Unsupported.into()),
+    };
+    let values=[
+        ("classpath",OsStr::new("fixture-classpath")),("version_name",OsStr::new("1.21.11")),
+        ("game_directory",OsStr::new("fixture instance")),("assets_root",OsStr::new("fixture assets")),
+        ("assets_index_name",OsStr::new("29")),("version_type",OsStr::new("release")),
+        ("launcher_name",OsStr::new("NovaPX")),("launcher_version",OsStr::new("2.0-preview")),
+        ("library_directory",OsStr::new("fixture libraries")),("natives_directory",OsStr::new("fixture natives")),
+        ("classpath_separator",OsStr::new(if cfg!(windows){";"}else{":"})),
+        ("resolution_width",OsStr::new("1280")),("resolution_height",OsStr::new("720")),
+    ];
+    for custom in [false,true]{
+        let (jvm,game)=plan.argument_templates().select(os,arch,custom)?;
+        for arg in &jvm{substitute_public_template(arg,&values,false)?;}
+        for arg in &game{substitute_public_template(arg,&values,true)?;}
+        for (flag,placeholder) in [("--username","${auth_player_name}"),("--uuid","${auth_uuid}"),("--accessToken","${auth_access_token}")]{
+            if game.windows(2).filter(|pair|pair[0]==flag&&pair[1]==placeholder).count()!=1{
+                return Err(io::Error::other("Official account argument layout changed"));
+            }
+        }
+        if game.iter().any(|a|a=="--width")!=custom||game.iter().any(|a|a=="--height")!=custom{
+            return Err(io::Error::other("Official resolution argument layout changed"));
+        }
+    }
+    println!("NOVA_MOJANG_ARGUMENTS PASS");
+    Ok(())
+}
+
 impl PreparedVanilla{
     /// Selected official manifest templates, still unsubstituted and non-executable.
     /// No authentication values are accepted or stored.
@@ -450,7 +488,7 @@ impl PreparedVanilla{
             "macos"=>"osx",
             _=>return Err(io::ErrorKind::Unsupported.into()),
         };
-        self.argument_templates.select(os,std::env::consts::ARCH,custom_resolution)
+        self.argument_templates.select(os,if std::env::consts::ARCH=="aarch64"{"arm64"}else{std::env::consts::ARCH},custom_resolution)
     }
     /// Resolve public values from the verified workspace, leaving account
     /// placeholders unresolved. Never use this preview as a process command.
