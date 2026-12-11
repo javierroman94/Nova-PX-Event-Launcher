@@ -149,7 +149,11 @@ mod tests {
         use std::{net::{TcpListener,TcpStream},io::{Read,Write}};
         use sha2::{Digest,Sha256};
         fn request(stream:&mut TcpStream)->String {
+            // Accepted sockets may inherit O_NONBLOCK on Darwin when the
+            // listener is nonblocking. A read timeout does not clear that flag.
+            stream.set_nonblocking(false).unwrap();
             stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            stream.set_write_timeout(Some(Duration::from_secs(5))).unwrap();
             let mut bytes=Vec::new();
             while !bytes.ends_with(b"\r\n\r\n") && bytes.len()<8192 {
                 let mut b=[0];stream.read_exact(&mut b).unwrap();bytes.push(b[0]);
