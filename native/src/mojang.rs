@@ -271,13 +271,15 @@ fn native_classifier(path:&str)->Option<&str>{
     let (_,tail)=file.rsplit_once("-natives-")?;
     tail.strip_suffix(".jar")
 }
-// Mojang includes supplemental FreeType distributions alongside the host
-// classifier. They are archive-checked but are not counted as host natives.
-// LWJGL chooses the appropriate resource at runtime.
+// Mojang selects native JARs by manifest rules, which can include several
+// CPU architectures for the same OS. Keep supplemental archives on the
+// classpath; LWJGL resolves architecture-specific resources itself.
+// Only the known same-OS classifiers and the explicit FreeType patch qualify.
 fn supplemental_native(module:&str,host:&str,classifier:&str)->bool{
-    module=="lwjgl-freetype" && matches!((host,classifier),
+    matches!((host,classifier),
         ("windows","windows-arm64")|("windows","windows-x86")|
-        ("macos-arm64","macos-patch")|("macos-arm64","macos"))
+        ("macos-arm64","macos")|("linux","linux-arm64")|("linux","linux-arm32"))
+        || (module=="lwjgl-freetype"&&host=="macos-arm64"&&classifier=="macos-patch")
 }
 fn native_platform()->io::Result<(&'static str,&'static str)>{
     match (std::env::consts::OS,std::env::consts::ARCH){
@@ -330,6 +332,7 @@ pub fn validate_natives(plan:&VanillaPlan,root:&std::path::Path)->io::Result<(us
     let root=std::fs::canonicalize(root)?;
     let (classifier,extension)=native_platform()?;
     let mut modules=BTreeSet::new();
+    let mut classifiers=BTreeSet::new();
     let mut jars=0;
     let mut binaries=0;
     for a in &plan.libraries{
@@ -341,6 +344,7 @@ pub fn validate_natives(plan:&VanillaPlan,root:&std::path::Path)->io::Result<(us
         if (native!=classifier&&!supplemental)||!path_ok(p)||!artifact_ok(a,"libraries.minecraft.net",FILE_LIMIT){
             return Err(io::Error::new(io::ErrorKind::InvalidData,format!("LWJGL classifier: {p}; expected {classifier}")));
         }
+        if !classifiers.insert((module,native)){return Err(invalid());}
         if !supplemental&&!modules.insert(module){return Err(invalid());}
         let file=root.join(format!("{}.jar",a.sha1));
         if !matches_artifact(&file,a)?{return Err(invalid());}
@@ -361,10 +365,14 @@ pub fn validate_natives(plan:&VanillaPlan,root:&std::path::Path)->io::Result<(us
 #[cfg(test)]
 mod tests{
     use super::*;
-    #[test] fn supplemental_freetype_classifiers_are_scoped(){
+    #[test] fn supplemental_classifiers_are_scoped_to_os(){
         assert!(supplemental_native("lwjgl-freetype","windows","windows-arm64"));
         assert!(supplemental_native("lwjgl-freetype","macos-arm64","macos-patch"));
-        assert!(!supplemental_native("lwjgl-glfw","windows","windows-arm64"));
+        assert!(supplemental_native("lwjgl-glfw","windows","windows-arm64"));
+        assert!(supplemental_native("lwjgl-glfw","macos-arm64","macos"));
+        assert!(!supplemental_native("lwjgl-glfw","macos-arm64","macos-patch"));
+        assert!(!supplemental_native("lwjgl-opengl","windows","macos"));
+        assert!(!supplemental_native("lwjgl-glfw","windows","windows"));
         assert!(!supplemental_native("lwjgl-freetype","linux","windows-arm64"));
         assert!(!supplemental_native("lwjgl-freetype","windows","unknown"));
     }
