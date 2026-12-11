@@ -191,6 +191,9 @@ fn ensure_library(c:&Client,dir:&std::path::Path,a:&Artifact)->io::Result<(std::
 }
 fn ensure_jar(c:&Client,dir:&std::path::Path,a:&Artifact)->io::Result<(std::path::PathBuf,CacheResult)>{
     let dest=dir.join(format!("{}.jar",a.sha1));
+    ensure_file(c,dir,a,dest)
+}
+fn ensure_file(c:&Client,dir:&std::path::Path,a:&Artifact,dest:std::path::PathBuf)->io::Result<(std::path::PathBuf,CacheResult)>{
     if matches_artifact(&dest,a)?{return Ok((dest,CacheResult::Reused));}
     let response=c.get(&a.url).header(reqwest::header::ACCEPT_ENCODING,"identity").send()
         .map_err(|_|io::Error::other("Mojang library request"))?;
@@ -362,9 +365,137 @@ pub fn validate_natives(plan:&VanillaPlan,root:&std::path::Path)->io::Result<(us
     Ok((jars,binaries))
 }
 
+
+const ASSET_HOST:&str="resources.download.minecraft.net";
+const ASSET_MAX:u64=64*1024*1024;
+#[derive(Debug,Deserialize)]
+struct AssetObject{hash:String,size:u64}
+#[derive(Deserialize)]
+struct AssetIndex{
+    objects:std::collections::BTreeMap<String,AssetObject>,
+    #[serde(default,rename="virtual")] virtual_assets:bool,
+    #[serde(default)] map_to_resources:bool,
+}
+/// Opaque verified index. Logical names are never used as filesystem paths.
+#[derive(Debug)]
+pub struct AssetPlan{
+    index:Artifact,
+    objects:std::collections::BTreeMap<String,u64>,
+    logical_count:usize,
+}
+impl AssetPlan{
+    pub fn logical_count(&self)->usize{self.logical_count}
+    pub fn unique_count(&self)->usize{self.objects.len()}
+}
+fn parse_assets(index:&Artifact,bytes:&[u8])->io::Result<AssetPlan>{
+    if !artifact_ok(index,"piston-meta.mojang.com",LIMIT)
+        ||bytes.len() as u64!=index.size||digest(bytes)!=index.sha1{return Err(invalid());}
+    let parsed:AssetIndex=serde_json::from_slice(bytes).map_err(|_|invalid())?;
+    if parsed.virtual_assets||parsed.map_to_resources||parsed.objects.is_empty()
+        ||parsed.objects.len()>100000{return Err(invalid());}
+    let logical_count=parsed.objects.len();
+    let mut objects=std::collections::BTreeMap::new();
+    let mut total=0u64;
+    for (name,a) in parsed.objects{
+        if name.len()>512||name.contains('\\')||name.contains(':')
+            ||name.split('/').any(|p|p.is_empty()||p=="."||p==".."||p.chars().any(char::is_control))
+            ||!sha1(&a.hash)||a.size>ASSET_MAX{return Err(invalid());}
+        match objects.insert(a.hash,a.size){
+            Some(old) if old!=a.size=>return Err(invalid()),
+            Some(_)=>{},
+            None=>{total=total.checked_add(a.size).ok_or_else(invalid)?;},
+        }
+        if total>4*1024*1024*1024{return Err(invalid());}
+    }
+    Ok(AssetPlan{index:index.clone(),objects,logical_count})
+}
+/// Resolve the asset index from the verified official version metadata.
+pub fn resolve_assets(plan:&VanillaPlan)->io::Result<AssetPlan>{
+    if plan.version!=VERSION||!artifact_ok(&plan.asset_index,"piston-meta.mojang.com",LIMIT){return Err(invalid());}
+    let bytes=fetch(&client()?,&plan.asset_index.url,"piston-meta.mojang.com")?;
+    parse_assets(&plan.asset_index,&bytes)
+}
+fn asset_artifact(hash:&str,size:u64)->io::Result<Artifact>{
+    if !sha1(hash)||size>ASSET_MAX{return Err(invalid());}
+    Ok(Artifact{url:format!("https://{ASSET_HOST}/{}/{hash}",&hash[..2]),sha1:hash.into(),size,path:None})
+}
+fn private_dir(path:&std::path::Path)->io::Result<std::path::PathBuf>{
+    match std::fs::create_dir(path){
+        Ok(())=>{},
+        Err(e) if e.kind()==io::ErrorKind::AlreadyExists=>{},
+        Err(e)=>return Err(e),
+    }
+    if !std::fs::symlink_metadata(path)?.is_dir(){return Err(invalid());}
+    Ok(std::fs::canonicalize(path)?)
+}
+fn ensure_asset(c:&Client,objects:&std::path::Path,hash:&str,size:u64)->io::Result<(std::path::PathBuf,CacheResult)>{
+    let a=asset_artifact(hash,size)?;
+    let dir=private_dir(&objects.join(&hash[..2]))?;
+    if dir.parent()!=Some(objects){return Err(invalid());}
+    let dest=dir.join(hash);
+    ensure_file(c,&dir,&a,dest)
+}
+/// Populate the standard hash-addressed objects tree in an existing private,
+/// exclusively controlled local directory. No entitlement or game launch.
+/// Explicit consent is required for the full resource download.
+pub fn cache_assets(plan:&AssetPlan,root:&std::path::Path,consent:bool)->io::Result<usize>{
+    if !consent{return Err(io::ErrorKind::PermissionDenied.into());}
+    if !root.is_absolute()||!std::fs::symlink_metadata(root)?.is_dir(){return Err(invalid());}
+    let root=std::fs::canonicalize(root)?;
+    let objects=private_dir(&root.join("objects"))?;
+    if objects.parent()!=Some(root.as_path()){return Err(invalid());}
+    let c=client()?;
+    for (hash,size) in &plan.objects{ensure_asset(&c,&objects,hash,*size)?;}
+    // The index is published only after every referenced object is verified.
+    // Use its digest as the local filename until the official asset ID is wired.
+    let indexes=private_dir(&root.join("indexes"))?;
+    if indexes.parent()!=Some(root.as_path()){return Err(invalid());}
+    let dest=indexes.join(format!("{}.json",plan.index.sha1));
+    ensure_file(&c,&indexes,&plan.index,dest)?;
+    Ok(plan.unique_count())
+}
+/// Real index verification and one small asset download/reuse/repair.
+/// Temporary data only; no CI artifact uploads or game execution.
+pub fn smoke_assets(root:&std::path::Path)->io::Result<(usize,usize)>{
+    let root=std::fs::canonicalize(root)?;
+    let plan=resolve_assets(&resolve()?)?;
+    let objects=private_dir(&root.join("objects"))?;
+    let (hash,size)=plan.objects.iter().filter(|(_,s)|**s>0).min_by_key(|(_,s)|**s).ok_or_else(invalid)?;
+    let c=client()?;
+    let (p,first)=ensure_asset(&c,&objects,hash,*size)?;
+    if first!=CacheResult::Downloaded||ensure_asset(&c,&objects,hash,*size)?.1!=CacheResult::Reused{return Err(invalid());}
+    std::fs::write(&p,b"corrupt")?;
+    if ensure_asset(&c,&objects,hash,*size)?.1!=CacheResult::Downloaded
+        ||!matches_artifact(&p,&asset_artifact(hash,*size)?)?{return Err(invalid());}
+    Ok((plan.logical_count(),plan.unique_count()))
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test] fn asset_index_integrity_and_deduplication(){
+        let hash=digest(b"abc");
+        let bytes=format!(r#"{{"objects":{{"a/b":{{"hash":"{hash}","size":3}},"c/d":{{"hash":"{hash}","size":3}}}}}}"#);
+        let mut index=Artifact{url:"https://piston-meta.mojang.com/v1/packages/index.json".into(),sha1:digest(bytes.as_bytes()),size:bytes.len() as u64,path:None};
+        let plan=parse_assets(&index,bytes.as_bytes()).unwrap();
+        assert_eq!((plan.logical_count(),plan.unique_count()),(2,1));
+        assert_eq!(asset_artifact(&hash,3).unwrap().url,format!("https://resources.download.minecraft.net/{}/{hash}",&hash[..2]));
+        assert!(asset_artifact("../bad",3).is_err());
+        assert_eq!(cache_assets(&plan,std::path::Path::new("missing"),false).unwrap_err().kind(),io::ErrorKind::PermissionDenied);
+        index.sha1="0".repeat(40);
+        assert!(parse_assets(&index,bytes.as_bytes()).is_err());
+    }
+    #[test] fn asset_index_rejects_unsafe_names_and_conflicting_sizes(){
+        let hash=digest(b"abc");
+        for bytes in [
+            format!(r#"{{"objects":{{"../x":{{"hash":"{hash}","size":3}}}}}}"#),
+            format!(r#"{{"objects":{{"a":{{"hash":"{hash}","size":3}},"b":{{"hash":"{hash}","size":4}}}}}}"#),
+            format!(r#"{{"virtual":true,"objects":{{"a":{{"hash":"{hash}","size":3}}}}}}"#),
+        ]{
+            let index=Artifact{url:"https://piston-meta.mojang.com/index.json".into(),sha1:digest(bytes.as_bytes()),size:bytes.len() as u64,path:None};
+            assert!(parse_assets(&index,bytes.as_bytes()).is_err());
+        }
+    }
     #[test] fn supplemental_classifiers_are_scoped_to_os(){
         assert!(supplemental_native("lwjgl-freetype","windows","windows-arm64"));
         assert!(supplemental_native("lwjgl-freetype","macos-arm64","macos-patch"));
