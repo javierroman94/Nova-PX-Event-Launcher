@@ -329,6 +329,39 @@ fn verify_profile_response(body:&[u8],name:&str,uuid:&str)->io::Result<()>{
     Ok(())
 }
 
+/// Bounded, one-shot request from a trusted local parent via an anonymous pipe.
+/// The token is never returned or formatted. No executable path or command
+/// arguments are accepted. This is a preflight protocol, not a game launcher.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AccessRequest {
+    schema:u8,
+    name:String,
+    uuid:String,
+    access_token:String,
+}
+fn parse_access_request(reader:impl io::Read)->io::Result<AccessRequest>{
+    use std::io::Read;
+    const LIMIT:u64=32768;
+    let mut bytes=Vec::new();
+    reader.take(LIMIT+1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64>LIMIT{return Err(io::ErrorKind::InvalidData.into());}
+    let request:AccessRequest=serde_json::from_slice(&bytes).map_err(|_|io::ErrorKind::InvalidData)?;
+    if request.schema!=1{return Err(io::ErrorKind::Unsupported.into());}
+    validate_account_identity(&request.name,&request.uuid)?;
+    if request.access_token.is_empty()||request.access_token.len()>16384
+        ||!request.access_token.bytes().all(|b|(33..=126).contains(&b)){
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    Ok(request)
+}
+/// Experimental local preflight; call only from a trusted native parent.
+/// Network authorization is checked afresh, not cached as a launch grant.
+pub fn verify_access_pipe(reader:impl io::Read)->io::Result<()>{
+    let request=parse_access_request(reader)?;
+    verify_java_access(&request.access_token,&request.name,&request.uuid)
+}
+
 impl PreparedVanilla{
     /// Selected official manifest templates, still unsubstituted and non-executable.
     /// No authentication values are accepted or stored.
@@ -378,6 +411,16 @@ mod tests{
     use super::*;
     fn profile()->EngineProfile{
         EngineProfile{schema:1,id:"nova-test".into(),engine:Engine::Java,minecraft:"1.21.11".into(),loader:"fabric".into()}
+    }
+    #[test] fn access_pipe_rejects_unknown_fields_and_bad_protocol(){
+        let valid=br#"{"schema":1,"name":"Nova_Player","uuid":"0123456789abcdef0123456789abcdef","access_token":"fixture"}"#;
+        assert!(parse_access_request(&valid[..]).is_ok());
+        let extra=br#"{"schema":1,"name":"Nova_Player","uuid":"0123456789abcdef0123456789abcdef","access_token":"fixture","command":"anything"}"#;
+        assert!(parse_access_request(&extra[..]).is_err());
+        assert!(parse_access_request(&b"{}"[..]).is_err());
+        assert!(parse_access_request(&vec![b' ';32769][..]).is_err());
+        let bad=br#"{"schema":2,"name":"Nova_Player","uuid":"0123456789abcdef0123456789abcdef","access_token":"fixture"}"#;
+        assert!(parse_access_request(&bad[..]).is_err());
     }
     #[test] fn java_entitlements_fail_closed(){
         assert!(verify_entitlements_response(br#"{"items":[{"name":"game_minecraft"}]}"#).is_ok());
