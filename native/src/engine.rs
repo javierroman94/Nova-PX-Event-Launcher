@@ -114,6 +114,24 @@ mod tests {
         p.loader="fabric".into();
         assert_eq!(plan(&p,dir.path(),&[25],true),Err(PlanError::UnsupportedLoader));
     }
+    #[test] fn same_profile_id_cannot_fall_back_from_horizon_into_java(){
+        let dir=tempfile::tempdir().unwrap();
+        let root=dir.path().canonicalize().unwrap();
+        let java=profile();
+        let java_plan=plan(&java,&root,&[21,25],false).unwrap();
+        std::fs::create_dir_all(&java_plan.instance).unwrap();
+        let marker=java_plan.instance.join("java-only.txt");
+        std::fs::write(&marker,b"java state").unwrap();
+        let horizon=EngineProfile{engine:Engine::Horizon,minecraft:"26.3".into(),loader:"vanilla".into(),..java.clone()};
+        assert_eq!(plan(&horizon,&root,&[21,25],false),Err(PlanError::ExperimentalConsentRequired));
+        assert_eq!(plan(&horizon,&root,&[21,25],true),Err(PlanError::NativeRuntimeUnverified));
+        assert_eq!(std::fs::read(&marker).unwrap(),b"java state");
+        assert!(!root.join("instances/horizon").exists());
+        let second=EngineProfile{id:"pvp-02".into(),..java};
+        let second_plan=plan(&second,&root,&[21,25],false).unwrap();
+        assert_ne!(second_plan.instance,java_plan.instance);
+        assert!(!second_plan.instance.exists());
+    }
     #[test] fn rejects_paths_and_executable_overrides(){
         let dir=tempfile::tempdir().unwrap();
         let mut p=profile();
