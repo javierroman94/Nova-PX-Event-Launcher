@@ -80,6 +80,21 @@ pub fn install(archive:&Path,root:&Path,consent:bool)->io::Result<std::path::Pat
     fs::rename(stage.path(),&dest)?;
     Ok(dest)
 }
+// Resolve only the two expected executables inside the verified package.
+// Reject symlinks and alternate executable names before the process probe.
+fn probe_executable(folder:&Path,name:&str)->io::Result<std::path::PathBuf>{
+    if !matches!(name,"horizon-client"|"horizon-client.exe"|"horizon-prepare"|"horizon-prepare.exe"){
+        return Err(invalid());
+    }
+    let base=std::fs::canonicalize(folder)?;
+    if !std::fs::symlink_metadata(folder)?.is_dir(){return Err(invalid());}
+    let path=base.join(name);
+    if !std::fs::symlink_metadata(&path)?.is_file(){return Err(invalid());}
+    let resolved=std::fs::canonicalize(&path)?;
+    if resolved!=path||resolved.parent()!=Some(base.as_path()){return Err(invalid());}
+    Ok(resolved)
+}
+
 /// Probe the official client in a fresh private installation, never a path
 /// provided by an imported profile. No world, account or asset preparation.
 pub fn smoke_client(archive:&Path,root:&Path,consent:bool)->io::Result<()>{
@@ -94,13 +109,9 @@ pub fn smoke_client(archive:&Path,root:&Path,consent:bool)->io::Result<()>{
     let wrapper=a.name.strip_suffix(".tar.gz").or_else(||a.name.strip_suffix(".zip")).ok_or_else(invalid)?;
     let folder=installed.join(wrapper);
     if !std::fs::symlink_metadata(&folder)?.is_dir(){return Err(invalid());}
-    let exe=folder.join(if cfg!(windows){"horizon-client.exe"}else{"horizon-client"});
-    let executable=std::fs::canonicalize(&exe)?;
-    if !executable.starts_with(std::fs::canonicalize(&folder)?)||!std::fs::symlink_metadata(&exe)?.is_file(){return Err(invalid());}
+    let executable=probe_executable(&folder,if cfg!(windows){"horizon-client.exe"}else{"horizon-client"})?;
     // The official preparer must also start before the resource workflow is enabled.
-    let prepare=folder.join(if cfg!(windows){"horizon-prepare.exe"}else{"horizon-prepare"});
-    let prepared_exe=std::fs::canonicalize(&prepare)?;
-    if !prepared_exe.starts_with(std::fs::canonicalize(&folder)?)||!std::fs::symlink_metadata(&prepare)?.is_file(){return Err(invalid());}
+    let prepared_exe=probe_executable(&folder,if cfg!(windows){"horizon-prepare.exe"}else{"horizon-prepare"})?;
     if !std::fs::symlink_metadata(folder.join("research-lock.json"))?.is_file(){return Err(invalid());}
     let exporters=folder.join("exporters");
     if !std::fs::symlink_metadata(&exporters)?.is_dir()||!std::fs::symlink_metadata(exporters.join("manifest.json"))?.is_file(){return Err(invalid());}
@@ -114,6 +125,28 @@ pub fn smoke_client(archive:&Path,root:&Path,consent:bool)->io::Result<()>{
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test] fn probe_accepts_only_expected_regular_files(){
+        let dir=tempfile::tempdir().unwrap();
+        let root=dir.path().canonicalize().unwrap();
+        let name=if cfg!(windows){"horizon-client.exe"}else{"horizon-client"};
+        let file=root.join(name);
+        assert!(probe_executable(&root,name).is_err());
+        std::fs::write(&file,b"fixture").unwrap();
+        assert_eq!(probe_executable(&root,name).unwrap(),file);
+        assert!(probe_executable(&root,"../other").is_err());
+        assert!(probe_executable(&root,"other").is_err());
+        std::fs::remove_file(&file).unwrap();
+        std::fs::create_dir(&file).unwrap();
+        assert!(probe_executable(&root,name).is_err());
+        #[cfg(unix)]
+        {
+            std::fs::remove_dir(&file).unwrap();
+            let target=root.join("other");
+            std::fs::write(&target,b"fixture").unwrap();
+            std::os::unix::fs::symlink(&target,&file).unwrap();
+            assert!(probe_executable(&root,name).is_err());
+        }
+    }
     #[test] fn only_pinned_client_platforms(){
         for (os,arch) in [("windows","x86_64"),("linux","x86_64"),("macos","aarch64")]{
             let a=asset_for(os,arch).unwrap();
