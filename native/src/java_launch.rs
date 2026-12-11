@@ -271,6 +271,53 @@ pub fn verify_minecraft_profile(token:&str,name:&str,uuid:&str)->io::Result<()>{
     verify_profile_response(&body,name,uuid)
 }
 
+/// Conservative entitlement preflight for the native experimental launcher.
+/// Requires a recognized Java entitlement and a matching official profile.
+/// This does not establish perpetual ownership or support every subscription
+/// entitlement variant. No token is persisted or returned to the caller.
+pub fn verify_java_access(token:&str,name:&str,uuid:&str)->io::Result<()>{
+    use std::io::Read;
+    validate_account_identity(name,uuid)?;
+    if token.is_empty()||token.len()>16384||!token.bytes().all(|b|(33..=126).contains(&b)){
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let client=reqwest::blocking::Client::builder()
+        .https_only(true).no_proxy().redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(30))
+        .build().map_err(|_|io::Error::other("Minecraft entitlement client unavailable"))?;
+    let response=client.get("https://api.minecraftservices.com/entitlements/mcstore")
+        .bearer_auth(token).header(reqwest::header::ACCEPT_ENCODING,"identity")
+        .send().map_err(|_|io::Error::other("Minecraft entitlement request failed"))?;
+    match response.status().as_u16(){
+        200=>{},
+        401|403|404=>return Err(io::ErrorKind::PermissionDenied.into()),
+        _=>return Err(io::Error::other("Minecraft entitlement service unavailable")),
+    }
+    const LIMIT:u64=256*1024;
+    if response.content_length().is_some_and(|n|n>LIMIT)
+        ||response.headers().get(reqwest::header::CONTENT_ENCODING).is_some_and(|v|v.as_bytes()!=b"identity"){
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let mut body=Vec::new();
+    response.take(LIMIT+1).read_to_end(&mut body).map_err(|_|io::Error::other("Minecraft entitlement response failed"))?;
+    if body.len() as u64>LIMIT{return Err(io::ErrorKind::InvalidData.into());}
+    verify_entitlements_response(&body)?;
+    verify_minecraft_profile(token,name,uuid)
+}
+
+fn verify_entitlements_response(body:&[u8])->io::Result<()>{
+    #[derive(serde::Deserialize)]
+    struct Item{name:String}
+    #[derive(serde::Deserialize)]
+    struct Entitlements{items:Vec<Item>}
+    let data:Entitlements=serde_json::from_slice(body).map_err(|_|io::ErrorKind::InvalidData)?;
+    if data.items.len()>1024{return Err(io::ErrorKind::InvalidData.into());}
+    if !data.items.iter().any(|item|matches!(item.name.as_str(),"game_minecraft"|"product_minecraft")){
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    Ok(())
+}
+
 fn verify_profile_response(body:&[u8],name:&str,uuid:&str)->io::Result<()>{
     #[derive(serde::Deserialize)]
     struct Profile{ id:String, name:String }
@@ -331,6 +378,15 @@ mod tests{
     use super::*;
     fn profile()->EngineProfile{
         EngineProfile{schema:1,id:"nova-test".into(),engine:Engine::Java,minecraft:"1.21.11".into(),loader:"fabric".into()}
+    }
+    #[test] fn java_entitlements_fail_closed(){
+        assert!(verify_entitlements_response(br#"{"items":[{"name":"game_minecraft"}]}"#).is_ok());
+        assert!(verify_entitlements_response(br#"{"items":[{"name":"product_minecraft"}]}"#).is_ok());
+        assert_eq!(verify_entitlements_response(br#"{"items":[]}"#).unwrap_err().kind(),io::ErrorKind::PermissionDenied);
+        assert!(verify_entitlements_response(br#"{"items":[{"name":"unrelated"}]}"#).is_err());
+        assert!(verify_entitlements_response(br#"{"items":[{}]}"#).is_err());
+        assert!(verify_entitlements_response(b"{}").is_err());
+        assert!(verify_java_access("", "Nova_Player","0123456789abcdef0123456789abcdef").is_err());
     }
     #[test] fn minecraft_profile_must_match_authenticated_identity(){
         let id="0123456789abcdef0123456789abcdef";
