@@ -271,6 +271,14 @@ fn native_classifier(path:&str)->Option<&str>{
     let (_,tail)=file.rsplit_once("-natives-")?;
     tail.strip_suffix(".jar")
 }
+// Mojang includes supplemental FreeType distributions alongside the host
+// classifier. They are archive-checked but are not counted as host natives.
+// LWJGL chooses the appropriate resource at runtime.
+fn supplemental_native(module:&str,host:&str,classifier:&str)->bool{
+    module=="lwjgl-freetype" && matches!((host,classifier),
+        ("windows","windows-arm64")|("windows","windows-x86")|
+        ("macos-arm64","macos-patch")|("macos-arm64","macos"))
+}
 fn native_platform()->io::Result<(&'static str,&'static str)>{
     match (std::env::consts::OS,std::env::consts::ARCH){
         ("windows","x86_64")=>Ok(("windows","dll")),
@@ -328,15 +336,21 @@ pub fn validate_natives(plan:&VanillaPlan,root:&std::path::Path)->io::Result<(us
         let p=a.path.as_deref().ok_or_else(invalid)?;
         if !p.starts_with("org/lwjgl/"){continue;}
         let Some(native)=native_classifier(p) else{continue};
-        if native!=classifier||!path_ok(p)||!artifact_ok(a,"libraries.minecraft.net",FILE_LIMIT){
+        let module=p.split('/').nth(2).ok_or_else(invalid)?;
+        let supplemental=supplemental_native(module,classifier,native);
+        if (native!=classifier&&!supplemental)||!path_ok(p)||!artifact_ok(a,"libraries.minecraft.net",FILE_LIMIT){
             return Err(io::Error::new(io::ErrorKind::InvalidData,format!("LWJGL classifier: {p}; expected {classifier}")));
         }
-        let module=p.split('/').nth(2).ok_or_else(invalid)?;
-        if !modules.insert(module){return Err(invalid());}
+        if !supplemental&&!modules.insert(module){return Err(invalid());}
         let file=root.join(format!("{}.jar",a.sha1));
         if !matches_artifact(&file,a)?{return Err(invalid());}
-        binaries+=inspect_native(&file,extension).map_err(|e|io::Error::new(e.kind(),format!("LWJGL archive {p}: {e}")))?;
-        jars+=1;
+        let count=inspect_native(&file,extension).map_err(|e|io::Error::new(e.kind(),format!("LWJGL archive {p}: {e}")))?;
+        if supplemental{
+            println!("NOVA_MOJANG_NATIVE_SUPPLEMENTAL module={module} classifier={native} binaries={count}");
+        }else{
+            binaries+=count;
+            jars+=1;
+        }
     }
     for required in ["lwjgl","lwjgl-glfw","lwjgl-opengl","lwjgl-openal","lwjgl-stb"]{
         if !modules.contains(required){return Err(io::Error::new(io::ErrorKind::InvalidData,format!("Missing native module: {required}")));}
@@ -347,6 +361,13 @@ pub fn validate_natives(plan:&VanillaPlan,root:&std::path::Path)->io::Result<(us
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test] fn supplemental_freetype_classifiers_are_scoped(){
+        assert!(supplemental_native("lwjgl-freetype","windows","windows-arm64"));
+        assert!(supplemental_native("lwjgl-freetype","macos-arm64","macos-patch"));
+        assert!(!supplemental_native("lwjgl-glfw","windows","windows-arm64"));
+        assert!(!supplemental_native("lwjgl-freetype","linux","windows-arm64"));
+        assert!(!supplemental_native("lwjgl-freetype","windows","unknown"));
+    }
     #[test] fn native_classifier_is_explicit(){
         assert_eq!(native_classifier("org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-macos-arm64.jar"),Some("macos-arm64"));
         assert_eq!(native_classifier("org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar"),None);
