@@ -113,6 +113,7 @@ pub struct PreparedVanilla {
     assets:PathBuf,
     asset_id:String,
     memory_mib:u32,
+    argument_templates:crate::mojang::ArgumentTemplates,
 }
 impl PreparedVanilla {
     pub fn workspace(&self)->&Path{&self.workspace}
@@ -164,8 +165,9 @@ pub fn prepare_vanilla(profile:&EngineProfile,root:&Path,memory_mib:u32,consent:
         return Err(io::ErrorKind::InvalidData.into());
     }
     let asset_id=asset_plan.id().to_owned();
+    let argument_templates=manifest.argument_templates().clone();
     let _retained=workspace.keep();
-    Ok(PreparedVanilla{workspace:base,instance,runtime,client,libraries,assets,asset_id,memory_mib})
+    Ok(PreparedVanilla{workspace:base,instance,runtime,client,libraries,assets,asset_id,memory_mib,argument_templates})
 }
 
 
@@ -197,6 +199,17 @@ fn preview_args(base:&Path,instance:&Path,assets:&Path,asset_id:&str,libraries:&
     Ok(LaunchPreview{jvm,game,main_class:"net.minecraft.client.main.Main"})
 }
 impl PreparedVanilla{
+    /// Selected official manifest templates, still unsubstituted and non-executable.
+    /// No authentication values are accepted or stored.
+    pub fn official_argument_templates(&self,custom_resolution:bool)->io::Result<(Vec<String>,Vec<String>)>{
+        let os=match std::env::consts::OS{
+            "windows"=>"windows",
+            "linux"=>"linux",
+            "macos"=>"osx",
+            _=>return Err(io::ErrorKind::Unsupported.into()),
+        };
+        self.argument_templates.select(os,std::env::consts::ARCH,custom_resolution)
+    }
     pub fn launch_preview(&self,resolution:Option<(u32,u32)>)->io::Result<LaunchPreview>{
         preview_args(&self.workspace,&self.instance,&self.assets,&self.asset_id,&self.libraries,&self.client,self.memory_mib,resolution)
     }
