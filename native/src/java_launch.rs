@@ -198,6 +198,29 @@ fn preview_args(base:&Path,instance:&Path,assets:&Path,asset_id:&str,libraries:&
     if let Some((w,h))=resolution{game.extend([OsString::from("--width"),w.to_string().into(),"--height".into(),h.to_string().into()]);}
     Ok(LaunchPreview{jvm,game,main_class:"net.minecraft.client.main.Main"})
 }
+// Resolve only known, non-secret placeholders. Account placeholders remain
+// literal in this non-executable preview; unknown placeholders fail closed.
+fn substitute_public_template(template:&str,values:&[(&str,&std::ffi::OsStr)],game:bool)->io::Result<std::ffi::OsString>{
+    use std::ffi::OsString;
+    let invalid=||io::Error::from(io::ErrorKind::InvalidData);
+    let mut out=OsString::new();
+    let mut rest=template;
+    while let Some(start)=rest.find("${"){
+        out.push(&rest[..start]);
+        let after=&rest[start+2..];
+        let end=after.find('}').ok_or_else(invalid)?;
+        let key=&after[..end];
+        if let Some((_,value))=values.iter().find(|(name,_)|*name==key){
+            out.push(value);
+        }else if game&&matches!(key,"auth_player_name"|"auth_uuid"|"auth_access_token"|"auth_xuid"|"clientid"|"user_type"|"auth_session"|"user_properties"){
+            out.push(&rest[start..start+2+end+1]);
+        }else{return Err(io::ErrorKind::Unsupported.into());}
+        rest=&after[end+1..];
+    }
+    out.push(rest);
+    Ok(out)
+}
+
 impl PreparedVanilla{
     /// Selected official manifest templates, still unsubstituted and non-executable.
     /// No authentication values are accepted or stored.
@@ -210,6 +233,33 @@ impl PreparedVanilla{
         };
         self.argument_templates.select(os,std::env::consts::ARCH,custom_resolution)
     }
+    /// Resolve public values from the verified workspace, leaving account
+    /// placeholders unresolved. Never use this preview as a process command.
+    pub fn official_launch_preview(&self,resolution:Option<(u32,u32)>)->io::Result<LaunchPreview>{
+        use std::ffi::{OsStr,OsString};
+        // Reuse validation of paths, memory, asset ID and resolution.
+        let checked=self.launch_preview(resolution)?;
+        let cp=checked.jvm.last().ok_or(io::ErrorKind::InvalidData)?;
+        let (width,height)=resolution.unwrap_or((0,0));
+        let width=width.to_string();
+        let height=height.to_string();
+        let library_dir=self.workspace.join("libraries");
+        let natives_dir=self.workspace.join("natives");
+        let values=[
+            ("classpath",cp.as_os_str()),("version_name",OsStr::new("1.21.11")),
+            ("game_directory",self.instance.as_os_str()),("assets_root",self.assets.as_os_str()),
+            ("assets_index_name",OsStr::new(&self.asset_id)),("version_type",OsStr::new("release")),
+            ("launcher_name",OsStr::new("NovaPX")),("launcher_version",OsStr::new("2.0-preview")),
+            ("library_directory",library_dir.as_os_str()),("natives_directory",natives_dir.as_os_str()),
+            ("classpath_separator",OsStr::new(if cfg!(windows){";"}else{":"})),
+            ("resolution_width",OsStr::new(&width)),("resolution_height",OsStr::new(&height)),
+        ];
+        let (jvm,game)=self.official_argument_templates(resolution.is_some())?;
+        let mut resolved_jvm=vec![OsString::from("-Xms512m"),OsString::from(format!("-Xmx{}m",self.memory_mib))];
+        for arg in jvm{resolved_jvm.push(substitute_public_template(&arg,&values,false)?);}
+        let resolved_game=game.iter().map(|arg|substitute_public_template(arg,&values,true)).collect::<io::Result<Vec<_>>>()?;
+        Ok(LaunchPreview{jvm:resolved_jvm,game:resolved_game,main_class:checked.main_class})
+    }
     pub fn launch_preview(&self,resolution:Option<(u32,u32)>)->io::Result<LaunchPreview>{
         preview_args(&self.workspace,&self.instance,&self.assets,&self.asset_id,&self.libraries,&self.client,self.memory_mib,resolution)
     }
@@ -220,6 +270,15 @@ mod tests{
     use super::*;
     fn profile()->EngineProfile{
         EngineProfile{schema:1,id:"nova-test".into(),engine:Engine::Java,minecraft:"1.21.11".into(),loader:"fabric".into()}
+    }
+    #[test] fn public_substitution_preserves_native_paths_and_rejects_unknowns(){
+        use std::ffi::{OsStr,OsString};
+        let values=[("game_directory",OsStr::new("folder with spaces"))];
+        assert_eq!(substitute_public_template("-Dpath=${game_directory}",&values,false).unwrap(),OsString::from("-Dpath=folder with spaces"));
+        assert_eq!(substitute_public_template("${auth_access_token}",&values,true).unwrap(),OsString::from("${auth_access_token}"));
+        assert!(substitute_public_template("${auth_access_token}",&values,false).is_err());
+        assert!(substitute_public_template("${unknown}",&values,true).is_err());
+        assert!(substitute_public_template("${game_directory",&values,true).is_err());
     }
     #[test] fn preview_keeps_paths_and_classpath_as_os_arguments(){
         let dir=tempfile::tempdir().unwrap();
