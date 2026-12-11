@@ -187,6 +187,9 @@ fn ensure_library(c:&Client,dir:&std::path::Path,a:&Artifact)->io::Result<(std::
         ||Url::parse(&a.url).map_err(|_|invalid())?.path()!=format!("/{p}"){
         return Err(invalid());
     }
+    ensure_jar(c,dir,a)
+}
+fn ensure_jar(c:&Client,dir:&std::path::Path,a:&Artifact)->io::Result<(std::path::PathBuf,CacheResult)>{
     let dest=dir.join(format!("{}.jar",a.sha1));
     if matches_artifact(&dest,a)?{return Ok((dest,CacheResult::Reused));}
     let response=c.get(&a.url).header(reqwest::header::ACCEPT_ENCODING,"identity").send()
@@ -228,9 +231,57 @@ pub fn smoke_cache(root:&std::path::Path)->io::Result<()>{
     Ok(())
 }
 
+
+fn client_artifact_ok(a:&Artifact)->bool{
+    artifact_ok(a,"piston-data.mojang.com",FILE_LIMIT)&&a.path.is_none()
+        &&Url::parse(&a.url).is_ok_and(|u|u.path()==format!("/v1/objects/{}/client.jar",a.sha1))
+}
+/// Official client download requires the local caller's explicit consent.
+/// This is not proof of entitlement; authentication and game execution remain separate.
+/// Never publish or redistribute the cached client.
+pub fn cache_client(plan:&VanillaPlan,root:&std::path::Path,consent:bool)->io::Result<std::path::PathBuf>{
+    if !consent{return Err(io::ErrorKind::PermissionDenied.into());}
+    if plan.version!=VERSION||!client_artifact_ok(&plan.client)
+        ||!root.is_absolute()||!std::fs::symlink_metadata(root)?.is_dir(){return Err(invalid());}
+    let root=std::fs::canonicalize(root)?;
+    ensure_jar(&client()?,&root,&plan.client).map(|(p,_)|p)
+}
+/// Exercise every platform-selected library in a disposable private cache.
+/// Check every resulting file again and require the second pass to reuse it.
+/// No Minecraft client or credentials in CI, no game execution or uploaded artifacts.
+pub fn smoke_full_libraries(root:&std::path::Path)->io::Result<usize>{
+    let root=std::fs::canonicalize(root)?;
+    let plan=resolve()?;
+    let paths=cache_libraries(&plan,&root)?;
+    if paths.len()!=plan.libraries.len(){return Err(invalid());}
+    let c=client()?;
+    for (a,p) in plan.libraries.iter().zip(&paths){
+        if !matches_artifact(p,a)?{return Err(invalid());}
+        let (again,status)=ensure_library(&c,&root,a)?;
+        if again!=*p||status!=CacheResult::Reused{return Err(invalid());}
+    }
+    Ok(paths.len())
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test] fn client_url_must_match_official_object_digest(){
+        let hash=digest(b"abc");
+        let mut a=Artifact{url:format!("https://piston-data.mojang.com/v1/objects/{hash}/client.jar"),sha1:hash,size:3,path:None};
+        assert!(client_artifact_ok(&a));
+        a.url=a.url.replace("client.jar","server.jar");
+        assert!(!client_artifact_ok(&a));
+        a.url=format!("https://piston-data.mojang.com/v1/objects/{}/client.jar","0".repeat(40));
+        assert!(!client_artifact_ok(&a));
+    }
+    #[test] fn client_download_requires_consent_before_io(){
+        let a=Artifact{url:"invalid".into(),sha1:String::new(),size:0,path:None};
+        let plan=VanillaPlan{version:VERSION.into(),main_class:String::new(),java_major:21,client:a.clone(),libraries:vec![],asset_index:a};
+        let root=std::path::Path::new("not-existing");
+        assert_eq!(cache_client(&plan,root,false).unwrap_err().kind(),io::ErrorKind::PermissionDenied);
+        assert!(cache_client(&plan,root,true).is_err());
+    }
     #[test] fn staged_library_checks_exact_size_and_digest(){
         let dir=tempfile::tempdir().unwrap();
         let a=Artifact{url:"https://libraries.minecraft.net/a.jar".into(),sha1:digest(b"abc"),size:3,path:Some("a.jar".into())};

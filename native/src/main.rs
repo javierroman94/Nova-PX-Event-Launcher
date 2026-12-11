@@ -34,6 +34,13 @@ fn main() {
             if let Err(e)=result{eprintln!("Java launch preflight: {e}");std::process::exit(1);}
             println!("NOVA_JAVA_LAUNCH_PREFLIGHT PASS");
         },
+        [_, command] if command == "smoke-mojang-libraries" => {
+            let result=tempfile::tempdir().and_then(|root|nova_native::mojang::smoke_full_libraries(root.path()));
+            match result{
+                Ok(count)=>println!("NOVA_MOJANG_LIBRARIES PASS count={count}"),
+                Err(e)=>{eprintln!("Mojang full libraries: {e}");std::process::exit(1);}
+            }
+        },
         [_, command] if command == "smoke-mojang-cache" => {
             let result=tempfile::tempdir().and_then(|root|nova_native::mojang::smoke_cache(root.path()));
             if let Err(e)=result{eprintln!("Mojang library cache: {e}");std::process::exit(1);}

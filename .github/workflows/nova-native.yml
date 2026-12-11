@@ -85,3 +85,8 @@ jobs:
         if: success() || failure()
         timeout-minutes: 5
         run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-mojang-cache
+
+      - name: Verify complete platform-selected Minecraft library cache
+        if: success() || failure()
+        timeout-minutes: 15
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-mojang-libraries
