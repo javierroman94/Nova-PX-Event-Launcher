@@ -260,12 +260,109 @@ pub fn smoke_full_libraries(root:&std::path::Path)->io::Result<usize>{
         let (again,status)=ensure_library(&c,&root,a)?;
         if again!=*p||status!=CacheResult::Reused{return Err(invalid());}
     }
+    let (jars,binaries)=validate_natives(&plan,&root)?;
+    println!("NOVA_MOJANG_NATIVES PASS jars={jars} binaries={binaries}");
     Ok(paths.len())
+}
+
+
+fn native_classifier(path:&str)->Option<&str>{
+    let file=path.rsplit('/').next()?;
+    let (_,tail)=file.rsplit_once("-natives-")?;
+    tail.strip_suffix(".jar")
+}
+fn native_platform()->io::Result<(&'static str,&'static str)>{
+    match (std::env::consts::OS,std::env::consts::ARCH){
+        ("windows","x86_64")=>Ok(("windows","dll")),
+        ("linux","x86_64")=>Ok(("linux","so")),
+        ("macos","aarch64")=>Ok(("macos-arm64","dylib")),
+        _=>Err(io::ErrorKind::Unsupported.into()),
+    }
+}
+/// Modern native JARs remain on the JVM classpath. Inspect archive names
+/// and binary magic, without extracting or executing any native code.
+fn inspect_native(path:&std::path::Path,extension:&str)->io::Result<usize>{
+    let mut zip=zip::ZipArchive::new(std::fs::File::open(path)?).map_err(|_|invalid())?;
+    if zip.len()>4096{return Err(invalid());}
+    let mut seen=BTreeSet::new();
+    let mut count=0usize;
+    let mut total=0u64;
+    for i in 0..zip.len(){
+        let mut e=zip.by_index(i).map_err(|_|invalid())?;
+        if e.enclosed_name().is_none(){return Err(invalid());}
+        let name=e.name().to_owned();
+        if name.contains('\\')||name.split('/').any(|v|v==".."||v=="."){return Err(invalid());}
+        if e.is_dir(){continue;}
+        let kind=e.unix_mode().unwrap_or(0)&0o170000;
+        if kind!=0&&kind!=0o100000{return Err(invalid());}
+        total=total.checked_add(e.size()).ok_or_else(invalid)?;
+        if total>256*1024*1024||!seen.insert(name.to_ascii_lowercase()){return Err(invalid());}
+        let filename=name.rsplit('/').next().ok_or_else(invalid)?;
+        if !filename.ends_with(&format!(".{extension}")){continue;}
+        if !crate::artifact::safe_filename(filename)||e.size()<4{return Err(invalid());}
+        let mut magic=[0u8;4];
+        e.read_exact(&mut magic)?;
+        let correct=match extension{
+            "dll"=>magic[..2]==[0x4d,0x5a],
+            "so"=>magic==[0x7f,b'E',b'L',b'F'],
+            "dylib"=>matches!(magic,[0xcf,0xfa,0xed,0xfe]|[0xfe,0xed,0xfa,0xcf]|[0xca,0xfe,0xba,0xbe]|[0xca,0xfe,0xba,0xbf]),
+            _=>false,
+        };
+        if !correct{return Err(invalid());}
+        count+=1;
+    }
+    if count==0{return Err(invalid());}
+    Ok(count)
+}
+/// Validate the complete selected LWJGL native set from the verified cache.
+/// Does not validate machine headers or dynamically load the libraries.
+pub fn validate_natives(plan:&VanillaPlan,root:&std::path::Path)->io::Result<(usize,usize)>{
+    if plan.version!=VERSION||plan.libraries.len()>512||!root.is_absolute()
+        ||!std::fs::symlink_metadata(root)?.is_dir(){return Err(invalid());}
+    let root=std::fs::canonicalize(root)?;
+    let (classifier,extension)=native_platform()?;
+    let mut modules=BTreeSet::new();
+    let mut jars=0;
+    let mut binaries=0;
+    for a in &plan.libraries{
+        let p=a.path.as_deref().ok_or_else(invalid)?;
+        if !p.starts_with("org/lwjgl/"){continue;}
+        let Some(native)=native_classifier(p) else{continue};
+        if native!=classifier||!path_ok(p)||!artifact_ok(a,"libraries.minecraft.net",FILE_LIMIT){
+            return Err(invalid());
+        }
+        let module=p.split('/').nth(2).ok_or_else(invalid)?;
+        if !modules.insert(module){return Err(invalid());}
+        let file=root.join(format!("{}.jar",a.sha1));
+        if !matches_artifact(&file,a)?{return Err(invalid());}
+        binaries+=inspect_native(&file,extension)?;
+        jars+=1;
+    }
+    for required in ["lwjgl","lwjgl-glfw","lwjgl-opengl","lwjgl-openal","lwjgl-stb"]{
+        if !modules.contains(required){return Err(invalid());}
+    }
+    Ok((jars,binaries))
 }
 
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test] fn native_classifier_is_explicit(){
+        assert_eq!(native_classifier("org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-macos-arm64.jar"),Some("macos-arm64"));
+        assert_eq!(native_classifier("org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar"),None);
+    }
+    #[test] fn native_archive_rejects_wrong_binary_magic(){
+        use std::io::Write;
+        let dir=tempfile::tempdir().unwrap();
+        let path=dir.path().join("fixture.jar");
+        for (bytes,valid) in [([0x7f,b'E',b'L',b'F'],true),(*b"fake",false)]{
+            let mut zip=zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+            zip.start_file("linux/x64/libprobe.so",zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(&bytes).unwrap();
+            zip.finish().unwrap();
+            assert_eq!(inspect_native(&path,"so").is_ok(),valid);
+        }
+    }
     #[test] fn client_url_must_match_official_object_digest(){
         let hash=digest(b"abc");
         let mut a=Artifact{url:format!("https://piston-data.mojang.com/v1/objects/{hash}/client.jar"),sha1:hash,size:3,path:None};
