@@ -1,4 +1,4 @@
-//! Official vanilla metadata, read-only. No account or game execution.
+//! Official vanilla metadata and verified library cache. No account or game execution.
 //! Initial scope: modern release 1.21.11, host-specific ordinary libraries.
 //! Native extraction, feature-dependent launch rules and assets are separate.
 use std::{collections::BTreeSet,io::{self,Read},time::Duration};
@@ -135,9 +135,128 @@ pub fn resolve()->io::Result<VanillaPlan>{
     if digest(&bytes)!=entry.sha1{return Err(invalid());}
     parse(&bytes,os,arch)
 }
+
+// Mojang supplies SHA-1 for these artifacts. Compatibility integrity only,
+// not an independent signature. Never feed these digests into the SHA-256 cache.
+const FILE_LIMIT:u64=512*1024*1024;
+const TOTAL_LIMIT:u64=2*1024*1024*1024;
+fn matches_artifact(path:&std::path::Path,a:&Artifact)->io::Result<bool>{
+    use ring::digest::{Context,SHA1_FOR_LEGACY_USE_ONLY};
+    let meta=match std::fs::symlink_metadata(path){
+        Ok(m)=>m,Err(e) if e.kind()==io::ErrorKind::NotFound=>return Ok(false),Err(e)=>return Err(e),
+    };
+    if !meta.is_file(){return Err(invalid());}
+    if meta.len()!=a.size{return Ok(false);}
+    let mut reader=std::fs::File::open(path)?.take(a.size+1);
+    let mut hash=Context::new(&SHA1_FOR_LEGACY_USE_ONLY);
+    let mut buffer=[0u8;65536];
+    let mut total=0u64;
+    loop{
+        let n=reader.read(&mut buffer)?;
+        if n==0{break;}
+        total+=n as u64;
+        if total>a.size{return Ok(false);}
+        hash.update(&buffer[..n]);
+    }
+    let actual:String=hash.finish().as_ref().iter().map(|b|format!("{b:02x}")).collect();
+    Ok(total==a.size&&actual==a.sha1)
+}
+/// Stage and verify before publishing. A bad response never replaces old data.
+/// Cache must be private and exclusively controlled by the caller.
+fn stage_artifact(mut reader:impl Read,dir:&std::path::Path,a:&Artifact,dest:&std::path::Path)->io::Result<()>{
+    use std::io::Write;
+    let mut stage=tempfile::NamedTempFile::new_in(dir)?;
+    let n=io::copy(&mut reader.by_ref().take(a.size+1),stage.as_file_mut())?;
+    if n!=a.size{return Err(invalid());}
+    stage.as_file_mut().flush()?;
+    if !matches_artifact(stage.path(),a)?{return Err(invalid());}
+    stage.as_file().sync_all()?;
+    match std::fs::symlink_metadata(dest){
+        Ok(m) if m.is_file()=>{stage.persist(dest).map_err(|e|e.error)?;},
+        Ok(_)=>return Err(invalid()),
+        Err(e) if e.kind()==io::ErrorKind::NotFound=>{stage.persist_noclobber(dest).map_err(|e|e.error)?;},
+        Err(e)=>return Err(e),
+    }
+    Ok(())
+}
+#[derive(Debug,PartialEq,Eq)]
+pub enum CacheResult{Reused,Downloaded}
+fn ensure_library(c:&Client,dir:&std::path::Path,a:&Artifact)->io::Result<(std::path::PathBuf,CacheResult)>{
+    let p=a.path.as_deref().filter(|p|path_ok(p)&&p.ends_with(".jar")).ok_or_else(invalid)?;
+    if !artifact_ok(a,"libraries.minecraft.net",FILE_LIMIT)
+        ||Url::parse(&a.url).map_err(|_|invalid())?.path()!=format!("/{p}"){
+        return Err(invalid());
+    }
+    let dest=dir.join(format!("{}.jar",a.sha1));
+    if matches_artifact(&dest,a)?{return Ok((dest,CacheResult::Reused));}
+    let response=c.get(&a.url).header(reqwest::header::ACCEPT_ENCODING,"identity").send()
+        .map_err(|_|io::Error::other("Mojang library request"))?;
+    if response.status()!=reqwest::StatusCode::OK
+        ||response.content_length().is_some_and(|n|n!=a.size)
+        ||response.headers().get(reqwest::header::CONTENT_ENCODING).is_some_and(|v|v.as_bytes()!=b"identity"){
+        return Err(invalid());
+    }
+    stage_artifact(response,dir,a,&dest)?;
+    Ok((dest,CacheResult::Downloaded))
+}
+/// Download the selected library artifacts, in manifest order, into an
+/// existing private cache. No client JAR, asset objects or game execution.
+/// No paths from a profile are used as destinations.
+pub fn cache_libraries(plan:&VanillaPlan,root:&std::path::Path)->io::Result<Vec<std::path::PathBuf>>{
+    if plan.version!=VERSION||plan.libraries.is_empty()||plan.libraries.len()>512
+        ||!root.is_absolute()||!std::fs::symlink_metadata(root)?.is_dir(){return Err(invalid());}
+    let root=std::fs::canonicalize(root)?;
+    let total=plan.libraries.iter().try_fold(0u64,|sum,a|sum.checked_add(a.size)).ok_or_else(invalid)?;
+    if total>TOTAL_LIMIT{return Err(invalid());}
+    let c=client()?;
+    plan.libraries.iter().map(|a|ensure_library(&c,&root,a).map(|(p,_)|p)).collect()
+}
+/// Real network smoke with one manifest-selected library. No Minecraft
+/// client download, account use, redistribution, or execution.
+pub fn smoke_cache(root:&std::path::Path)->io::Result<()>{
+    let root=std::fs::canonicalize(root)?;
+    let plan=resolve()?;
+    let a=plan.libraries.iter().min_by_key(|a|a.size).ok_or_else(invalid)?;
+    let c=client()?;
+    let (p,first)=ensure_library(&c,&root,a)?;
+    if first!=CacheResult::Downloaded{return Err(invalid());}
+    if ensure_library(&c,&root,a)?.1!=CacheResult::Reused{return Err(invalid());}
+    std::fs::write(&p,b"corrupt")?;
+    if ensure_library(&c,&root,a)?.1!=CacheResult::Downloaded||!matches_artifact(&p,a)?{
+        return Err(invalid());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test] fn staged_library_checks_exact_size_and_digest(){
+        let dir=tempfile::tempdir().unwrap();
+        let a=Artifact{url:"https://libraries.minecraft.net/a.jar".into(),sha1:digest(b"abc"),size:3,path:Some("a.jar".into())};
+        let p=dir.path().join("fixture.jar");
+        std::fs::write(&p,b"old").unwrap();
+        for bad in [b"ab".as_slice(),b"abcd".as_slice(),b"abd".as_slice()]{
+            assert!(stage_artifact(bad,dir.path(),&a,&p).is_err());
+            assert_eq!(std::fs::read(&p).unwrap(),b"old");
+        }
+        stage_artifact(b"abc".as_slice(),dir.path(),&a,&p).unwrap();
+        assert!(matches_artifact(&p,&a).unwrap());
+        std::fs::write(&p,b"abd").unwrap();
+        assert!(!matches_artifact(&p,&a).unwrap());
+    }
+    #[cfg(unix)]
+    #[test] fn library_cache_rejects_symlink(){
+        let dir=tempfile::tempdir().unwrap();
+        let a=Artifact{url:"https://libraries.minecraft.net/a.jar".into(),sha1:digest(b"abc"),size:3,path:Some("a.jar".into())};
+        let target=dir.path().join("target");
+        std::fs::write(&target,b"abc").unwrap();
+        let p=dir.path().join("alias");
+        std::os::unix::fs::symlink(&target,&p).unwrap();
+        assert!(matches_artifact(&p,&a).is_err());
+        assert!(stage_artifact(b"abc".as_slice(),dir.path(),&a,&p).is_err());
+        assert_eq!(std::fs::read(target).unwrap(),b"abc");
+    }
     #[test] fn rejects_unsafe_paths_and_hosts(){
         assert!(path_ok("org/example/lib/1.0/lib-1.0.jar"));
         for p in ["../a.jar","/a.jar","C:/a.jar","a//b.jar","a/CON.jar","a\\b.jar"]{assert!(!path_ok(p));}

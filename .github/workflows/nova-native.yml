@@ -80,3 +80,8 @@ jobs:
         if: success() || failure()
         timeout-minutes: 5
         run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-mojang-metadata
+
+      - name: Download reuse and repair official Minecraft library
+        if: success() || failure()
+        timeout-minutes: 5
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-mojang-cache
