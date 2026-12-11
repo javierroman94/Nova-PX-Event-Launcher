@@ -221,6 +221,23 @@ fn substitute_public_template(template:&str,values:&[(&str,&std::ffi::OsStr)],ga
     Ok(out)
 }
 
+/// Native-only account metadata validation, independent of OAuth transport.
+/// These checks are not proof of ownership, token validity or entitlement.
+fn validate_account_identity(name:&str,uuid:&str)->io::Result<()>{
+    if !(3..=16).contains(&name.len())||!name.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'_')
+        ||uuid.len()!=32||!uuid.bytes().all(|b|b.is_ascii_hexdigit())
+        ||uuid.bytes().all(|b|b==b'0'){
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    Ok(())
+}
+
+/// Validate an account identity before a future authenticated handoff.
+/// Does not accept tokens, make network requests or authorize launching.
+pub fn check_account_identity(name:&str,uuid:&str)->io::Result<()>{
+    validate_account_identity(name,uuid)
+}
+
 impl PreparedVanilla{
     /// Selected official manifest templates, still unsubstituted and non-executable.
     /// No authentication values are accepted or stored.
@@ -270,6 +287,14 @@ mod tests{
     use super::*;
     fn profile()->EngineProfile{
         EngineProfile{schema:1,id:"nova-test".into(),engine:Engine::Java,minecraft:"1.21.11".into(),loader:"fabric".into()}
+    }
+    #[test] fn account_identity_rejects_malformed_values(){
+        let id="0123456789abcdef0123456789abcdef";
+        assert!(check_account_identity("Nova_Player",id).is_ok());
+        assert!(check_account_identity("ab",id).is_err());
+        assert!(check_account_identity("Nova Player",id).is_err());
+        assert!(check_account_identity("Nova_Player","00000000000000000000000000000000").is_err());
+        assert!(check_account_identity("Nova_Player","invalid").is_err());
     }
     #[test] fn public_substitution_preserves_native_paths_and_rejects_unknowns(){
         use std::ffi::{OsStr,OsString};
