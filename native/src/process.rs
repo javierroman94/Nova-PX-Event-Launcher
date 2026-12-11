@@ -49,15 +49,22 @@ pub(crate) fn run(executable:&Path,working:&Path,args:&[std::ffi::OsString],time
     let mut child=command.spawn()?;
     let started=Instant::now();
     loop {
-        match child.try_wait(){
-            Ok(Some(status))=>return Ok(status),
-            Ok(None) if started.elapsed()<timeout=>thread::sleep(Duration::from_millis(25)),
-            Ok(None)=>{
+        match exited(&mut child){
+            Ok(true)=>{
+                #[cfg(unix)]
+                stop_group(&child)?;
+                return child.wait();
+            },
+            Ok(false) if started.elapsed()<timeout=>thread::sleep(Duration::from_millis(25)),
+            Ok(false)=>{
                 stop(&mut child)?;
                 child.wait()?;
                 return Err(io::ErrorKind::TimedOut.into());
             },
             Err(e)=>{
+                // ECHILD can indicate an external reaper; never signal a reused PID.
+                #[cfg(unix)]
+                if e.raw_os_error()==Some(libc::ECHILD){return Err(e);}
                 if stop(&mut child).is_ok(){let _=child.wait();}
                 return Err(e);
             }
@@ -65,20 +72,36 @@ pub(crate) fn run(executable:&Path,working:&Path,args:&[std::ffi::OsString],time
     }
     }
 }
+#[cfg(unix)]
+fn exited(child:&mut std::process::Child)->io::Result<bool>{
+    // WNOWAIT leaves the exited group leader unreaped, preventing PID reuse
+    // until we have signalled its process group and then called Child::wait.
+    let mut info:libc::siginfo_t=unsafe{std::mem::zeroed()};
+    loop{
+        let result=unsafe{libc::waitid(libc::P_PID,child.id() as libc::id_t,&mut info,libc::WEXITED|libc::WNOHANG|libc::WNOWAIT)};
+        if result==0{return Ok(unsafe{info.si_pid()}!=0);}
+        let error=io::Error::last_os_error();
+        if error.kind()!=io::ErrorKind::Interrupted{return Err(error);}
+    }
+}
+#[cfg(all(not(windows),not(unix)))]
+fn exited(child:&mut std::process::Child)->io::Result<bool>{Ok(child.try_wait()?.is_some())}
+#[cfg(unix)]
+fn stop_group(child:&std::process::Child)->io::Result<()>{
+    let pid=i32::try_from(child.id()).map_err(|_|io::ErrorKind::InvalidData)?;
+    if pid<=1{return Err(io::ErrorKind::InvalidData.into());}
+    // Only signal while the group leader is still unreaped.
+    if unsafe{libc::kill(-pid,libc::SIGKILL)}==0{return Ok(());}
+    let error=io::Error::last_os_error();
+    if error.raw_os_error()==Some(libc::ESRCH){return Ok(());}
+    Err(error)
+}
 #[cfg(not(windows))]
-// Called only while the child has not been reaped; the group's ID is its PID.
 fn stop(child:&mut std::process::Child)->io::Result<()>{
     #[cfg(unix)]
-    {
-        let pid=i32::try_from(child.id()).map_err(|_|io::ErrorKind::InvalidData)?;
-        if pid<=1{return Err(io::ErrorKind::InvalidData.into());}
-        // SAFETY: PID is the positive ID of our unreaped group leader, and
-        // process_group(0) created a separate group before exec.
-        if unsafe{libc::kill(-pid,libc::SIGKILL)}==0{return Ok(());}
-        let error=io::Error::last_os_error();
-        if error.raw_os_error()!=Some(libc::ESRCH){return Err(error);}
-    }
-    child.kill()
+    {stop_group(child)}
+    #[cfg(not(unix))]
+    {child.kill()}
 }
 #[cfg(windows)]
 #[path="windows_job.rs"]
@@ -104,6 +127,16 @@ mod tests{
         assert!(!child.wait().unwrap().success());
         thread::sleep(Duration::from_millis(1200));
         assert!(!path.exists());
+    }
+    #[cfg(unix)]
+    #[test] fn normal_exit_stops_remaining_group(){
+        let dir=tempfile::tempdir().unwrap();
+        let shell=std::fs::canonicalize("/bin/sh").unwrap();
+        let work=std::fs::canonicalize(dir.path()).unwrap();
+        let status=probe(&shell,&work,&["-c","(sleep 1; printf survived > survived) & exit 7"],Duration::from_secs(5)).unwrap();
+        assert_eq!(status.code(),Some(7));
+        thread::sleep(Duration::from_millis(1200));
+        assert!(!work.join("survived").exists());
     }
     #[cfg(unix)]
     #[test] fn probe_reports_timeout(){

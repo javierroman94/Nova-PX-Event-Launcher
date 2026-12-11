@@ -139,7 +139,7 @@ pub fn prepare_local(archive:&Path,minecraft:&Path,server_jar:&Path,root:&Path,c
     let folder=fs::canonicalize(installed.join(wrapper))?;
     if !folder.starts_with(&packages){return Err(io::ErrorKind::InvalidData.into());}
     let executable=preparer(&folder)?;
-    let releases=crate::adoptium::latest(25)?;
+    let releases=crate::adoptium::latest_jdk(25)?;
     let release=releases.first().ok_or(io::ErrorKind::NotFound)?;
     let runtime=crate::adoptium::install(release,&java_root)?;
     let home=fs::canonicalize(&runtime.home)?;
@@ -149,6 +149,13 @@ pub fn prepare_local(archive:&Path,minecraft:&Path,server_jar:&Path,root:&Path,c
     }
     if !crate::process::run(&java,&work,&["-version".into()],std::time::Duration::from_secs(30),Some(&home))?.success(){
         return Err(io::Error::other("Java 25 preflight failed"));
+    }
+    let javac=fs::canonicalize(home.join("bin").join(if cfg!(windows){"javac.exe"}else{"javac"}))?;
+    if !javac.starts_with(&home)||!fs::symlink_metadata(&javac)?.is_file(){
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    if !crate::process::run(&javac,&work,&["-version".into()],std::time::Duration::from_secs(30),Some(&home))?.success(){
+        return Err(io::Error::other("Java 25 compiler preflight failed"));
     }
     // Recheck game files immediately before invoking the pinned preparer.
     let plan=plan_preparation(&inputs.minecraft,&inputs.server_jar,25,&folder,true)?;

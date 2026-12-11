@@ -49,6 +49,12 @@ pub fn latest(major:u8)->io::Result<Vec<Release>> {
     if !jre.is_empty(){return Ok(jre);}
     query(major,os,arch,"jdk")
 }
+/// Select a full compiler-capable Temurin distribution, never a JRE fallback.
+pub fn latest_jdk(major:u8)->io::Result<Vec<Release>>{
+    if !matches!(major,17|21|25){return Err(io::ErrorKind::InvalidInput.into());}
+    let (os,arch)=platform().ok_or_else(invalid)?;
+    query(major,os,arch,"jdk")
+}
 fn query(major:u8,os:&str,arch:&str,image:&str)->io::Result<Vec<Release>> {
     let mut url=Url::parse(&format!("https://api.adoptium.net/v3/assets/latest/{major}/hotspot")).map_err(|_|invalid())?;
     url.query_pairs_mut().append_pair("architecture",arch).append_pair("os",os)

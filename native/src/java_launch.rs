@@ -168,11 +168,60 @@ pub fn prepare_vanilla(profile:&EngineProfile,root:&Path,memory_mib:u32,consent:
     Ok(PreparedVanilla{workspace:base,instance,runtime,client,libraries,assets,asset_id,memory_mib})
 }
 
+
+/// Non-secret portion of the vanilla 1.21.11 launch plan.
+/// Deliberately lacks authentication arguments and cannot execute a game.
+/// The caller must not treat this as a ready-to-run authenticated command.
+#[derive(Debug)]
+pub struct LaunchPreview{
+    pub jvm:Vec<std::ffi::OsString>,
+    pub game:Vec<std::ffi::OsString>,
+    pub main_class:&'static str,
+}
+fn preview_args(base:&Path,instance:&Path,assets:&Path,asset_id:&str,libraries:&[PathBuf],client:&Path,memory_mib:u32,resolution:Option<(u32,u32)>)->io::Result<LaunchPreview>{
+    use std::ffi::OsString;
+    let invalid=||io::Error::from(io::ErrorKind::InvalidInput);
+    if !base.is_absolute()||!instance.starts_with(base)||!assets.starts_with(base)
+        ||!client.starts_with(base)||libraries.is_empty()||libraries.len()>512
+        ||!libraries.iter().all(|p|p.is_absolute()&&p.starts_with(base))
+        ||!(1024..=65536).contains(&memory_mib)||asset_id.is_empty()||asset_id.len()>32
+        ||!asset_id.bytes().all(|b|b.is_ascii_digit()){return Err(invalid());}
+    if resolution.is_some_and(|(w,h)|!(320..=16384).contains(&w)||!(240..=16384).contains(&h)){return Err(invalid());}
+    let cp=std::env::join_paths(libraries.iter().map(PathBuf::as_path).chain(std::iter::once(client))).map_err(|_|invalid())?;
+    let mut jvm=vec![OsString::from("-Xms512m"),OsString::from(format!("-Xmx{memory_mib}m"))];
+    if cfg!(target_os="macos"){jvm.push("-XstartOnFirstThread".into());}
+    jvm.extend([OsString::from("-Dminecraft.launcher.brand=NovaPX"),OsString::from("-Dminecraft.launcher.version=2.0-preview"),OsString::from("-cp"),cp]);
+    let mut game=vec![OsString::from("--version"),"1.21.11".into(),"--gameDir".into(),instance.as_os_str().to_owned(),
+        "--assetsDir".into(),assets.as_os_str().to_owned(),"--assetIndex".into(),asset_id.into(),"--versionType".into(),"release".into()];
+    if let Some((w,h))=resolution{game.extend([OsString::from("--width"),w.to_string().into(),"--height".into(),h.to_string().into()]);}
+    Ok(LaunchPreview{jvm,game,main_class:"net.minecraft.client.main.Main"})
+}
+impl PreparedVanilla{
+    pub fn launch_preview(&self,resolution:Option<(u32,u32)>)->io::Result<LaunchPreview>{
+        preview_args(&self.workspace,&self.instance,&self.assets,&self.asset_id,&self.libraries,&self.client,self.memory_mib,resolution)
+    }
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
     fn profile()->EngineProfile{
         EngineProfile{schema:1,id:"nova-test".into(),engine:Engine::Java,minecraft:"1.21.11".into(),loader:"fabric".into()}
+    }
+    #[test] fn preview_keeps_paths_and_classpath_as_os_arguments(){
+        let dir=tempfile::tempdir().unwrap();
+        let base=dir.path();
+        let lib=base.join("library with space.jar");
+        let client=base.join("client.jar");
+        let p=preview_args(base,&base.join("instance with spaces"),&base.join("assets"),"29",&[lib.clone()],&client,4096,Some((1280,720))).unwrap();
+        assert_eq!(p.main_class,"net.minecraft.client.main.Main");
+        assert!(p.jvm.contains(&std::ffi::OsString::from("-Xmx4096m")));
+        assert_eq!(std::env::split_paths(p.jvm.last().unwrap()).collect::<Vec<_>>(),vec![lib.clone(),client.clone()]);
+        assert!(p.game.contains(&std::ffi::OsString::from("29")));
+        assert!(!p.game.iter().any(|a|a=="--accessToken"||a=="--username"));
+        assert!(preview_args(base,&base.join("instance"),&base.join("assets"),"../29",&[lib.clone()],&client,4096,None).is_err());
+        assert!(preview_args(base,&base.join("instance"),&base.join("assets"),"29",&[lib.clone()],&client,4096,Some((0,720))).is_err());
+        assert!(preview_args(base,&base.join("instance"),&base.join("assets"),"29",&[PathBuf::from("relative.jar")],&client,4096,None).is_err());
     }
     #[test] fn vanilla_preparation_rejects_unsupported_requests_before_io(){
         let dir=tempfile::tempdir().unwrap();
