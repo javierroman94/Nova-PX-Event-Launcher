@@ -233,6 +233,28 @@ fn verify_output_hash(root:&Path,name:&str,value:&serde_json::Value)->io::Result
     if sha256_file(&path,512*1024*1024)?!=expected{return Err(invalid());}
     Ok(())
 }
+// Walk only ordinary files and directories in the private generated tree.
+// Bounds prevent pathological nesting and unbounded directory traversal.
+fn validate_resource_tree(root:&Path,path:&Path)->io::Result<()>{
+    let mut pending=vec![(path.to_path_buf(),0usize)];
+    let mut entries=0usize;
+    let mut files=0usize;
+    while let Some((dir,depth))=pending.pop(){
+        if depth>64||!fs::symlink_metadata(&dir)?.is_dir()
+            ||fs::canonicalize(&dir)?!=dir||!dir.starts_with(root){return Err(invalid());}
+        for entry in fs::read_dir(&dir)?{
+            let entry=entry?;
+            entries+=1;
+            if entries>1000000{return Err(invalid());}
+            let kind=entry.file_type()?;
+            if kind.is_dir(){pending.push((entry.path(),depth+1));}
+            else if kind.is_file(){files+=1;}
+            else{return Err(invalid());}
+        }
+    }
+    if files==0{return Err(invalid());}
+    Ok(())
+}
 /// Verify the schema and hashes recorded by Horizon, and required exporter
 /// outputs. This is not an authenticity signature or exhaustive asset check.
 /// Manifest client/server origin digests describe upstream imported artifacts;
@@ -265,8 +287,7 @@ pub fn validate_generated(output:&Path)->io::Result<()>{
     }
     for name in ["assets","data"]{
         let path=root.join(name);
-        if !fs::symlink_metadata(&path)?.is_dir()||!fs::canonicalize(&path)?.starts_with(&root)
-            || fs::read_dir(path)?.next().transpose()?.is_none(){return Err(invalid());}
+        validate_resource_tree(&root,&path)?;
     }
     Ok(())
 }
@@ -306,6 +327,28 @@ mod tests{
         assert!(validate_generated(&root).is_err());
         fs::write(root.join("facts.json"),b"{}").unwrap();
         fs::remove_file(root.join("items.json")).unwrap();
+        assert!(validate_generated(&root).is_err());
+    }
+    #[test] fn resource_tree_requires_real_files_and_bounded_depth(){
+        let dir=tempfile::tempdir().unwrap();
+        let root=fs::canonicalize(dir.path()).unwrap();
+        let assets=root.join("assets");
+        fs::create_dir_all(assets.join("empty")).unwrap();
+        assert!(validate_resource_tree(&root,&assets).is_err());
+        fs::write(assets.join("empty/fixture"),b"test").unwrap();
+        assert!(validate_resource_tree(&root,&assets).is_ok());
+        let mut deep=assets.clone();
+        for _ in 0..65{deep=deep.join("a");}
+        fs::create_dir_all(deep).unwrap();
+        assert!(validate_resource_tree(&root,&assets).is_err());
+    }
+    #[cfg(unix)]
+    #[test] fn resource_tree_rejects_nested_symlinks(){
+        let dir=tempfile::tempdir().unwrap();
+        let root=fs::canonicalize(dir.path()).unwrap();
+        generated_fixture(&root);
+        let outside=tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink(outside.path(),root.join("assets/link")).unwrap();
         assert!(validate_generated(&root).is_err());
     }
     #[test] fn generated_validator_rejects_wrong_schema(){
