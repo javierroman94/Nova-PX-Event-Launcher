@@ -401,6 +401,21 @@ fn bind_account_arguments(templates:&[String],request:&AccessRequest,xuid:&str,c
     Ok(AuthenticatedArguments{args})
 }
 
+#[cfg(test)]
+fn combine_authenticated_preview(preview:LaunchPreview,templates:&[String],bound:AuthenticatedArguments)->io::Result<AuthenticatedArguments>{
+    if preview.game.len()!=templates.len()||bound.args.len()!=templates.len(){return Err(io::ErrorKind::InvalidData.into());}
+    let mut args=preview.jvm;
+    args.push(preview.main_class.into());
+    for ((template,public),authenticated) in templates.iter().zip(preview.game).zip(bound.args){
+        if matches!(template.as_str(),"${auth_player_name}"|"${auth_uuid}"|"${auth_access_token}"|"${auth_xuid}"|"${clientid}"|"${user_type}"|"${user_properties}"){
+            args.push(authenticated);
+        }else if template.contains("${auth_")||template.contains("${clientid}")||template.contains("${user_type}")||template.contains("${user_properties}"){
+            return Err(io::ErrorKind::Unsupported.into());
+        }else{args.push(public);}
+    }
+    Ok(AuthenticatedArguments{args})
+}
+
 impl PreparedVanilla{
     /// Selected official manifest templates, still unsubstituted and non-executable.
     /// No authentication values are accepted or stored.
@@ -415,7 +430,7 @@ impl PreparedVanilla{
     }
     /// Resolve public values from the verified workspace, leaving account
     /// placeholders unresolved. Never use this preview as a process command.
-    pub fn official_launch_preview(&self,resolution:Option<(u32,u32)>)->io::Result<LaunchPreview>{
+    fn resolve_official_preview(&self,resolution:Option<(u32,u32)>)->io::Result<LaunchPreview>{
         use std::ffi::{OsStr,OsString};
         // Reuse validation of paths, memory, asset ID and resolution.
         let checked=self.launch_preview(resolution)?;
@@ -440,6 +455,25 @@ impl PreparedVanilla{
         let resolved_game=game.iter().map(|arg|substitute_public_template(arg,&values,true)).collect::<io::Result<Vec<_>>>()?;
         Ok(LaunchPreview{jvm:resolved_jvm,game:resolved_game,main_class:checked.main_class})
     }
+    /// Public preview remains credential-free.
+    pub fn official_launch_preview(&self,resolution:Option<(u32,u32)>)->io::Result<LaunchPreview>{
+        self.resolve_official_preview(resolution)
+    }
+    // Test-only combined builder: resolve each original template exactly once.
+    // Never interpolate a path or a token that happens to contain ${...}.
+    #[cfg(test)]
+    fn authenticated_preview(&self,resolution:Option<(u32,u32)>,request:&AccessRequest,xuid:&str,client_id:&str)->io::Result<AuthenticatedArguments>{
+        let preview=self.resolve_official_preview(resolution)?;
+        let (_,templates)=self.official_argument_templates(resolution.is_some())?;
+        if templates.len()!=preview.game.len(){return Err(io::ErrorKind::InvalidData.into());}
+        let auth_templates:Vec<String>=templates.iter().map(|arg|{
+            if matches!(arg.as_str(),"${auth_player_name}"|"${auth_uuid}"|"${auth_access_token}"|"${auth_xuid}"|"${clientid}"|"${user_type}"|"${user_properties}"){
+                arg.clone()
+            }else{"nova-public-argument".into()}
+        }).collect();
+        let bound=bind_account_arguments(&auth_templates,request,xuid,client_id)?;
+        combine_authenticated_preview(preview,&templates,bound)
+    }
     pub fn launch_preview(&self,resolution:Option<(u32,u32)>)->io::Result<LaunchPreview>{
         preview_args(&self.workspace,&self.instance,&self.assets,&self.asset_id,&self.libraries,&self.client,self.memory_mib,resolution)
     }
@@ -450,6 +484,18 @@ mod tests{
     use super::*;
     fn profile()->EngineProfile{
         EngineProfile{schema:1,id:"nova-test".into(),engine:Engine::Java,minecraft:"1.21.11".into(),loader:"fabric".into()}
+    }
+    #[test] fn combined_arguments_do_not_reinterpret_public_paths(){
+        use std::ffi::OsString;
+        let raw=br#"{"schema":1,"name":"Nova_Player","uuid":"0123456789abcdef0123456789abcdef","access_token":"fixture-token"}"#;
+        let request=parse_access_request(&raw[..]).unwrap();
+        let templates=["${game_directory}","${auth_player_name}","${auth_uuid}","${auth_access_token}"].map(str::to_owned);
+        let preview=LaunchPreview{jvm:vec!["-Xmx4096m".into()],game:vec!["literal-${auth_access_token}".into(),"${auth_player_name}".into(),"${auth_uuid}".into(),"${auth_access_token}".into()],main_class:"net.minecraft.client.main.Main"};
+        let bindings=["public","${auth_player_name}","${auth_uuid}","${auth_access_token}"].map(str::to_owned);
+        let bound=bind_account_arguments(&bindings,&request,"12345","fixture-client").unwrap();
+        let args=combine_authenticated_preview(preview,&templates,bound).unwrap().args;
+        assert_eq!(args[2],OsString::from("literal-${auth_access_token}"));
+        assert_eq!(args[5],OsString::from("fixture-token"));
     }
     #[test] fn authenticated_arguments_bind_once_and_reject_unknowns(){
         let raw=br#"{"schema":1,"name":"Nova_Player","uuid":"0123456789abcdef0123456789abcdef","access_token":"fixture-token"}"#;
