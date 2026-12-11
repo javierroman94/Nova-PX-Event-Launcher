@@ -362,6 +362,45 @@ pub fn verify_access_pipe(reader:impl io::Read)->io::Result<()>{
     verify_java_access(&request.access_token,&request.name,&request.uuid)
 }
 
+#[cfg(test)]
+// Account arguments are resolved only as complete, known placeholders.
+// Never run a second interpolation pass over public paths or secret values.
+// Intentionally no Debug, Serialize, public getter, or process execution.
+struct AuthenticatedArguments {
+    args:Vec<std::ffi::OsString>,
+}
+#[cfg(test)]
+fn bind_account_arguments(templates:&[String],request:&AccessRequest,xuid:&str,client_id:&str)->io::Result<AuthenticatedArguments>{
+    use std::ffi::OsString;
+    validate_account_identity(&request.name,&request.uuid)?;
+    if request.access_token.is_empty()||request.access_token.len()>16384
+        ||!request.access_token.bytes().all(|b|(33..=126).contains(&b))
+        ||xuid.is_empty()||xuid.len()>20||!xuid.bytes().all(|b|b.is_ascii_digit())
+        ||client_id.is_empty()||client_id.len()>128||!client_id.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-'){
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let mut args=Vec::new();
+    let mut token_count=0;
+    let mut name_count=0;
+    let mut uuid_count=0;
+    for arg in templates{
+        let value=match arg.as_str(){
+            "${auth_player_name}"=>{name_count+=1;request.name.as_str()},
+            "${auth_uuid}"=>{uuid_count+=1;request.uuid.as_str()},
+            "${auth_access_token}"=>{token_count+=1;request.access_token.as_str()},
+            "${auth_xuid}"=>xuid,
+            "${clientid}"=>client_id,
+            "${user_type}"=>"msa",
+            "${user_properties}"=>"{}",
+            other if !other.contains("${")=>other,
+            _=>return Err(io::ErrorKind::Unsupported.into()),
+        };
+        args.push(OsString::from(value));
+    }
+    if token_count!=1||name_count!=1||uuid_count!=1{return Err(io::ErrorKind::InvalidData.into());}
+    Ok(AuthenticatedArguments{args})
+}
+
 impl PreparedVanilla{
     /// Selected official manifest templates, still unsubstituted and non-executable.
     /// No authentication values are accepted or stored.
@@ -411,6 +450,22 @@ mod tests{
     use super::*;
     fn profile()->EngineProfile{
         EngineProfile{schema:1,id:"nova-test".into(),engine:Engine::Java,minecraft:"1.21.11".into(),loader:"fabric".into()}
+    }
+    #[test] fn authenticated_arguments_bind_once_and_reject_unknowns(){
+        let raw=br#"{"schema":1,"name":"Nova_Player","uuid":"0123456789abcdef0123456789abcdef","access_token":"fixture-token"}"#;
+        let request=parse_access_request(&raw[..]).unwrap();
+        let templates=["--username","${auth_player_name}","--uuid","${auth_uuid}","--accessToken","${auth_access_token}","--xuid","${auth_xuid}","--clientId","${clientid}","--userType","${user_type}"].map(str::to_owned);
+        let result=bind_account_arguments(&templates,&request,"12345","fixture-client").unwrap();
+        assert_eq!(result.args[5],std::ffi::OsString::from("fixture-token"));
+        assert_eq!(result.args[11],std::ffi::OsString::from("msa"));
+        let mut bad=templates.to_vec();
+        bad.push("${unknown}".into());
+        assert!(bind_account_arguments(&bad,&request,"12345","fixture-client").is_err());
+        let mut duplicate=templates.to_vec();
+        duplicate.push("${auth_access_token}".into());
+        assert!(bind_account_arguments(&duplicate,&request,"12345","fixture-client").is_err());
+        assert!(bind_account_arguments(&templates,&request,"invalid","fixture-client").is_err());
+        assert!(bind_account_arguments(&templates[..4],&request,"12345","fixture-client").is_err());
     }
     #[test] fn access_pipe_rejects_unknown_fields_and_bad_protocol(){
         let valid=br#"{"schema":1,"name":"Nova_Player","uuid":"0123456789abcdef0123456789abcdef","access_token":"fixture"}"#;
