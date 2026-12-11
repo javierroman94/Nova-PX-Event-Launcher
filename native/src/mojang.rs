@@ -239,6 +239,15 @@ fn matches_artifact(path:&std::path::Path,a:&Artifact)->io::Result<bool>{
     let actual:String=hash.finish().as_ref().iter().map(|b|format!("{b:02x}")).collect();
     Ok(total==a.size&&actual==a.sha1)
 }
+/// Read-only revalidation of a prepared artifact against its original
+/// official size and SHA-1. The caller owns the private cache.
+pub(crate) fn revalidate_artifact(path:&std::path::Path,artifact:&Artifact)->io::Result<()>{
+    if !sha1(&artifact.sha1)||artifact.size>FILE_LIMIT||!matches_artifact(path,artifact)?{
+        return Err(invalid());
+    }
+    Ok(())
+}
+
 /// Stage and verify before publishing. A bad response never replaces old data.
 /// Cache must be private and exclusively controlled by the caller.
 fn stage_artifact(mut reader:impl Read,dir:&std::path::Path,a:&Artifact,dest:&std::path::Path)->io::Result<()>{
@@ -628,6 +637,18 @@ pub fn smoke_assets(root:&std::path::Path)->io::Result<(usize,usize)>{
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test] fn prepared_artifact_revalidation_detects_same_size_corruption(){
+        let dir=tempfile::tempdir().unwrap();
+        let path=dir.path().join("fixture.jar");
+        let bytes=b"original";
+        let artifact=Artifact{url:String::new(),sha1:digest(bytes),size:bytes.len() as u64,path:None};
+        std::fs::write(&path,bytes).unwrap();
+        assert!(revalidate_artifact(&path,&artifact).is_ok());
+        std::fs::write(&path,b"modified").unwrap();
+        assert!(revalidate_artifact(&path,&artifact).is_err());
+        std::fs::remove_file(&path).unwrap();
+        assert!(revalidate_artifact(&path,&artifact).is_err());
+    }
     #[test] fn retry_download_recovers_with_bounded_backoff(){
         let mut calls=0;
         let mut pauses=Vec::new();
