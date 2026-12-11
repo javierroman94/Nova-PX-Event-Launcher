@@ -238,6 +238,50 @@ pub fn check_account_identity(name:&str,uuid:&str)->io::Result<()>{
     validate_account_identity(name,uuid)
 }
 
+/// Verify the Minecraft profile associated with a short-lived Minecraft
+/// access token. Only the official fixed HTTPS endpoint receives the token.
+/// No refresh tokens, renderer IPC, disk persistence, or launch authorization.
+/// A matching profile is not independent proof of a permanent purchase.
+pub fn verify_minecraft_profile(token:&str,name:&str,uuid:&str)->io::Result<()>{
+    use std::io::Read;
+    validate_account_identity(name,uuid)?;
+    if token.is_empty()||token.len()>16384||!token.bytes().all(|b|(33..=126).contains(&b)){
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let client=reqwest::blocking::Client::builder()
+        .https_only(true).no_proxy().redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(30))
+        .build().map_err(|_|io::Error::other("Minecraft verification client unavailable"))?;
+    let response=client.get("https://api.minecraftservices.com/minecraft/profile")
+        .bearer_auth(token).header(reqwest::header::ACCEPT_ENCODING,"identity")
+        .send().map_err(|_|io::Error::other("Minecraft profile verification failed"))?;
+    match response.status().as_u16(){
+        200=>{},
+        401|403|404=>return Err(io::ErrorKind::PermissionDenied.into()),
+        _=>return Err(io::Error::other("Minecraft profile service unavailable")),
+    }
+    const LIMIT:u64=256*1024;
+    if response.content_length().is_some_and(|n|n>LIMIT)
+        ||response.headers().get(reqwest::header::CONTENT_ENCODING).is_some_and(|v|v.as_bytes()!=b"identity"){
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let mut body=Vec::new();
+    response.take(LIMIT+1).read_to_end(&mut body).map_err(|_|io::Error::other("Minecraft profile response failed"))?;
+    if body.len() as u64>LIMIT{return Err(io::ErrorKind::InvalidData.into());}
+    verify_profile_response(&body,name,uuid)
+}
+
+fn verify_profile_response(body:&[u8],name:&str,uuid:&str)->io::Result<()>{
+    #[derive(serde::Deserialize)]
+    struct Profile{ id:String, name:String }
+    let profile:Profile=serde_json::from_slice(body).map_err(|_|io::ErrorKind::InvalidData)?;
+    validate_account_identity(&profile.name,&profile.id)?;
+    if !profile.id.eq_ignore_ascii_case(uuid)||profile.name!=name{
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    Ok(())
+}
+
 impl PreparedVanilla{
     /// Selected official manifest templates, still unsubstituted and non-executable.
     /// No authentication values are accepted or stored.
@@ -287,6 +331,16 @@ mod tests{
     use super::*;
     fn profile()->EngineProfile{
         EngineProfile{schema:1,id:"nova-test".into(),engine:Engine::Java,minecraft:"1.21.11".into(),loader:"fabric".into()}
+    }
+    #[test] fn minecraft_profile_must_match_authenticated_identity(){
+        let id="0123456789abcdef0123456789abcdef";
+        let body=br#"{"id":"0123456789abcdef0123456789abcdef","name":"Nova_Player"}"#;
+        assert!(verify_profile_response(body,"Nova_Player",id).is_ok());
+        assert!(verify_profile_response(body,"Other_Player",id).is_err());
+        assert!(verify_profile_response(body,"Nova_Player","1123456789abcdef0123456789abcdef").is_err());
+        assert!(verify_profile_response(b"{}", "Nova_Player",id).is_err());
+        assert!(verify_minecraft_profile("", "Nova_Player",id).is_err());
+        assert!(verify_minecraft_profile("invalid\nheader", "Nova_Player",id).is_err());
     }
     #[test] fn account_identity_rejects_malformed_values(){
         let id="0123456789abcdef0123456789abcdef";
