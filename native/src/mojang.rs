@@ -305,13 +305,13 @@ fn inspect_native(path:&std::path::Path,extension:&str)->io::Result<usize>{
         let correct=match extension{
             "dll"=>magic[..2]==[0x4d,0x5a],
             "so"=>magic==[0x7f,b'E',b'L',b'F'],
-            "dylib"=>matches!(magic,[0xcf,0xfa,0xed,0xfe]|[0xfe,0xed,0xfa,0xcf]|[0xca,0xfe,0xba,0xbe]|[0xca,0xfe,0xba,0xbf]),
+            "dylib"=>matches!(magic,[0xcf,0xfa,0xed,0xfe]|[0xfe,0xed,0xfa,0xcf]|[0xca,0xfe,0xba,0xbe]|[0xca,0xfe,0xba,0xbf]|[0xbe,0xba,0xfe,0xca]|[0xbf,0xba,0xfe,0xca]),
             _=>false,
         };
-        if !correct{return Err(invalid());}
+        if !correct{return Err(io::Error::new(io::ErrorKind::InvalidData,format!("Unexpected native header: {name}")));}
         count+=1;
     }
-    if count==0{return Err(invalid());}
+    if count==0{return Err(io::Error::new(io::ErrorKind::InvalidData,format!("No .{extension} binaries")));}
     Ok(count)
 }
 /// Validate the complete selected LWJGL native set from the verified cache.
@@ -329,17 +329,17 @@ pub fn validate_natives(plan:&VanillaPlan,root:&std::path::Path)->io::Result<(us
         if !p.starts_with("org/lwjgl/"){continue;}
         let Some(native)=native_classifier(p) else{continue};
         if native!=classifier||!path_ok(p)||!artifact_ok(a,"libraries.minecraft.net",FILE_LIMIT){
-            return Err(invalid());
+            return Err(io::Error::new(io::ErrorKind::InvalidData,format!("LWJGL classifier: {p}; expected {classifier}")));
         }
         let module=p.split('/').nth(2).ok_or_else(invalid)?;
         if !modules.insert(module){return Err(invalid());}
         let file=root.join(format!("{}.jar",a.sha1));
         if !matches_artifact(&file,a)?{return Err(invalid());}
-        binaries+=inspect_native(&file,extension)?;
+        binaries+=inspect_native(&file,extension).map_err(|e|io::Error::new(e.kind(),format!("LWJGL archive {p}: {e}")))?;
         jars+=1;
     }
     for required in ["lwjgl","lwjgl-glfw","lwjgl-opengl","lwjgl-openal","lwjgl-stb"]{
-        if !modules.contains(required){return Err(invalid());}
+        if !modules.contains(required){return Err(io::Error::new(io::ErrorKind::InvalidData,format!("Missing native module: {required}")));}
     }
     Ok((jars,binaries))
 }
