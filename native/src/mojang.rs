@@ -193,16 +193,46 @@ fn ensure_jar(c:&Client,dir:&std::path::Path,a:&Artifact)->io::Result<(std::path
     let dest=dir.join(format!("{}.jar",a.sha1));
     ensure_file(c,dir,a,dest)
 }
+const DOWNLOAD_ATTEMPTS:usize=3;
+fn transient_status(status:reqwest::StatusCode)->bool{
+    matches!(status.as_u16(),408|429|500|502|503|504)
+}
+fn transient_request(error:&reqwest::Error)->bool{
+    error.is_timeout()||error.is_connect()
+}
+// The operation marks only transport/status failures as retryable.
+// Integrity failures, unsafe destinations and local write failures are terminal.
+fn retry_download<T>(mut operation:impl FnMut()->Result<T,(io::Error,bool)>,mut pause:impl FnMut(Duration))->io::Result<T>{
+    for attempt in 0..DOWNLOAD_ATTEMPTS{
+        match operation(){
+            Ok(value)=>return Ok(value),
+            Err((error,retry))=>{
+                if !retry||attempt+1==DOWNLOAD_ATTEMPTS{return Err(error);}
+                pause(Duration::from_millis(250u64<<attempt));
+            }
+        }
+    }
+    unreachable!("nonzero bounded download attempts")
+}
 fn ensure_file(c:&Client,dir:&std::path::Path,a:&Artifact,dest:std::path::PathBuf)->io::Result<(std::path::PathBuf,CacheResult)>{
     if matches_artifact(&dest,a)?{return Ok((dest,CacheResult::Reused));}
-    let response=c.get(&a.url).header(reqwest::header::ACCEPT_ENCODING,"identity").send()
-        .map_err(|_|io::Error::other("Mojang library request"))?;
-    if response.status()!=reqwest::StatusCode::OK
-        ||response.content_length().is_some_and(|n|n!=a.size)
-        ||response.headers().get(reqwest::header::CONTENT_ENCODING).is_some_and(|v|v.as_bytes()!=b"identity"){
-        return Err(invalid());
-    }
-    stage_artifact(response,dir,a,&dest)?;
+    retry_download(||{
+        let response=c.get(&a.url).header(reqwest::header::ACCEPT_ENCODING,"identity").send()
+            .map_err(|e|{
+                let retry=transient_request(&e);
+                (io::Error::other("Mojang artifact request"),retry)
+            })?;
+        let status=response.status();
+        if status!=reqwest::StatusCode::OK{
+            return Err((io::Error::other(format!("Mojang HTTP {}",status.as_u16())),transient_status(status)));
+        }
+        if response.content_length().is_some_and(|n|n!=a.size)
+            ||response.headers().get(reqwest::header::CONTENT_ENCODING).is_some_and(|v|v.as_bytes()!=b"identity"){
+            return Err((invalid(),false));
+        }
+        stage_artifact(response,dir,a,&dest).map_err(|e|(e,false))?;
+        Ok(())
+    },std::thread::sleep)?;
     Ok((dest,CacheResult::Downloaded))
 }
 /// Download the selected library artifacts, in manifest order, into an
@@ -505,6 +535,36 @@ pub fn smoke_assets(root:&std::path::Path)->io::Result<(usize,usize)>{
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test] fn retry_download_recovers_with_bounded_backoff(){
+        let mut calls=0;
+        let mut pauses=Vec::new();
+        let value=retry_download(||{
+            calls+=1;
+            if calls<3{Err((io::ErrorKind::TimedOut.into(),true))}else{Ok(42)}
+        },|delay|pauses.push(delay)).unwrap();
+        assert_eq!(value,42);
+        assert_eq!(calls,3);
+        assert_eq!(pauses,vec![Duration::from_millis(250),Duration::from_millis(500)]);
+    }
+    #[test] fn retry_download_stops_on_integrity_error_or_exhaustion(){
+        for (retry,expected) in [(false,1),(true,DOWNLOAD_ATTEMPTS)]{
+            let mut calls=0;
+            let result:io::Result<()> = retry_download(||{
+                calls+=1;
+                Err((io::ErrorKind::InvalidData.into(),retry))
+            },|_|{});
+            assert_eq!(result.unwrap_err().kind(),io::ErrorKind::InvalidData);
+            assert_eq!(calls,expected);
+        }
+    }
+    #[test] fn only_known_transient_http_statuses_retry(){
+        for code in [408,429,500,502,503,504]{
+            assert!(transient_status(reqwest::StatusCode::from_u16(code).unwrap()));
+        }
+        for code in [200,206,301,400,401,403,404,416,501]{
+            assert!(!transient_status(reqwest::StatusCode::from_u16(code).unwrap()));
+        }
+    }
     #[test] fn asset_batch_rejects_empty_or_oversized_work(){
         let root=tempfile::tempdir().unwrap();
         let c=client().unwrap();
