@@ -151,6 +151,22 @@ impl PreparedVanilla {
     pub fn client_path(&self)->&Path{&self.client}
     pub fn memory_mib(&self)->u32{self.memory_mib}
 }
+// Check the real path and type while the temporary workspace is still owned.
+// A failure before keep() removes the incomplete workspace automatically.
+fn validate_workspace_entry(base:&Path,entry:&Path,directory:bool)->io::Result<()>{
+    if !base.is_absolute()||entry==base||!entry.starts_with(base){
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let metadata=std::fs::symlink_metadata(entry)?;
+    if (directory&&!metadata.is_dir())||(!directory&&!metadata.is_file()){
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let canonical=std::fs::canonicalize(entry)?;
+    if canonical!=entry||!canonical.starts_with(base){
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(())
+}
 fn validate_vanilla_request(profile:&EngineProfile,root:&Path,memory_mib:u32,consent:bool)->io::Result<()>{
     if !consent{return Err(io::ErrorKind::PermissionDenied.into());}
     if profile.minecraft!="1.21.11"||profile.loader!="vanilla"{
@@ -175,7 +191,8 @@ pub fn prepare_vanilla(profile:&EngineProfile,root:&Path,memory_mib:u32,consent:
     let client_root=base.join("client");
     let assets=base.join("assets");
     let instance=base.join("instance");
-    for path in [&runtime_root,&libraries_root,&client_root,&assets,&instance]{
+    let natives=base.join("natives");
+    for path in [&runtime_root,&libraries_root,&client_root,&assets,&instance,&natives]{
         std::fs::create_dir(path)?;
     }
     let manifest=crate::mojang::resolve()?;
@@ -192,6 +209,12 @@ pub fn prepare_vanilla(profile:&EngineProfile,root:&Path,memory_mib:u32,consent:
     }
     let asset_id=asset_plan.id().to_owned();
     let argument_templates=manifest.argument_templates().clone();
+    for dir in [&runtime_root,&libraries_root,&client_root,&assets,&instance,&natives]{
+        validate_workspace_entry(&base,dir,true)?;
+    }
+    for file in libraries.iter().chain(std::iter::once(&client)){
+        validate_workspace_entry(&base,file,false)?;
+    }
     let _retained=workspace.keep();
     Ok(PreparedVanilla{workspace:base,instance,runtime,client,libraries,assets,asset_id,memory_mib,argument_templates})
 }
@@ -641,6 +664,28 @@ mod tests{
         assert!(preview_args(base,&base.join("instance"),&base.join("assets"),"../29",&[lib.clone()],&client,4096,None).is_err());
         assert!(preview_args(base,&base.join("instance"),&base.join("assets"),"29",&[lib.clone()],&client,4096,Some((0,720))).is_err());
         assert!(preview_args(base,&base.join("instance"),&base.join("assets"),"29",&[PathBuf::from("relative.jar")],&client,4096,None).is_err());
+    }
+    #[test] fn workspace_validation_requires_contained_entries_of_expected_type(){
+        let root=tempfile::tempdir().unwrap();
+        let base=std::fs::canonicalize(root.path()).unwrap();
+        let dir=base.join("natives");
+        std::fs::create_dir(&dir).unwrap();
+        let file=dir.join("fixture.jar");
+        std::fs::write(&file,b"fixture").unwrap();
+        assert!(validate_workspace_entry(&base,&dir,true).is_ok());
+        assert!(validate_workspace_entry(&base,&file,false).is_ok());
+        assert!(validate_workspace_entry(&base,&dir,false).is_err());
+        assert!(validate_workspace_entry(&base,&file,true).is_err());
+        assert!(validate_workspace_entry(&base,&base,true).is_err());
+        assert!(validate_workspace_entry(&base,&base.join("missing"),false).is_err());
+        let outside=tempfile::tempdir().unwrap();
+        assert!(validate_workspace_entry(&base,outside.path(),true).is_err());
+        #[cfg(unix)]
+        {
+            let link=base.join("link");
+            std::os::unix::fs::symlink(outside.path(),&link).unwrap();
+            assert!(validate_workspace_entry(&base,&link,true).is_err());
+        }
     }
     #[test] fn vanilla_preparation_rejects_unsupported_requests_before_io(){
         let dir=tempfile::tempdir().unwrap();
