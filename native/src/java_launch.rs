@@ -100,11 +100,92 @@ pub fn smoke_class(root:&Path)->io::Result<()>{
     Ok(())
 }
 
+
+/// Prepared vanilla workspace, not an authenticated session or executable command.
+/// Paths are private; the caller must retain exclusive control over the workspace.
+#[derive(Debug)]
+pub struct PreparedVanilla {
+    workspace:PathBuf,
+    instance:PathBuf,
+    runtime:Runtime,
+    client:PathBuf,
+    libraries:Vec<PathBuf>,
+    assets:PathBuf,
+    asset_id:String,
+    memory_mib:u32,
+}
+impl PreparedVanilla {
+    pub fn workspace(&self)->&Path{&self.workspace}
+    pub fn instance(&self)->&Path{&self.instance}
+    pub fn assets(&self)->&Path{&self.assets}
+    pub fn asset_id(&self)->&str{&self.asset_id}
+    pub fn library_count(&self)->usize{self.libraries.len()}
+    pub fn java_major(&self)->u8{self.runtime.major}
+    pub fn client_path(&self)->&Path{&self.client}
+    pub fn memory_mib(&self)->u32{self.memory_mib}
+}
+fn validate_vanilla_request(profile:&EngineProfile,root:&Path,memory_mib:u32,consent:bool)->io::Result<()>{
+    if !consent{return Err(io::ErrorKind::PermissionDenied.into());}
+    if profile.minecraft!="1.21.11"||profile.loader!="vanilla"{
+        return Err(io::ErrorKind::Unsupported.into());
+    }
+    let p=plan(profile,root,&[21],memory_mib).map_err(|_|io::ErrorKind::InvalidInput)?;
+    if p.java_major!=21||!root.is_absolute(){return Err(io::ErrorKind::InvalidInput.into());}
+    Ok(())
+}
+/// Prepare all official files locally, in a fresh isolated workspace.
+/// No credentials, executable overrides, shell commands or game launch.
+/// Call only after local consent and the caller's entitlement checks.
+/// An incomplete workspace is removed on error; no files are redistributed.
+pub fn prepare_vanilla(profile:&EngineProfile,root:&Path,memory_mib:u32,consent:bool)->io::Result<PreparedVanilla>{
+    validate_vanilla_request(profile,root,memory_mib,consent)?;
+    if !std::fs::symlink_metadata(root)?.is_dir(){return Err(io::ErrorKind::InvalidInput.into());}
+    let root=std::fs::canonicalize(root)?;
+    let workspace=tempfile::Builder::new().prefix("nova-vanilla-").tempdir_in(&root)?;
+    let base=std::fs::canonicalize(workspace.path())?;
+    let runtime_root=base.join("runtime");
+    let libraries_root=base.join("libraries");
+    let client_root=base.join("client");
+    let assets=base.join("assets");
+    let instance=base.join("instance");
+    for path in [&runtime_root,&libraries_root,&client_root,&assets,&instance]{
+        std::fs::create_dir(path)?;
+    }
+    let manifest=crate::mojang::resolve()?;
+    let asset_plan=crate::mojang::resolve_assets(&manifest)?;
+    let releases=crate::adoptium::latest(21)?;
+    let runtime=crate::adoptium::install(releases.first().ok_or(io::ErrorKind::NotFound)?,&runtime_root)?;
+    probe_runtime(&runtime,21,&runtime_root,&instance)?;
+    let libraries=crate::mojang::cache_libraries(&manifest,&libraries_root)?;
+    crate::mojang::validate_natives(&manifest,&libraries_root)?;
+    let client=crate::mojang::cache_client(&manifest,&client_root,true)?;
+    let count=crate::mojang::cache_assets(&asset_plan,&assets,true)?;
+    if libraries.len()!=manifest.libraries.len()||count!=asset_plan.unique_count(){
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let asset_id=asset_plan.id().to_owned();
+    let _retained=workspace.keep();
+    Ok(PreparedVanilla{workspace:base,instance,runtime,client,libraries,assets,asset_id,memory_mib})
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
     fn profile()->EngineProfile{
         EngineProfile{schema:1,id:"nova-test".into(),engine:Engine::Java,minecraft:"1.21.11".into(),loader:"fabric".into()}
+    }
+    #[test] fn vanilla_preparation_rejects_unsupported_requests_before_io(){
+        let dir=tempfile::tempdir().unwrap();
+        let missing=dir.path().join("missing");
+        let mut p=profile();
+        p.loader="vanilla".into();
+        assert!(validate_vanilla_request(&p,&missing,4096,true).is_ok());
+        assert_eq!(prepare_vanilla(&p,&missing,4096,false).unwrap_err().kind(),io::ErrorKind::PermissionDenied);
+        assert!(prepare_vanilla(&p,&missing,4096,true).is_err());
+        assert!(validate_vanilla_request(&p,&missing,0,true).is_err());
+        p.loader="fabric".into();
+        assert_eq!(prepare_vanilla(&p,&missing,4096,true).unwrap_err().kind(),io::ErrorKind::Unsupported);
+        assert!(!missing.exists());
     }
     #[test] fn plans_java_without_creating_instance(){
         let dir=tempfile::tempdir().unwrap();
