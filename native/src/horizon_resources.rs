@@ -114,6 +114,14 @@ fn preparer(folder:&Path)->io::Result<PathBuf>{
     Ok(exe)
 }
 
+fn validate_preparation_root(root:&Path,inputs:&Inputs)->io::Result<()>{
+    if !root.is_absolute()||root.starts_with(&inputs.minecraft)||inputs.minecraft.starts_with(root)
+        ||inputs.server_jar.starts_with(root){
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    Ok(())
+}
+
 /// Experimental native-only preparation. The caller must own the local game,
 /// authorize preparation, and exclusively control root and inputs for the run.
 /// The fresh workspace is retained only after a successful process and basic
@@ -124,10 +132,8 @@ pub fn prepare_local(archive:&Path,minecraft:&Path,server_jar:&Path,root:&Path,c
     if !root.is_absolute()||!fs::symlink_metadata(root)?.is_dir(){return Err(io::ErrorKind::InvalidInput.into());}
     let root=fs::canonicalize(root)?;
     let inputs=verify(minecraft,server_jar,25)?;
-    if root.starts_with(&inputs.minecraft)||inputs.minecraft.starts_with(&root)||inputs.server_jar.starts_with(&root){
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
-    let workspace=tempfile::tempdir_in(&root)?;
+    validate_preparation_root(&root,&inputs)?;
+    let workspace=tempfile::Builder::new().prefix("nova-horizon-").tempdir_in(&root)?;
     let work=fs::canonicalize(workspace.path())?;
     let packages=work.join("packages");
     let java_root=work.join("java");
@@ -317,6 +323,21 @@ mod tests{
         fs::remove_file(root.join("facts.json")).unwrap();
         std::os::unix::fs::symlink(root.join("block-tags.json"),root.join("facts.json")).unwrap();
         assert!(validate_generated(&root).is_err());
+    }
+    #[test] fn preparation_root_cannot_overlap_java_inputs(){
+        let dir=tempfile::tempdir().unwrap();
+        let base=fs::canonicalize(dir.path()).unwrap();
+        let java=base.join("java");
+        let horizon=base.join("horizon");
+        let server=base.join("server.jar");
+        let inputs=Inputs{minecraft:java.clone(),client_jar:java.join("client.jar"),manifest:java.join("version.json"),server_jar:server.clone()};
+        assert!(validate_preparation_root(&horizon,&inputs).is_ok());
+        assert!(validate_preparation_root(&java,&inputs).is_err());
+        assert!(validate_preparation_root(&java.join("nested"),&inputs).is_err());
+        assert!(validate_preparation_root(&base,&inputs).is_err());
+        let nested_server=Inputs{server_jar:horizon.join("server.jar"),..inputs};
+        assert!(validate_preparation_root(&horizon,&nested_server).is_err());
+        assert_eq!(fs::read_dir(&base).unwrap().count(),0);
     }
     #[test] fn preparation_rejects_missing_consent_without_writes(){
         let dir=tempfile::tempdir().unwrap();
