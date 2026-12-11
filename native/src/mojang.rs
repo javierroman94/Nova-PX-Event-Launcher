@@ -64,17 +64,86 @@ struct AssetDescriptor{
 fn asset_id_ok(id:&str)->bool{
     !id.is_empty()&&id.len()<=32&&id.bytes().all(|b|b.is_ascii_digit())
 }
+#[derive(Debug,Clone,Default,Deserialize)]
+pub struct ArgumentTemplates{
+    jvm:Vec<serde_json::Value>,
+    game:Vec<serde_json::Value>,
+}
+impl ArgumentTemplates{
+    /// Resolve official templates without substituting credentials or executing them.
+    pub fn select(&self,os:&str,arch:&str,custom_resolution:bool)->io::Result<(Vec<String>,Vec<String>)>{
+        Ok((select_arguments(&self.jvm,os,arch,custom_resolution)?,select_arguments(&self.game,os,arch,custom_resolution)?))
+    }
+}
+fn select_arguments(entries:&[serde_json::Value],os:&str,arch:&str,resolution:bool)->io::Result<Vec<String>>{
+    if entries.len()>256{return Err(invalid());}
+    let mut out=Vec::new();
+    for entry in entries{
+        let value=if entry.is_string(){entry}else{
+            let object=entry.as_object().ok_or_else(invalid)?;
+            if object.len()!=2{return Err(invalid());}
+            let rules=object.get("rules").and_then(|r|r.as_array()).ok_or_else(invalid)?;
+            if rules.is_empty()||rules.len()>32{return Err(invalid());}
+            let mut allow=false;
+            for rule in rules{
+                let r=rule.as_object().ok_or_else(invalid)?;
+                if r.keys().any(|k|!matches!(k.as_str(),"action"|"os"|"features")){return Err(invalid());}
+                let action=r.get("action").and_then(|v|v.as_str()).ok_or_else(invalid)?;
+                if !matches!(action,"allow"|"disallow"){return Err(invalid());}
+                let mut matched=true;
+                if let Some(v)=r.get("os"){
+                    let predicates=v.as_object().ok_or_else(invalid)?;
+                    for (k,v) in predicates{
+                        let expected=v.as_str().ok_or_else(invalid)?;
+                        match k.as_str(){
+                            "name"=>matched &= expected==os,
+                            "arch"=>matched &= expected==arch,
+                            _=>return Err(io::ErrorKind::Unsupported.into()),
+                        }
+                    }
+                }
+                if let Some(v)=r.get("features"){
+                    let features=v.as_object().ok_or_else(invalid)?;
+                    for (k,v) in features{
+                        let expected=v.as_bool().ok_or_else(invalid)?;
+                        let actual=match k.as_str(){
+                            "has_custom_resolution"=>resolution,
+                            "is_demo_user"|"has_quick_plays_support"|"is_quick_play_singleplayer"|"is_quick_play_multiplayer"|"is_quick_play_realms"=>false,
+                            _=>return Err(io::ErrorKind::Unsupported.into()),
+                        };
+                        matched &= expected==actual;
+                    }
+                }
+                if matched{allow=action=="allow";}
+            }
+            if !allow{continue;}
+            object.get("value").ok_or_else(invalid)?
+        };
+        let values=if let Some(a)=value.as_array(){a.iter().collect::<Vec<_>>()}else{vec![value]};
+        for v in values{
+            let arg=v.as_str().ok_or_else(invalid)?;
+            if arg.is_empty()||arg.len()>4096||arg.chars().any(char::is_control)||out.len()>=512{return Err(invalid());}
+            out.push(arg.to_owned());
+        }
+    }
+    Ok(out)
+}
 #[derive(Deserialize)]
 struct Manifest{
     id:String,#[serde(rename="type")] kind:String,#[serde(rename="mainClass")] main_class:String,
     #[serde(rename="javaVersion")] java:JavaVersion,downloads:Downloads,libraries:Vec<Library>,
     #[serde(rename="assetIndex")] asset_index:AssetDescriptor,
     assets:String,
+    arguments:ArgumentTemplates,
 }
 #[derive(Debug)]
 pub struct VanillaPlan{
     pub version:String,pub main_class:String,pub java_major:u8,
     pub client:Artifact,pub libraries:Vec<Artifact>,asset_index:AssetDescriptor,
+    arguments:ArgumentTemplates,
+}
+impl VanillaPlan{
+    pub fn argument_templates(&self)->&ArgumentTemplates{&self.arguments}
 }
 fn path_ok(path:&str)->bool{
     path.len()<=512&&path.split('/').count()<=16&&path.split('/').all(crate::artifact::safe_filename)
@@ -122,7 +191,7 @@ fn parse(bytes:&[u8],os:&str,arch:&str)->io::Result<VanillaPlan>{
         libraries.push(a);
     }
     if libraries.is_empty(){return Err(invalid());}
-    Ok(VanillaPlan{version:m.id,main_class:m.main_class,java_major:m.java.major,client:m.downloads.client,libraries,asset_index:m.asset_index})
+    Ok(VanillaPlan{version:m.id,main_class:m.main_class,java_major:m.java.major,client:m.downloads.client,libraries,asset_index:m.asset_index,arguments:m.arguments})
 }
 /// Resolve official release metadata and verify the version JSON against the
 /// SHA-1 in the official HTTPS index. This is not a signature or entitlement.
@@ -680,7 +749,7 @@ mod tests{
     }
     #[test] fn client_download_requires_consent_before_io(){
         let a=Artifact{url:"invalid".into(),sha1:String::new(),size:0,path:None};
-        let plan=VanillaPlan{version:VERSION.into(),main_class:String::new(),java_major:21,client:a.clone(),libraries:vec![],asset_index:AssetDescriptor{id:"1".into(),artifact:a}};
+        let plan=VanillaPlan{version:VERSION.into(),main_class:String::new(),java_major:21,client:a.clone(),libraries:vec![],asset_index:AssetDescriptor{id:"1".into(),artifact:a},arguments:ArgumentTemplates::default()};
         let root=std::path::Path::new("not-existing");
         assert_eq!(cache_client(&plan,root,false).unwrap_err().kind(),io::ErrorKind::PermissionDenied);
         assert!(cache_client(&plan,root,true).is_err());
@@ -717,6 +786,25 @@ mod tests{
         assert!(trusted("https://libraries.minecraft.net/a.jar","libraries.minecraft.net"));
         assert!(!trusted("https://libraries.minecraft.net.evil.test/a.jar","libraries.minecraft.net"));
         assert_eq!(digest(b"abc"),"a9993e364706816aba3e25717850c26c9cd0d89d");
+    }
+    #[test] fn official_argument_templates_select_platform_and_features(){
+        let templates:ArgumentTemplates=serde_json::from_str(r#"{"jvm":["-cp","${classpath}",{"rules":[{"action":"allow","os":{"name":"osx"}}],"value":"-XstartOnFirstThread"}],"game":["--username","${auth_player_name}",{"rules":[{"action":"allow","features":{"has_custom_resolution":true}}],"value":["--width","${resolution_width}"]},{"rules":[{"action":"allow","features":{"is_demo_user":true}}],"value":"--demo"}]}"#).unwrap();
+        let (jvm,game)=templates.select("osx","arm64",true).unwrap();
+        assert_eq!(jvm,vec!["-cp","${classpath}","-XstartOnFirstThread"]);
+        assert_eq!(game,vec!["--username","${auth_player_name}","--width","${resolution_width}"]);
+        let (jvm,game)=templates.select("linux","x86_64",false).unwrap();
+        assert_eq!(jvm.len(),2);
+        assert_eq!(game.len(),2);
+    }
+    #[test] fn official_argument_templates_reject_unknown_predicates(){
+        for rule in [
+            r#"{"action":"allow","features":{"unknown":true}}"#,
+            r#"{"action":"allow","os":{"version":"some-regex"}}"#,
+            r#"{"action":"invalid"}"#,
+        ]{
+            let entry:serde_json::Value=serde_json::from_str(&format!(r#"{{"rules":[{rule}],"value":"x"}}"#)).unwrap();
+            assert!(select_arguments(&[entry],"linux","x86_64",false).is_err());
+        }
     }
     #[test] fn rule_order_and_unsupported_predicates(){
         let rules:Vec<Rule>=serde_json::from_str(r#"[{"action":"allow"},{"action":"disallow","os":{"name":"windows"}}]"#).unwrap();
