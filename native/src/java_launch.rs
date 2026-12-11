@@ -215,6 +215,12 @@ pub fn prepare_vanilla(profile:&EngineProfile,root:&Path,memory_mib:u32,consent:
     for file in libraries.iter().chain(std::iter::once(&client)){
         validate_workspace_entry(&base,file,false)?;
     }
+    // Recheck every prepared JAR against the original manifest before
+    // retaining the workspace. A failed check leaves no completed install.
+    for (file,artifact) in libraries.iter().zip(&manifest.libraries){
+        crate::mojang::revalidate_artifact(file,artifact)?;
+    }
+    crate::mojang::revalidate_artifact(&client,&manifest.client)?;
     let _retained=workspace.keep();
     Ok(PreparedVanilla{workspace:base,instance,runtime,client,libraries,assets,asset_id,memory_mib,argument_templates})
 }
