@@ -435,6 +435,26 @@ fn ensure_asset(c:&Client,objects:&std::path::Path,hash:&str,size:u64)->io::Resu
     let dest=dir.join(hash);
     ensure_file(c,&dir,&a,dest)
 }
+
+const ASSET_WORKERS:usize=8;
+/// Run bounded batches, joining every started worker before returning.
+/// All hashes are distinct; workers may share prefix directories, but
+/// never publish the same file. Failed batches leave valid objects cached.
+fn asset_batch(c:&Client,objects:&std::path::Path,items:&[(&String,&u64)])->io::Result<()>{
+    if items.is_empty()||items.len()>ASSET_WORKERS{return Err(invalid());}
+    std::thread::scope(|scope|{
+        let handles:Vec<_>=items.iter().map(|&(hash,size)|scope.spawn(move||{
+            ensure_asset(c,objects,hash,*size).map(|_|())
+        })).collect();
+        let mut result=Ok(());
+        for handle in handles{
+            let next=handle.join().unwrap_or_else(|_|Err(io::Error::other("Asset worker failed")));
+            if result.is_ok()&&next.is_err(){result=next;}
+        }
+        result
+    })
+}
+
 /// Populate the standard hash-addressed objects tree in an existing private,
 /// exclusively controlled local directory. No entitlement or game launch.
 /// Explicit consent is required for the full resource download.
@@ -445,7 +465,8 @@ pub fn cache_assets(plan:&AssetPlan,root:&std::path::Path,consent:bool)->io::Res
     let objects=private_dir(&root.join("objects"))?;
     if objects.parent()!=Some(root.as_path()){return Err(invalid());}
     let c=client()?;
-    for (hash,size) in &plan.objects{ensure_asset(&c,&objects,hash,*size)?;}
+    let entries:Vec<_>=plan.objects.iter().collect();
+    for chunk in entries.chunks(ASSET_WORKERS){asset_batch(&c,&objects,chunk)?;}
     // The index is published only after every referenced object is verified.
     // Use its digest as the local filename until the official asset ID is wired.
     let indexes=private_dir(&root.join("indexes"))?;
@@ -454,16 +475,27 @@ pub fn cache_assets(plan:&AssetPlan,root:&std::path::Path,consent:bool)->io::Res
     ensure_file(&c,&indexes,&plan.index,dest)?;
     Ok(plan.unique_count())
 }
-/// Real index verification and one small asset download/reuse/repair.
+/// Real index verification and eight small concurrent asset downloads,
+/// reuse of all eight, and repair of one.
 /// Temporary data only; no CI artifact uploads or game execution.
 pub fn smoke_assets(root:&std::path::Path)->io::Result<(usize,usize)>{
     let root=std::fs::canonicalize(root)?;
     let plan=resolve_assets(&resolve()?)?;
     let objects=private_dir(&root.join("objects"))?;
-    let (hash,size)=plan.objects.iter().filter(|(_,s)|**s>0).min_by_key(|(_,s)|**s).ok_or_else(invalid)?;
+    let mut selected:Vec<_>=plan.objects.iter().filter(|(_,s)|**s>0&&**s<=64*1024).collect();
+    selected.sort_by_key(|(_,s)|**s);
+    selected.truncate(ASSET_WORKERS);
+    if selected.len()!=ASSET_WORKERS{return Err(invalid());}
+    let (hash,size)=selected[0];
     let c=client()?;
-    let (p,first)=ensure_asset(&c,&objects,hash,*size)?;
-    if first!=CacheResult::Downloaded||ensure_asset(&c,&objects,hash,*size)?.1!=CacheResult::Reused{return Err(invalid());}
+    asset_batch(&c,&objects,&selected)?;
+    for &(h,n) in &selected{
+        let (path,status)=ensure_asset(&c,&objects,h,*n)?;
+        if status!=CacheResult::Reused||!matches_artifact(&path,&asset_artifact(h,*n)?)?{return Err(invalid());}
+    }
+    let (p,status)=ensure_asset(&c,&objects,hash,*size)?;
+    if status!=CacheResult::Reused{return Err(invalid());}
+    println!("NOVA_MOJANG_ASSET_BATCH PASS count={}",selected.len());
     std::fs::write(&p,b"corrupt")?;
     if ensure_asset(&c,&objects,hash,*size)?.1!=CacheResult::Downloaded
         ||!matches_artifact(&p,&asset_artifact(hash,*size)?)?{return Err(invalid());}
@@ -473,6 +505,14 @@ pub fn smoke_assets(root:&std::path::Path)->io::Result<(usize,usize)>{
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test] fn asset_batch_rejects_empty_or_oversized_work(){
+        let root=tempfile::tempdir().unwrap();
+        let c=client().unwrap();
+        assert!(asset_batch(&c,root.path(),&[]).is_err());
+        let hash="0".repeat(40);
+        let size=1u64;
+        assert!(asset_batch(&c,root.path(),&vec![(&hash,&size);ASSET_WORKERS+1]).is_err());
+    }
     #[test] fn asset_index_integrity_and_deduplication(){
         let hash=digest(b"abc");
         let bytes=format!(r#"{{"objects":{{"a/b":{{"hash":"{hash}","size":3}},"c/d":{{"hash":"{hash}","size":3}}}}}}"#);
