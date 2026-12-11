@@ -52,7 +52,19 @@ pub(crate) fn run(executable:&Path,working:&Path,args:&[std::ffi::OsString],time
         match exited(&mut child){
             Ok(true)=>{
                 #[cfg(unix)]
-                stop_group(&child)?;
+                {
+                    let cleanup=stop_group(&child);
+                    let status=child.wait()?;
+                    // Darwin may reject a signal to a group whose leader is already a zombie.
+                    // Only tolerate this after waitid has confirmed exit; never on timeout.
+                    if let Err(e)=cleanup{
+                        if !(cfg!(target_os="macos")&&e.raw_os_error()==Some(libc::EPERM)){
+                            return Err(e);
+                        }
+                    }
+                    return Ok(status);
+                }
+                #[cfg(not(unix))]
                 return child.wait();
             },
             Ok(false) if started.elapsed()<timeout=>thread::sleep(Duration::from_millis(25)),
@@ -127,6 +139,16 @@ mod tests{
         assert!(!child.wait().unwrap().success());
         thread::sleep(Duration::from_millis(1200));
         assert!(!path.exists());
+    }
+    #[cfg(unix)]
+    #[test] fn ordinary_exit_preserves_status(){
+        let dir=tempfile::tempdir().unwrap();
+        let shell=std::fs::canonicalize("/bin/sh").unwrap();
+        let work=std::fs::canonicalize(dir.path()).unwrap();
+        for code in ["exit 0","exit 7"]{
+            let status=probe(&shell,&work,&["-c",code],Duration::from_secs(5)).unwrap();
+            assert_eq!(status.code(),Some(if code=="exit 0"{0}else{7}));
+        }
     }
     #[cfg(unix)]
     #[test] fn normal_exit_stops_remaining_group(){
