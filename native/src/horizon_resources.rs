@@ -12,8 +12,8 @@ fn checked_file(root:&Path,relative:&str,limit:u64)->io::Result<PathBuf>{
     let candidate=root.join(relative);
     let meta=fs::symlink_metadata(&candidate)?;
     if !meta.is_file()||meta.len()==0||meta.len()>limit{return Err(io::ErrorKind::InvalidData.into());}
-    let canonical=fs::canonicalize(candidate)?;
-    if !canonical.starts_with(root){return Err(io::ErrorKind::PermissionDenied.into());}
+    let canonical=fs::canonicalize(&candidate)?;
+    if canonical!=candidate||!canonical.starts_with(root){return Err(io::ErrorKind::PermissionDenied.into());}
     Ok(canonical)
 }
 /// Native caller chooses a local official game root and an existing server JAR.
@@ -98,9 +98,7 @@ pub fn plan_preparation(minecraft:&Path,server_jar:&Path,java_major:u8,root:&Pat
     if !root.is_absolute()||!fs::symlink_metadata(root)?.is_dir(){return Err(io::ErrorKind::InvalidInput.into());}
     let root=fs::canonicalize(root)?;
     let inputs=verify(minecraft,server_jar,java_major)?;
-    if root.starts_with(&inputs.minecraft)||inputs.minecraft.starts_with(&root){
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
+    validate_preparation_root(&root,&inputs)?;
     Ok(PreparationPlan{args:prepare_args(&inputs,&root),output:root.join(".local/horizon-client/26.3")})
 }
 
@@ -180,7 +178,7 @@ pub fn prepare_local(archive:&Path,minecraft:&Path,server_jar:&Path,root:&Path,c
 fn check_output(root:&Path,output:&Path)->io::Result<PathBuf>{
     if !fs::symlink_metadata(output)?.is_dir(){return Err(io::ErrorKind::InvalidData.into());}
     let canonical=fs::canonicalize(output)?;
-    if !canonical.starts_with(root)||canonical==root{return Err(io::ErrorKind::PermissionDenied.into());}
+    if canonical!=output||!canonical.starts_with(root)||canonical==root{return Err(io::ErrorKind::PermissionDenied.into());}
     if fs::read_dir(&canonical)?.next().transpose()?.is_none(){return Err(io::ErrorKind::InvalidData.into());}
     Ok(canonical)
 }
@@ -366,6 +364,19 @@ mod tests{
         fs::remove_file(root.join("facts.json")).unwrap();
         std::os::unix::fs::symlink(root.join("block-tags.json"),root.join("facts.json")).unwrap();
         assert!(validate_generated(&root).is_err());
+    }
+    #[cfg(unix)]
+    #[test] fn rejects_indirect_symlinks_even_inside_private_root(){
+        let dir=tempfile::tempdir().unwrap();
+        let root=fs::canonicalize(dir.path()).unwrap();
+        let actual=root.join("actual");
+        fs::create_dir_all(actual.join("output")).unwrap();
+        fs::write(actual.join("output/fixture"),b"test").unwrap();
+        std::os::unix::fs::symlink(&actual,root.join("alias")).unwrap();
+        assert!(checked_file(&root,"actual/output/fixture",1024).is_ok());
+        assert!(checked_file(&root,"alias/output/fixture",1024).is_err());
+        assert!(check_output(&root,&actual.join("output")).is_ok());
+        assert!(check_output(&root,&root.join("alias/output")).is_err());
     }
     #[test] fn preparation_root_cannot_overlap_java_inputs(){
         let dir=tempfile::tempdir().unwrap();
