@@ -1,0 +1,53 @@
+name: Nova distribution review
+on:
+  push:
+    branches: [revision-nova-rust-core]
+permissions:
+  contents: read
+jobs:
+  distribution-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked npm dependencies
+        run: npm ci --ignore-scripts
+      - name: Collect npm notices
+        run: |
+          mkdir -p review-reports
+          node tools/third-party-notices.js > review-reports/npm-notices.txt || echo 'Npm notices require review'
+      - name: Collect Rust notices
+        run: |
+          cargo metadata --locked --format-version 1 --manifest-path native/Cargo.toml > "${RUNNER_TEMP}/nova-native-metadata.json"
+          node tools/collect-rust-notices.js "${RUNNER_TEMP}/nova-native-metadata.json" > review-reports/rust-native-notices.json || echo 'Native crate notices require review'
+          cargo metadata --locked --format-version 1 --manifest-path native-desktop/Cargo.toml > "${RUNNER_TEMP}/nova-desktop-metadata.json"
+          node tools/collect-rust-notices.js "${RUNNER_TEMP}/nova-desktop-metadata.json" > review-reports/rust-desktop-notices.json || echo 'Desktop crate notices require review'
+      - name: Install pinned Electron runtime
+        run: node node_modules/electron/install.js
+      - name: Collect Electron runtime notices
+        run: |
+          test -s node_modules/electron/dist/LICENSE
+          test -s node_modules/electron/dist/LICENSES.chromium.html
+          cp node_modules/electron/dist/LICENSE review-reports/electron-LICENSE.txt
+          cp node_modules/electron/dist/LICENSES.chromium.html review-reports/electron-LICENSES.chromium.html
+          node test/electron-notices.test.js
+      - name: Build unpacked Linux application without publishing
+        run: node node_modules/electron-builder/cli.js --linux --x64 --dir --publish never
+      - name: Inspect compiled application
+        run: |
+          test -f dist/linux-unpacked/resources/app.asar
+          node tools/audit-unpacked.js dist/linux-unpacked > review-reports/linux-unpacked-audit.json
+      - name: Upload review reports only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-distribution-review
+          path: review-reports/
+          if-no-files-found: error
+          retention-days: 7
