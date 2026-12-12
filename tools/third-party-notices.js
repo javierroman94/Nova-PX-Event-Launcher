@@ -25,6 +25,20 @@ function collect(root) {
       if (!info.isFile() || info.size > 2 * 1024 * 1024) continue;
       texts.push(name + '\n\n' + fs.readFileSync(file, 'utf8'));
     }
+    // Some older packages include the complete MIT grant in README rather than LICENSE.
+    if (!texts.length && entry.license === 'MIT') {
+      for (const name of fs.readdirSync(dir).filter(n => /^readme(?:\..*)?$/i.test(n)).sort()) {
+        const file = path.join(dir, name);
+        const info = fs.lstatSync(file);
+        if (!info.isFile() || info.size > 2 * 1024 * 1024) continue;
+        const body = fs.readFileSync(file, 'utf8');
+        const match = body.match(/copyright\s*(?:\(c\)|©)?[^\r\n]*[\s\S]*?permission is hereby granted[\s\S]*?the software is provided[\s\S]*?(?:other dealings in the software|use or other dealings in the software)\.?/i);
+        if (match && /copyright notice and this permission notice/i.test(match[0]) && /without warranty/i.test(match[0])) {
+          texts.push(name + ' (MIT grant; review extracted notice)\n\n' + match[0]);
+          break;
+        }
+      }
+    }
     if (!texts.length) missing.push(relative + ' (license/notice text not found)');
     sections.push([relative + ' @ ' + pkg.version, 'Declared license: ' + (entry.license || 'NOT DECLARED'), ...texts].join('\n\n'));
   }
