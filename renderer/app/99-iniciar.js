@@ -22,9 +22,22 @@
     $('nav-horizon').hidden = false;
     const button = $('horizon-open');
     const status = $('horizon-status');
+    let active = false;
+    let stage = '';
+    window.api.onStatus((event) => {
+      if (!active) return;
+      // Only the existing fixed Horizon lifecycle messages are relevant.
+      if (event?.text === 'Preparando Horizon en una instancia privada…') {
+        stage = 'Preparación y ejecución de la instancia privada';
+      } else if (event?.text === 'Horizon se cerró.') {
+        stage = 'Instancia cerrada';
+      }
+    });
     button.addEventListener('click', async () => {
       if (button.disabled) return;
       button.disabled = true;
+      active = true;
+      stage = 'Validación inicial y selección de archivos';
       button.setAttribute('aria-busy', 'true');
       const started = performance.now();
       let elapsed = 0;
@@ -32,7 +45,7 @@
         elapsed = Math.floor((performance.now() - started) / 1000);
         const minutes = Math.floor(elapsed / 60);
         const seconds = String(elapsed % 60).padStart(2, '0');
-        status.textContent = 'Operación Horizon en curso · ' + minutes + ':' + seconds +
+        status.textContent = stage + ' · ' + minutes + ':' + seconds +
           ' · La preparación inicial puede tardar. Si se abre el juego, este indicador seguirá activo hasta que termine.';
       };
       showActivity();
@@ -46,6 +59,7 @@
         status.textContent = 'No se pudo abrir Horizon experimental.';
       } finally {
         clearInterval(activityTimer);
+        active = false;
         button.removeAttribute('aria-busy');
         button.disabled = false;
       }
