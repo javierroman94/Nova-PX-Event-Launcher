@@ -39,6 +39,12 @@ jobs:
           test -s review-reports/upstream-notices.json
       - name: Apply reviewed upstream notices
         run: node tools/apply-reviewed-notices.js review-reports
+      - name: Audit SDK dependency scope
+        run: |
+          for target in x86_64-pc-windows-msvc x86_64-unknown-linux-gnu aarch64-apple-darwin; do
+            cargo metadata --locked --format-version 1 --filter-platform "$target" --manifest-path native-desktop/Cargo.toml > "${RUNNER_TEMP}/nova-sdk-$target.json"
+          done
+          node tools/audit-sdk-notice-scope.js "${RUNNER_TEMP}/nova-sdk-x86_64-pc-windows-msvc.json" "${RUNNER_TEMP}/nova-sdk-x86_64-unknown-linux-gnu.json" "${RUNNER_TEMP}/nova-sdk-aarch64-apple-darwin.json" > review-reports/sdk-notice-scope.json
       - name: Install pinned Electron runtime
         run: node node_modules/electron/install.js
       - name: Collect Electron runtime notices
