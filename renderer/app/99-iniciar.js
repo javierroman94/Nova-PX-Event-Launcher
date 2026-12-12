@@ -18,6 +18,25 @@
     window.api.systemInfo()
   ]);
 
+  if (cfg.experimentalHorizon === true) {
+    $('nav-horizon').hidden = false;
+    const button = $('horizon-open');
+    const status = $('horizon-status');
+    button.addEventListener('click', async () => {
+      if (button.disabled) return;
+      button.disabled = true;
+      status.textContent = '';
+      try {
+        await window.api.openPrivateHorizon();
+      } catch {
+        status.textContent = 'No se pudo abrir Horizon experimental.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+    moveIndicator();
+  }
+
   // "Nova PX - Event Launcher" se muestra en dos líneas: nombre y subtítulo.
   const [brandName, ...brandRest] = cfg.launcherName.split(' - ');
   $('brand-name').textContent = brandName;

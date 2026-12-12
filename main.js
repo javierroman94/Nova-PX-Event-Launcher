@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, MenuItem, nativeImage, safeStorage: electronSafeStorage, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeImage, safeStorage: electronSafeStorage, Notification } = require('electron');
 const tiempoJugado = require('./renderer/tiempo-jugado');
 const os = require('os');
 const path = require('path');
@@ -532,7 +532,6 @@ function isExperimentalHorizonEnabled() {
 }
 
 function createWindow(opts = {}) {
-  const showHorizonMenu = isExperimentalHorizonEnabled();
   mainWindow = new BrowserWindow({
     show: opts.show !== false,
     width: 1120,
@@ -542,9 +541,8 @@ function createWindow(opts = {}) {
     title: config.launcherName,
     icon: ICON,
     backgroundColor: '#0d0f16',
-    // El menú nativo experimental necesita el marco estándar de Windows.
-    ...(process.platform === 'win32' && !showHorizonMenu
-      ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#0d0f16', symbolColor: '#e8eaf2', height: 52 } } : {}),
+    // Barra de título propia en Windows: el color la sigue el estilo elegido (ver win:overlay).
+    ...(process.platform === 'win32' ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#0d0f16', symbolColor: '#e8eaf2', height: 52 } } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       webSecurity: true,
@@ -555,7 +553,7 @@ function createWindow(opts = {}) {
       autoplayPolicy: 'no-user-gesture-required' // la animación de inicio suena sola
     }
   });
-  mainWindow.setMenuBarVisibility(showHorizonMenu);
+  mainWindow.setMenuBarVisibility(false);
   // La ventana solo muestra la interfaz del launcher: los enlaces https se abren en el navegador y nada más.
   // El launcher no necesita cámara, micrófono, ubicación ni notificaciones del navegador: se niegan todos los permisos.
   mainWindow.webContents.session.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
@@ -868,6 +866,14 @@ async function launchExperimentalHorizon() {
   }
 }
 
+ipcMain.handle('horizon:open-private', (event, ...args) => {
+  if (args.length || !isExperimentalHorizonEnabled() || !mainWindow ||
+      mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) {
+    throw new Error('Horizon experimental no está disponible.');
+  }
+  return launchExperimentalHorizon();
+});
+
 app.whenReady().then(() => {
   if (!gotLock) return;
   applyDiscordSetting();
@@ -898,14 +904,6 @@ app.whenReady().then(() => {
   downloadLimit = readSettings().downloadLimitMbps;
   applyAutostart();
   const startHidden = process.argv.includes(START_HIDDEN_ARG);
-  if (isExperimentalHorizonEnabled()) {
-    const menu = Menu.getApplicationMenu() || new Menu();
-    menu.append(new MenuItem({
-      label: 'Horizon experimental',
-      submenu: [{ label: 'Abrir instancia privada…', click: () => { void launchExperimentalHorizon(); } }]
-    }));
-    Menu.setApplicationMenu(menu);
-  }
   createWindow({ show: !startHidden });
   if (startHidden) createTray();
   setTimeout(setupUpdater, 5000); // busca actualizaciones cuando la ventana ya está abierta
@@ -925,7 +923,8 @@ ipcMain.handle('config:get', () => ({
   launcherName: config.launcherName,
   defaultRamGb: config.defaultRamGb,
   remoteBase: (config.remoteBase || '').replace(/\/$/, ''),
-  version: app.getVersion()
+  version: app.getVersion(),
+  experimentalHorizon: isExperimentalHorizonEnabled()
 }));
 
 ipcMain.handle('update:state', () => updateState);

@@ -109,7 +109,7 @@ passed after copying the sounds. The Windows Job Object test verified
 that a child receives the fixture over stdin through EOF. The CLI
 rejected a malformed session before contacting any account service.
 
-The development-only Electron menu requires `NOVA_NATIVE_DEV_HORIZON=1`
+The development-only Horizon page and command search require `NOVA_NATIVE_DEV_HORIZON=1`
 and a trusted local `native/target/release/nova-native.exe`. Sign in through
 Nova's Microsoft flow and select the pinned archive and the authorized
 Minecraft inputs in the native dialogs. Use a compatible historical

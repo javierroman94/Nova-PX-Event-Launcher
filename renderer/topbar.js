@@ -256,6 +256,12 @@
       if (btn && btn.hidden) continue;
       items.push({ label: t[0], hint: t[1], run: () => goTo(tab) });
     }
+    if (!$('nav-horizon').hidden) {
+      items.push({ label: 'Abrir instancia privada', hint: 'Horizon experimental', run: () => {
+        goTo('horizon');
+        $('horizon-open').click();
+      } });
+    }
     for (const p of packs) items.push({ label: p.title, hint: `Modpack · Minecraft ${p.mcVersion}`, run: () => { goTo('modpacks'); openDetail(p); } });
     // Las secciones internas de Ajustes también se pueden abrir desde la búsqueda global.
     for (const section of document.querySelectorAll('#page-settings .set-item')) {

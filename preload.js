@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('api', {
   // general
   getConfig: () => ipcRenderer.invoke('config:get'),
+  openPrivateHorizon: () => ipcRenderer.invoke('horizon:open-private'),
   getData: (name) => ipcRenderer.invoke('data:get', name),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (s) => ipcRenderer.invoke('settings:save', s),
