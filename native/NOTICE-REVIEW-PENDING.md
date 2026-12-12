@@ -17,14 +17,22 @@ provide the Apache-2.0 text as a declared license option. The review pipeline
 includes that original text for both crates. The separate `ndk-sys` crate
 contains generated SDK bindings and remains in scope review.
 
-## Remaining 25 entries
-- npm: checksum 1.0.0, lazy-val 1.0.5, tr46 0.0.3. Updating checksum preserves MCLC's callback API but the new package also lacks the full original grant. lazy-val has no newer published release. whatwg-url 5 uses tr46's legacy positional API in the Microsoft authentication dependency chain.
+## Local npm replacements
+
+The repository now supplies independent MIT implementations for
+`checksum` and `lazy-val`. Both are installed from the tracked `vendor/`
+directories, and their licenses are included in the installed packages.
+MCLC keeps its callback checksum API, and Electron's updater and builder
+keep the lazy-value getter, setter and retry behavior.
+
+## Remaining 23 entries
+- npm: tr46 0.0.3. whatwg-url 5 uses tr46's legacy positional API in the Microsoft authentication dependency chain.
 - Other Rust: winapi-i686-pc-windows-gnu 0.4.0, winapi-x86_64-pc-windows-gnu 0.4.0. The Rust source headers identify the dual license. Scope for the bundled GNU import libraries remains to be confirmed.
 - SDK family: block2 0.6.2, dispatch2 0.3.1, objc2 0.6.5, objc2-encode 4.1.0, objc2-exception-helper 0.1.1; objc2-app-kit, objc2-cloud-kit, objc2-core-data, objc2-core-foundation, objc2-core-graphics, objc2-core-image, objc2-core-location, objc2-core-text, objc2-foundation, objc2-io-surface, objc2-quartz-core, objc2-ui-kit, objc2-user-notifications, objc2-web-kit (all 0.3.2).
 - Android: ndk-sys 0.6.0+11769913.
 
 ## Distribution boundary
-Electron package.json files list does not explicitly include native-desktop or native. Tauri preview is private (publish=false); its redistribution is not approved. Do not equate Electron unpacked inspection with Tauri binary inspection. Windows x64 and Linux x64 filtered Cargo resolutions have zero objc2/NDK dependencies; macOS ARM64 has 12 objc2 and zero NDK. Ten SDK entries are outside these three resolved targets, not cleared for other targets or source redistribution. macOS x64 is configured for Electron packaging and has not been covered by the Rust target scope report. Retain the 25 unresolved entries in full-source review until evidence supports narrower clearance.
+Electron package.json files list does not explicitly include native-desktop or native. Tauri preview is private (publish=false); its redistribution is not approved. Do not equate Electron unpacked inspection with Tauri binary inspection. Windows x64 and Linux x64 filtered Cargo resolutions have zero objc2/NDK dependencies; macOS ARM64 has 12 objc2 and zero NDK. Ten SDK entries are outside these three resolved targets, not cleared for other targets or source redistribution. macOS x64 is configured for Electron packaging and has not been covered by the Rust target scope report. Retain the 23 unresolved entries in full-source review until evidence supports narrower clearance.
 
 ## Acceptance boundary
 Issue #99 requires real authorized Java and Horizon startup, resource ownership and artifact/license verification. Green CI alone cannot satisfy these criteria. No release, merge, or phase 4 advancement authorized here.

@@ -21,6 +21,21 @@ assert.ok(atLeast(reqPkg.version.split('.').map(Number), [3, 0, 0]), '@cypress/r
 assert.ok(atLeast(fromMclc('adm-zip'), [0, 6, 1]), 'adm-zip >= 0.6.1 (GHSA-xcpc-8h2w-3j85 y otras)');
 assert.ok(atLeast(fromMclc('uuid'), [11, 1, 1]), 'uuid >= 11.1.1 (GHSA-w5hq-g745-h8pq)');
 assert.deepStrictEqual(fromMclc('checksum'), [1, 0, 0]);
+const lockedPackages = require('../package-lock.json').packages;
+for (const name of ['checksum', 'lazy-val']) {
+  assert.strictEqual(lockedPackages['node_modules/' + name].resolved, 'file:vendor/' + name);
+  assert.ok(fs.readFileSync(require.resolve(name + '/LICENSE'), 'utf8').includes('Nova PX'));
+}
+const { Lazy } = require('lazy-val');
+const lazy = new Lazy(() => false);
+assert.strictEqual(lazy.hasValue, false);
+assert.strictEqual(lazy.value, false);
+assert.strictEqual(lazy.hasValue, true);
+lazy.value = 'replacement';
+assert.strictEqual(lazy.value, 'replacement');
+const retry = new Lazy(() => { throw new Error('fixture'); });
+assert.throws(() => retry.value, /fixture/);
+assert.strictEqual(retry.hasValue, false);
 assert.ok(atLeast(fromReq('form-data'), [2, 5, 6]), 'form-data corregido dentro de request');
 assert.ok(atLeast(fromReq('qs'), [6, 15, 5]), 'qs >= 6.15.5 dentro de request');
 assert.ok(atLeast(fromReq('tough-cookie'), [4, 1, 3]), 'tough-cookie >= 4.1.3 dentro de request (GHSA-72xf-g2v4-qvf3)');

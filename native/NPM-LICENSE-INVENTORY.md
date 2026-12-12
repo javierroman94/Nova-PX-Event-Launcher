@@ -1,6 +1,6 @@
 # Inventario de licencias npm — distribución preliminar
 
-Fuente: package-lock.json, blob `b2e4588ecac3a703b9c622bd3ee0365bff4d9ae6`. Incluye entradas no marcadas dev, no el contenido final del instalador. Los textos originales de licencia y copyright, Electron/Chromium y recursos gráficos requieren revisión independiente. No sustituye THIRD-PARTY-NOTICES de una distribución real.
+Fuente: package-lock.json, blob `d3e35a6f7e1841df96d50253a50703ce892637b3`. Incluye entradas no marcadas dev, no el contenido final del instalador. Los textos originales de licencia y copyright, Electron/Chromium y recursos gráficos requieren revisión independiente. No sustituye THIRD-PARTY-NOTICES de una distribución real.
 
 | Ruta del paquete | Versión | Licencia declarada |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Fuente: package-lock.json, blob `b2e4588ecac3a703b9c622bd3ee0365bff4d9ae6`. Incl
 | `node_modules/call-bind-apply-helpers` | 1.0.2 | MIT |
 | `node_modules/call-bound` | 1.0.4 | MIT |
 | `node_modules/caseless` | 0.12.0 | Apache-2.0 |
-| `node_modules/checksum` | 1.0.0 | MIT |
+| `node_modules/checksum` | 1.0.0, implementación local | MIT |
 | `node_modules/combined-stream` | 1.0.8 | MIT |
 | `node_modules/core-util-is` | 1.0.2 | MIT |
 | `node_modules/dashdash` | 1.14.1 | MIT |
@@ -54,7 +54,7 @@ Fuente: package-lock.json, blob `b2e4588ecac3a703b9c622bd3ee0365bff4d9ae6`. Incl
 | `node_modules/jsbn` | 0.1.1 | MIT |
 | `node_modules/json-schema` | 0.4.0 | (AFL-2.1 OR BSD-3-Clause) |
 | `node_modules/json-stringify-safe` | 5.0.1 | ISC |
-| `node_modules/lazy-val` | 1.0.5 | MIT |
+| `node_modules/lazy-val` | 1.0.5, implementación local | MIT |
 | `node_modules/lodash.escaperegexp` | 4.1.2 | MIT |
 | `node_modules/lodash.isequal` | 4.5.0 | MIT |
 | `node_modules/math-intrinsics` | 1.1.0 | MIT |
@@ -69,7 +69,6 @@ Fuente: package-lock.json, blob `b2e4588ecac3a703b9c622bd3ee0365bff4d9ae6`. Incl
 | `node_modules/msmc` | 5.0.5 | MIT |
 | `node_modules/node-fetch` | 2.7.0 | MIT |
 | `node_modules/object-inspect` | 1.14.0 | MIT |
-| `node_modules/optimist` | 0.3.7 | MIT/X11 |
 | `node_modules/performance-now` | 2.1.0 | MIT |
 | `node_modules/qs` | 6.17.1 | BSD-3-Clause |
 | `node_modules/safe-buffer` | 5.2.1 | MIT |
@@ -91,5 +90,4 @@ Fuente: package-lock.json, blob `b2e4588ecac3a703b9c622bd3ee0365bff4d9ae6`. Incl
 | `node_modules/uuid` | 11.1.1 | MIT |
 | `node_modules/webidl-conversions` | 3.0.1 | BSD-2-Clause |
 | `node_modules/whatwg-url` | 5.0.0 | MIT |
-| `node_modules/wordwrap` | 0.0.3 | MIT |
 | `node_modules/ws` | 8.23.0 | MIT |

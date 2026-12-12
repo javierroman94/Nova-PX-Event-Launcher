@@ -53,6 +53,7 @@ async function main(){
   const results=[];
   for(const name of ['checksum','lazy-val','tr46']){
     const entry=lock.packages['node_modules/'+name];
+    if(!entry || entry.resolved?.startsWith('file:'))continue;
     const item={name,version:entry.version,files:[]};
     try{
       const data=await get('https://registry.npmjs.org/'+name+'/'+entry.version);

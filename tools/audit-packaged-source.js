@@ -15,6 +15,15 @@ function audit(root, archive) {
     }
     return rule;
   });
+  const localPackages = new Map();
+  for (const [name, spec] of Object.entries(manifest.dependencies || {})) {
+    if (!spec.startsWith('file:')) continue;
+    if (!/^[a-z][a-z0-9-]*$/.test(name) || spec !== 'file:vendor/' + name) {
+      throw new Error('Unsupported local package');
+    }
+    localPackages.set(name, 'vendor/' + name);
+    rules.push('vendor/' + name + '/**');
+  }
   const includes = file => rules.some(rule => rule.endsWith('/**')
     ? file.startsWith(rule.slice(0, -2))
     : file === rule);
@@ -33,7 +42,12 @@ function audit(root, archive) {
   for (const entry of asar.listPackage(archive)) {
     const archivePath = entry.slice(1);
     const file = archivePath.replaceAll('\\', '/');
-    if (file === 'node_modules' || file.startsWith('node_modules/')) continue;
+    let sourceFile = file;
+    if (file === 'node_modules' || file.startsWith('node_modules/')) {
+      const [, name, ...subpath] = file.split('/');
+      if (!localPackages.has(name) || !subpath.length) continue;
+      sourceFile = [localPackages.get(name), ...subpath].join('/');
+    }
     const item = asar.statFile(archive, archivePath, false);
     if ('files' in item) continue;
     if (file === 'package.json') {
@@ -44,17 +58,17 @@ function audit(root, archive) {
       }
       continue;
     }
-    if (!tracked.delete(file) || item.unpacked || 'link' in item) {
+    if (!tracked.delete(sourceFile) || item.unpacked || 'link' in item) {
       findings.push(file + ': unexpected packaged source');
       continue;
     }
     const contents = asar.extractFile(archive, archivePath);
-    const source = path.join(root, file);
+    const source = path.join(root, sourceFile);
     if (!fs.lstatSync(source).isFile() || fs.realpathSync(source) !== source || !contents.equals(fs.readFileSync(source))) {
       findings.push(file + ': bytes differ from checkout');
       continue;
     }
-    verified.push({ file, sha256: createHash('sha256').update(contents).digest('hex') });
+    verified.push({ file, source: sourceFile, sha256: createHash('sha256').update(contents).digest('hex') });
   }
   if (!identitySeen) findings.push('package.json: packaged identity absent');
   for (const file of tracked) findings.push(file + ': tracked source absent from package');
