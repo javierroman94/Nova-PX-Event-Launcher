@@ -72,4 +72,8 @@ try {
 }
 const project = path.resolve(__dirname, '..');
 audit(project, JSON.parse(fs.readFileSync(path.join(project, 'package.json'), 'utf8')).build);
+const tauri = JSON.parse(fs.readFileSync(path.join(project, 'native-desktop', 'tauri.conf.json'), 'utf8'));
+assert.equal(tauri.bundle.active, false, 'Experimental Tauri packaging must stay disabled');
+assert.equal(tauri.build.frontendDist, 'ui', 'Review any change to Tauri frontend scope');
+assert.ok(!tauri.bundle.resources, 'Review additional native bundle resources');
 console.log('Packaging scope preflight PASS (source paths only)');
