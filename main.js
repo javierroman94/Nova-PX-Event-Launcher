@@ -526,7 +526,13 @@ const START_HIDDEN_ARG = '--oculto';
 let quitting = false;
 app.on('before-quit', () => { quitting = true; });
 
+function isExperimentalHorizonEnabled() {
+  return !app.isPackaged && process.platform === 'win32' && process.arch === 'x64' &&
+    process.env.NOVA_NATIVE_DEV_HORIZON === '1';
+}
+
 function createWindow(opts = {}) {
+  const showHorizonMenu = isExperimentalHorizonEnabled();
   mainWindow = new BrowserWindow({
     show: opts.show !== false,
     width: 1120,
@@ -536,8 +542,9 @@ function createWindow(opts = {}) {
     title: config.launcherName,
     icon: ICON,
     backgroundColor: '#0d0f16',
-    // Barra de título propia en Windows: el color la sigue el estilo elegido (ver win:overlay).
-    ...(process.platform === 'win32' ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#0d0f16', symbolColor: '#e8eaf2', height: 52 } } : {}),
+    // El menú nativo experimental necesita el marco estándar de Windows.
+    ...(process.platform === 'win32' && !showHorizonMenu
+      ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#0d0f16', symbolColor: '#e8eaf2', height: 52 } } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       webSecurity: true,
@@ -548,7 +555,7 @@ function createWindow(opts = {}) {
       autoplayPolicy: 'no-user-gesture-required' // la animación de inicio suena sola
     }
   });
-  mainWindow.setMenuBarVisibility(false);
+  mainWindow.setMenuBarVisibility(showHorizonMenu);
   // La ventana solo muestra la interfaz del launcher: los enlaces https se abren en el navegador y nada más.
   // El launcher no necesita cámara, micrófono, ubicación ni notificaciones del navegador: se niegan todos los permisos.
   mainWindow.webContents.session.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
@@ -891,10 +898,7 @@ app.whenReady().then(() => {
   downloadLimit = readSettings().downloadLimitMbps;
   applyAutostart();
   const startHidden = process.argv.includes(START_HIDDEN_ARG);
-  createWindow({ show: !startHidden });
-  if (startHidden) createTray();
-  if (!app.isPackaged && process.platform === 'win32' && process.arch === 'x64' &&
-      process.env.NOVA_NATIVE_DEV_HORIZON === '1') {
+  if (isExperimentalHorizonEnabled()) {
     const menu = Menu.getApplicationMenu() || new Menu();
     menu.append(new MenuItem({
       label: 'Horizon experimental',
@@ -902,6 +906,8 @@ app.whenReady().then(() => {
     }));
     Menu.setApplicationMenu(menu);
   }
+  createWindow({ show: !startHidden });
+  if (startHidden) createTray();
   setTimeout(setupUpdater, 5000); // busca actualizaciones cuando la ventana ya está abierta
   setTimeout(checkEventNotifications, 15000);
   setInterval(checkEventNotifications, 60000);
