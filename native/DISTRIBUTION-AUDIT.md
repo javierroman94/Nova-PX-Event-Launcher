@@ -40,3 +40,11 @@ node tools/audit-unpacked.js dist/linux-unpacked
 ```
 
 Do not publish with outstanding notice gaps. Windows/macOS installer inspection, combined distribution notices, source obligations and authorized Java/Horizon gameplay evidence are still required before issue #99 closure. A green development CI or Linux filename audit is not a release approval.
+
+## Phase 3 consolidated acceptance boundary — 2026-12-12
+
+Evidence: distribution run 48974627751 (all three unpacked platform jobs successful), notice run 48970460317 (seven reviewed upstream grants accepted), and native/NOTICE-REVIEW-PENDING.md. The full-source register has 29 unresolved entries: 26 Rust desktop and 3 npm; native Rust reports zero unresolved. No waiver is granted.
+
+The actual Tauri configuration is native-desktop/tauri.conf.json; bundle.active=false and Cargo publish=false. The preview is not an approved distributable. Electron packaging is a separate target. Do not enable Tauri bundling or publish preview binaries until its obligations are resolved. Ten SDK entries are absent from the three filtered target resolutions, which does not establish absence in every binary, source release or macOS x64 target. Keep them in the full-source register.
+
+The remaining release blockers are exact npm notices for checksum, lazy-val and tr46; remaining Rust obligations if native desktop is distributed; asset provenance and actual installer inspection; authorized local preparation and startup/shutdown for both engines. Record commit, platform, engine/version, result and sanitized error category only. No game files or credentials in CI. The issue #99 acceptance criteria remain mandatory; no merge, publication or phase 4 transition.
