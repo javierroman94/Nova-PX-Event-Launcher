@@ -1,6 +1,6 @@
 # Inventario de licencias npm — distribución preliminar
 
-Fuente: package-lock.json, blob `eb24d4442742927f935068a6b978cb1ccbd40a2b`. Incluye entradas no marcadas dev, no el contenido final del instalador. Los textos originales de licencia y copyright, Electron/Chromium y recursos gráficos requieren revisión independiente. No sustituye THIRD-PARTY-NOTICES de una distribución real.
+Fuente: package-lock.json, blob `b2e4588ecac3a703b9c622bd3ee0365bff4d9ae6`. Incluye entradas no marcadas dev, no el contenido final del instalador. Los textos originales de licencia y copyright, Electron/Chromium y recursos gráficos requieren revisión independiente. No sustituye THIRD-PARTY-NOTICES de una distribución real.
 
 | Ruta del paquete | Versión | Licencia declarada |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Fuente: package-lock.json, blob `eb24d4442742927f935068a6b978cb1ccbd40a2b`. Incl
 | `node_modules/call-bind-apply-helpers` | 1.0.2 | MIT |
 | `node_modules/call-bound` | 1.0.4 | MIT |
 | `node_modules/caseless` | 0.12.0 | Apache-2.0 |
-| `node_modules/checksum` | 0.1.1 | MIT |
+| `node_modules/checksum` | 1.0.0 | MIT |
 | `node_modules/combined-stream` | 1.0.8 | MIT |
 | `node_modules/core-util-is` | 1.0.2 | MIT |
 | `node_modules/dashdash` | 1.14.1 | MIT |

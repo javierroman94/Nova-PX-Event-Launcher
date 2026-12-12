@@ -31,6 +31,22 @@ function collect(metadata) {
       const body = fs.readFileSync(actual, 'utf8');
       if (body.trim()) notices.push({ file: candidate, text: body });
     }
+    // The original Exhibit A notice gives the canonical license URL. Pin the
+    // source file against the published 0.41.0 crate and exact Stylo revision.
+    if (pkg.name === 'selectors' && pkg.version === '0.41.0' && pkg.license === 'MPL-2.0') {
+      const file = path.join(root, 'lib.rs');
+      if (fs.existsSync(file) && fs.lstatSync(file).isFile()) {
+        const data = fs.readFileSync(file);
+        const digest = require('node:crypto').createHash('sha256').update(data).digest('hex');
+        if (digest === 'd54c6e13e9e952dac17d209171df8657e3cae93beaddace4906150cdec8d02e9') {
+          notices.push({
+            file: 'lib.rs (original MPL-2.0 notice)',
+            text: data.toString('utf8').split('\n').slice(0, 3).join('\n') +
+              '\n\nCorresponding source: https://static.crates.io/crates/selectors/selectors-0.41.0.crate'
+          });
+        }
+      }
+    }
     // Reviewed AUTHORS originals from distribution artifact 16601090090.
     const reviewed = {
       '5.3.0': 'ff92bed461f50338dd703a9ba9aee496a425957873df1d91192776e4bdf5dda7',

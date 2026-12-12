@@ -1,6 +1,29 @@
 use nova_native::{required_java, benchmark};
 use std::{hint::black_box, io::Read};
 fn main() {
+    let native_args: Vec<_> = std::env::args_os().collect();
+    if native_args.get(1).is_some_and(|arg| arg == "prepare-horizon") {
+        let [_, _, consent, archive, minecraft, server, output] = native_args.as_slice() else {
+            horizon_preparation_usage();
+        };
+        if consent != "--confirmo-uso-local-autorizado" {
+            horizon_preparation_usage();
+        }
+        use std::{io::ErrorKind, path::Path};
+        let result = nova_native::horizon_resources::prepare_local(
+            Path::new(archive), Path::new(minecraft), Path::new(server), Path::new(output), true,
+        );
+        if let Err(error) = result {
+            eprintln!("NOVA_HORIZON_PREPARE FAIL ({:?})", error.kind());
+            std::process::exit(match error.kind() {
+                ErrorKind::Unsupported => 3,
+                ErrorKind::InvalidData | ErrorKind::InvalidInput => 2,
+                _ => 1,
+            });
+        }
+        println!("NOVA_HORIZON_PREPARE PASS");
+        return;
+    }
     let args: Vec<String> = std::env::args().collect();
     match args.as_slice() {
         [_, command, version] if command == "java" => match required_java(version) {
@@ -98,8 +121,13 @@ fn main() {
             let median = benchmark::median(&values).unwrap().as_secs_f64();
             println!("SHA256 bytes=8388608 samples=21 median_ms={:.3} throughput_MiB_s={:.2}", median*1000.0, 8.0/median.max(f64::EPSILON));
         },
-        _ => { eprintln!("Uso: nova-native java VERSION | diagnose | benchmark | smoke-temurin [MAJOR] | smoke-modrinth | smoke-modrinth-dependencies | probe-java16 | smoke-horizon-download | smoke-horizon-install"); std::process::exit(2); }
+        _ => { eprintln!("Uso: nova-native java VERSION | diagnose | benchmark | smoke-temurin [MAJOR] | smoke-modrinth | smoke-modrinth-dependencies | probe-java16 | smoke-horizon-download | smoke-horizon-install | prepare-horizon"); std::process::exit(2); }
     }
+}
+
+fn horizon_preparation_usage() -> ! {
+    eprintln!("Uso: nova-native prepare-horizon --confirmo-uso-local-autorizado ARCHIVO_HORIZON DIRECTORIO_MINECRAFT JAR_SERVIDOR DIRECTORIO_PRIVADO");
+    std::process::exit(2);
 }
 
 fn probe_java16()->std::io::Result<()> {

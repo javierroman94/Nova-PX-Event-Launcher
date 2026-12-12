@@ -41,8 +41,11 @@ const MANIFESTS:&[&str]=&[
 ];
 const CLIENT:&str="e877b6a07acd633fb3bb475002175cec036e7b87";
 const SERVER:&str="33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c";
+// Official Mojang catalog revision verified on 2026-12-12. Horizon's own
+// preparer rejects these bytes, even though the client and server pins match.
+const INCOMPATIBLE_OFFICIAL_MANIFEST:&str="a49f7d618fe9028d0a983d6dc24c8194b0e5dfb7";
 
-fn verify_file(path:&Path,limit:u64,expected:&[&str])->io::Result<()>{
+fn sha1_file(path:&Path,limit:u64)->io::Result<String>{
     use std::io::Read;
     use ring::digest::{Context,SHA1_FOR_LEGACY_USE_ONLY};
     let meta=fs::symlink_metadata(path)?;
@@ -59,15 +62,28 @@ fn verify_file(path:&Path,limit:u64,expected:&[&str])->io::Result<()>{
         hash.update(&buf[..n]);
     }
     if total!=meta.len(){return Err(io::ErrorKind::InvalidData.into());}
-    let actual=hash.finish().as_ref().iter().map(|b|format!("{b:02x}")).collect::<String>();
+    Ok(hash.finish().as_ref().iter().map(|b|format!("{b:02x}")).collect())
+}
+
+fn verify_file(path:&Path,limit:u64,expected:&[&str])->io::Result<()>{
+    let actual=sha1_file(path,limit)?;
     if !expected.contains(&actual.as_str()){return Err(io::ErrorKind::InvalidData.into());}
     Ok(())
+}
+
+fn verify_manifest(checksum:&str)->io::Result<()>{
+    if MANIFESTS.contains(&checksum){return Ok(());}
+    if checksum==INCOMPATIBLE_OFFICIAL_MANIFEST{
+        return Err(io::Error::new(io::ErrorKind::Unsupported,
+            "El manifiesto oficial de Minecraft 26.3 no es compatible con Horizon v0.2.97"));
+    }
+    Err(io::ErrorKind::InvalidData.into())
 }
 /// Read-only integrity check. No entitlement claim; upstream must independently
 /// verify all other resources. Local files may change after this check.
 pub fn verify(minecraft:&Path,server_jar:&Path,java_major:u8)->io::Result<Inputs>{
     let inputs=inspect(minecraft,server_jar,java_major)?;
-    verify_file(&inputs.manifest,4*1024*1024,MANIFESTS)?;
+    verify_manifest(&sha1_file(&inputs.manifest,4*1024*1024)?)?;
     verify_file(&inputs.client_jar,512*1024*1024,&[CLIENT])?;
     verify_file(&inputs.server_jar,512*1024*1024,&[SERVER])?;
     Ok(inputs)
@@ -82,8 +98,8 @@ fn prepare_args(inputs:&Inputs,root:&Path)->Vec<std::ffi::OsString>{
         inputs.minecraft.as_os_str().to_owned(),OsString::from("--root"),
         root.as_os_str().to_owned()]
 }
-/// A verified preparation plan is intentionally opaque; no public execution
-/// method yet. The caller must own and serialize the runtime root.
+/// A verified preparation plan is intentionally opaque. The caller must own
+/// and serialize the runtime root.
 #[derive(Debug)]
 pub struct PreparationPlan {
     args:Vec<std::ffi::OsString>,
@@ -437,6 +453,14 @@ mod tests{
         assert!(verify_file(&p,3,&[CLIENT]).is_err());
         fs::write(&p,b"abd").unwrap();
         assert!(verify_file(&p,3,&[hash]).is_err());
+    }
+    #[test] fn rejects_official_manifest_outside_horizon_pins(){
+        for checksum in MANIFESTS {
+            assert!(verify_manifest(checksum).is_ok());
+        }
+        assert_eq!(verify_manifest(INCOMPATIBLE_OFFICIAL_MANIFEST).unwrap_err().kind(),
+            io::ErrorKind::Unsupported);
+        assert_eq!(verify_manifest("unknown").unwrap_err().kind(),io::ErrorKind::InvalidData);
     }
     #[test] fn requires_local_files_and_java25(){
         let root=tempfile::tempdir().unwrap();

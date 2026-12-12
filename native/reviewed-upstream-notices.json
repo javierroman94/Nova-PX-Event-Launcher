@@ -1,5 +1,14 @@
 [
   {
+    "name": "libappindicator-sys",
+    "version": "0.10.0",
+    "repo": "tauri-apps/libappindicator-rs",
+    "revision": "d9cfa26a20f9f1f91869d0253acd7d5adeda9999",
+    "file": "LICENSE-MIT",
+    "sha256": "eb227437252b2a7a9c1fc342c93ade1f3d7ce38cc6dd754f613db07d53ceff0b",
+    "license": "MIT"
+  },
+  {
     "name": "alloc-stdlib",
     "version": "0.3.0",
     "repo": "dropbox/rust-alloc-no-stdlib",

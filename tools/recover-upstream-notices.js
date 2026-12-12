@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const reviewed = require('../native/reviewed-upstream-notices.json');
 const names = ['LICENSE','LICENSE.md','LICENSE.txt','LICENSE-MIT','LICENSE-MIT.md','LICENSE-APACHE','LICENSE-ZLIB','COPYING','COPYRIGHT','NOTICE'];
 function githubRepo(value) {
   const url = typeof value === 'string' ? value : value?.url;
@@ -73,7 +74,9 @@ async function main(){
       try{
         const vcs=JSON.parse(fs.readFileSync(path.join(path.dirname(pkg.manifest_path),'.cargo_vcs_info.json'),'utf8'));
         if(vcs.git?.dirty)throw new Error('Dirty upstream revision');
-        item.repo=githubRepo(pkg.repository);item.revision=vcs.git?.sha1;
+        item.revision=vcs.git?.sha1;
+        const pin=reviewed.find(entry=>entry.name===pkg.name&&entry.version===pkg.version&&entry.revision===item.revision);
+        item.repo=githubRepo(pkg.repository) || pin?.repo;
         item.files=await recover(item.repo,item.revision,vcs.path_in_vcs);
       }catch(error){item.error=error.message;}
       results.push(item);
