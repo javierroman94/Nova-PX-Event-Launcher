@@ -1,0 +1,97 @@
+name: Nova Native experimental
+on:
+  pull_request:
+    branches: [main]
+    paths: ['native/**', '.github/workflows/nova-native.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - run: rustup show
+      - run: cargo test --locked --manifest-path native/Cargo.toml
+      - run: cargo build --locked --manifest-path native/Cargo.toml --release
+      - run: cargo run --locked --manifest-path native/Cargo.toml -- java 1.21.11
+
+      - name: Measure SHA-256 throughput
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- benchmark
+
+      - name: Install and execute real Temurin 21
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-temurin
+
+      - name: Download and repair real Modrinth mod
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-modrinth
+
+      - name: Install real Java 8
+        if: success() || failure()
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-temurin 8
+
+      - name: Install real Java 17
+        if: success() || failure()
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-temurin 17
+
+      - name: Install real Java 25
+        if: success() || failure()
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-temurin 25
+
+      - name: Probe Java 16 availability and install if available
+        if: success() || failure()
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- probe-java16
+
+      - name: Resolve and install real external mod dependencies
+        if: success() || failure()
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-modrinth-dependencies
+
+      - name: Download and verify pinned Horizon client
+        if: success() || failure()
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-horizon-download
+
+      - name: Install verified Horizon in isolated runtime directory
+        if: success() || failure()
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-horizon-install
+
+      - name: Verify managed Java launch preflight
+        if: success() || failure()
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-java-launch
+
+      - name: Execute original Java class through managed supervisor
+        if: success() || failure()
+        timeout-minutes: 10
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-java-class
+
+      - name: Resolve official vanilla Minecraft metadata
+        if: success() || failure()
+        timeout-minutes: 5
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-mojang-metadata
+
+      - name: Download reuse and repair official Minecraft library
+        if: success() || failure()
+        timeout-minutes: 5
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-mojang-cache
+
+      - name: Verify complete platform-selected Minecraft library cache
+        if: success() || failure()
+        timeout-minutes: 15
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-mojang-libraries
+
+      - name: Verify official asset index and repair one asset
+        if: success() || failure()
+        timeout-minutes: 5
+        run: cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-mojang-assets

@@ -1,0 +1,37 @@
+name: Nova Rust dependencies
+on:
+  pull_request:
+    branches: [main]
+    paths: ['native/**', 'native-desktop/**', '.github/workflows/nova-dependencies.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - name: Generate or verify dependency locks
+        shell: bash
+        run: |
+          for project in native native-desktop; do
+            cargo metadata --locked --manifest-path "$project/Cargo.toml" --format-version 1 > "$project/metadata.json"
+          done
+      - name: Report licenses and lock contents
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, hashlib
+          for name in ('native', 'native-desktop'):
+              root = pathlib.Path(name)
+              data = json.loads((root / 'metadata.json').read_text())
+              print(f'LICENSE INVENTORY {name}')
+              for pkg in sorted(data['packages'], key=lambda p: (p['name'], p['version'])):
+                  print(pkg['name'], pkg['version'], pkg.get('license') or 'REVIEW REQUIRED')
+              raw = (root / 'Cargo.lock').read_bytes()
+              print(f'LOCK SHA256 {name} {hashlib.sha256(raw).hexdigest()}')
+              print(f'LOCK BEGIN {name}')
+              print(raw.decode('utf-8'), end='')
+              print(f'LOCK END {name}')
+          PY
