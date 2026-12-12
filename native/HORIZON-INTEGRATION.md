@@ -118,6 +118,18 @@ over stdin. Nova Native verifies official Java entitlement and profile,
 rechecks them after preparation, and hands the session over a second
 private pipe. This preview discards the fresh game directory at exit.
 
+The standard installed 26.3 manifest can differ from the historical revision
+accepted by the pinned Nightly. Check the ZIP and the selected folders
+without sending a session or executing the preparer:
+
+```sh
+cargo run --quiet --locked --manifest-path native/Cargo.toml -- check-horizon-inputs --confirmo-uso-local-autorizado ARCHIVE MINECRAFT_DIR SERVER_JAR PRIVATE_OUTPUT_DIR
+```
+
+Launch failures report a fixed stage, the Nova Native exit code and the
+preparer, JDK or client exit code when available. The launcher discards
+child output outside the diagnostic protocol.
+
 Java remains the default in Electron. Authenticated gameplay and shutdown
 through Nova still require evidence for both engines. The preview does not
 distribute Horizon, Java Edition, or generated game resources.

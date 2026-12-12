@@ -204,7 +204,8 @@ pub(super) fn run_with_input(executable:&Path,working:&Path,args:&[OsString],tim
                 // Close the job before reading diagnostics; no child keeps the pipe open.
                 drop(job);
                 if let Some(writer)=input_writer{
-                    writer.join().map_err(|_|io::Error::other("Session pipe failed"))??;
+                    let write_result=writer.join().map_err(|_|io::Error::other("Session pipe failed"));
+                    if code==0{write_result??;}
                 }
                 if diagnostic && code!=0{
                     // Do not wait indefinitely for a pipe reader.

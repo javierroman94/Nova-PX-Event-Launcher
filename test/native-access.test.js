@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const { encodeAccess, verifyNativeAccess, launchHorizon } = require('../lib/native-access');
+const { encodeAccess, verifyNativeAccess, launchHorizon, horizonFailure } = require('../lib/native-access');
 const fixture = { mode: 'premium', name: 'Nova_Player', uuid: '01234567-89ab-cdef-0123-456789abcdef', auth: { access_token: 'fixture-token' } };
 async function main() {
   const payload = encodeAccess(fixture);
@@ -15,6 +15,13 @@ async function main() {
   await assert.rejects(verifyNativeAccess(fixture), /deshabilitado/);
   delete process.env.NOVA_NATIVE_DEV_HORIZON;
   await assert.rejects(launchHorizon(fixture, 'archive', 'minecraft', 'server', 'root'), /deshabilitado/);
+  assert.match(horizonFailure(2, 'NOVA_HORIZON_LAUNCH FAIL stage=horizon_zip kind=InvalidData child_exit=none\r\n'), /ZIP.*salida Nova Native 2/);
+  assert.match(horizonFailure(3, 'NOVA_HORIZON_LAUNCH FAIL stage=minecraft_manifest kind=Unsupported\n'), /manifiesto.*salida Nova Native 3/);
+  assert.match(horizonFailure(1, 'NOVA_HORIZON_LAUNCH FAIL stage=horizon_client kind=Other child_exit=101\n'), /ejecución.*Horizon\/JDK 101/);
+  assert.match(horizonFailure(1, 'NOVA_HORIZON_LAUNCH FAIL stage=horizon_preparer kind=Other child_exit=2\n'), /preparación.*Horizon\/JDK 2/);
+  for (const stderr of ['fixture-token', 'NOVA_HORIZON_LAUNCH FAIL stage=horizon_client kind=Other\nfixture-token']) {
+    assert.strictEqual(horizonFailure(1, stderr), 'Nova Native terminó sin un diagnóstico válido (salida 1).');
+  }
   console.log('Native access fixture tests passed');
 }
 main().catch(() => { console.error('Native access fixture tests failed'); process.exitCode = 1; });

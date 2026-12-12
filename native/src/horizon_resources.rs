@@ -82,10 +82,11 @@ fn verify_manifest(checksum:&str)->io::Result<()>{
 /// Read-only integrity check. No entitlement claim; upstream must independently
 /// verify all other resources. Local files may change after this check.
 pub fn verify(minecraft:&Path,server_jar:&Path,java_major:u8)->io::Result<Inputs>{
-    let inputs=inspect(minecraft,server_jar,java_major)?;
-    verify_manifest(&sha1_file(&inputs.manifest,4*1024*1024)?)?;
-    verify_file(&inputs.client_jar,512*1024*1024,&[CLIENT])?;
-    verify_file(&inputs.server_jar,512*1024*1024,&[SERVER])?;
+    let inputs=inspect(minecraft,server_jar,java_major).map_err(|e|stage_error("minecraft_paths",e.kind()))?;
+    sha1_file(&inputs.manifest,4*1024*1024).and_then(|sum|verify_manifest(&sum))
+        .map_err(|e|stage_error("minecraft_manifest",e.kind()))?;
+    verify_file(&inputs.client_jar,512*1024*1024,&[CLIENT]).map_err(|e|stage_error("minecraft_client",e.kind()))?;
+    verify_file(&inputs.server_jar,512*1024*1024,&[SERVER]).map_err(|e|stage_error("minecraft_server",e.kind()))?;
     Ok(inputs)
 }
 
@@ -137,7 +138,7 @@ fn validate_preparation_root(root:&Path,inputs:&Inputs)->io::Result<()>{
 }
 
 #[derive(Debug)]
-struct PreparationStage(&'static str);
+struct PreparationStage(&'static str, Option<i32>);
 
 impl std::fmt::Display for PreparationStage {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -148,13 +149,45 @@ impl std::fmt::Display for PreparationStage {
 impl std::error::Error for PreparationStage {}
 
 fn stage_error(stage: &'static str, kind: io::ErrorKind) -> io::Error {
-    io::Error::new(kind, PreparationStage(stage))
+    io::Error::new(kind, PreparationStage(stage,None))
 }
 
 /// An allowlisted stage label that is safe to write to a diagnostic log.
 pub fn preparation_failure_stage(error: &io::Error) -> &'static str {
     error.get_ref().and_then(|source| source.downcast_ref::<PreparationStage>())
         .map_or("preflight", |stage| stage.0)
+}
+
+pub fn preparation_failure_child_exit(error: &io::Error) -> Option<i32> {
+    error.get_ref().and_then(|source| source.downcast_ref::<PreparationStage>()).and_then(|stage| stage.1)
+}
+
+fn child_failure(stage:&'static str,kind:io::ErrorKind,status:std::process::ExitStatus)->io::Error{
+    io::Error::new(kind,PreparationStage(stage,status.code()))
+}
+
+/// Check the exact inputs without account data, extraction, or execution.
+pub fn check_session_inputs(archive:&Path,minecraft:&Path,server_jar:&Path,root:&Path)->io::Result<()>{
+    let asset=crate::horizon::session_asset().map_err(|e|stage_error("platform",e.kind()))?;
+    let verify_zip=||->io::Result<()>{
+        let meta=fs::symlink_metadata(archive)?;
+        if !meta.is_file()||meta.len()!=asset.size||sha256_file(archive,asset.size)?!=asset.sha256{
+            return Err(invalid());
+        }
+        Ok(())
+    };
+    verify_zip().map_err(|e|stage_error("horizon_zip",e.kind()))?;
+    let root=verified_root(root)?;
+    let inputs=verify(minecraft,server_jar,25)?;
+    validate_preparation_root(&root,&inputs).map_err(|e|stage_error("workspace",e.kind()))
+}
+
+fn verified_root(root:&Path)->io::Result<PathBuf>{
+    let check=||->io::Result<PathBuf>{
+        if !root.is_absolute()||!fs::symlink_metadata(root)?.is_dir(){return Err(io::ErrorKind::InvalidInput.into());}
+        fs::canonicalize(root)
+    };
+    check().map_err(|e|stage_error("workspace",e.kind()))
 }
 
 /// Experimental native-only preparation. The caller must own the local game,
@@ -180,17 +213,19 @@ pub fn prepare_session_build(archive:&Path,minecraft:&Path,server_jar:&Path,root
 #[cfg(windows)]
 pub fn launch_session_build(archive:&Path,minecraft:&Path,server_jar:&Path,root:&Path,consent:bool,reader:impl io::Read)->io::Result<()>{
     if !consent{return Err(io::ErrorKind::PermissionDenied.into());}
-    crate::horizon::session_asset()?;
+    check_session_inputs(archive,minecraft,server_jar,root)?;
     use crate::java_launch::{parse_access_request,verify_java_access};
     let account=parse_access_request(reader).map_err(|e|stage_error("session_input",e.kind()))?;
     let verify=||verify_java_access(&account.access_token,&account.name,&account.uuid)
         .map_err(|e|stage_error("session_authorization",e.kind()));
     verify()?;
     let resources=prepare_session_build(archive,minecraft,server_jar,root,true)?;
-    let package=resources.ancestors().nth(3).ok_or_else(invalid)?;
-    let executable=crate::horizon::probe_executable(package,"horizon-client.exe")?;
-    let instance=tempfile::Builder::new().prefix("nova-game-").tempdir_in(package)?;
-    let working=fs::canonicalize(instance.path())?;
+    let package=resources.ancestors().nth(3).ok_or_else(||stage_error("horizon_client_setup",io::ErrorKind::InvalidData))?;
+    let executable=crate::horizon::probe_executable(package,"horizon-client.exe")
+        .map_err(|e|stage_error("horizon_client_setup",e.kind()))?;
+    let instance=tempfile::Builder::new().prefix("nova-game-").tempdir_in(package)
+        .map_err(|e|stage_error("horizon_client_setup",e.kind()))?;
+    let working=fs::canonicalize(instance.path()).map_err(|e|stage_error("horizon_client_setup",e.kind()))?;
     let args=["--resources".into(),resources.as_os_str().to_owned(),
         "--game-dir".into(),working.as_os_str().to_owned(),
         "--home".into(),working.as_os_str().to_owned(),"--session-stdin".into()];
@@ -200,50 +235,53 @@ pub fn launch_session_build(archive:&Path,minecraft:&Path,server_jar:&Path,root:
     })).map_err(|_|stage_error("session_input",io::ErrorKind::InvalidData))?;
     let status=crate::process::run_game_with_session(&executable,&working,&args,payload)
         .map_err(|e|stage_error("horizon_client",e.kind()))?;
-    if !status.success(){return Err(stage_error("horizon_client",io::ErrorKind::Other));}
+    if !status.success(){return Err(child_failure("horizon_client",io::ErrorKind::Other,status));}
     Ok(())
 }
 
 fn prepare(archive:&Path,minecraft:&Path,server_jar:&Path,root:&Path,asset:crate::horizon::Asset,session_build:bool)->io::Result<PathBuf>{
-    if !root.is_absolute()||!fs::symlink_metadata(root)?.is_dir(){return Err(io::ErrorKind::InvalidInput.into());}
-    let root=fs::canonicalize(root)?;
+    let root=verified_root(root)?;
     let inputs=verify(minecraft,server_jar,25)?;
-    validate_preparation_root(&root,&inputs)?;
-    let workspace=tempfile::Builder::new().prefix("nova-horizon-").tempdir_in(&root)?;
-    let work=fs::canonicalize(workspace.path())?;
+    validate_preparation_root(&root,&inputs).map_err(|e|stage_error("workspace",e.kind()))?;
+    let workspace=tempfile::Builder::new().prefix("nova-horizon-").tempdir_in(&root)
+        .map_err(|e|stage_error("workspace",e.kind()))?;
+    let work=fs::canonicalize(workspace.path()).map_err(|e|stage_error("workspace",e.kind()))?;
     let packages=work.join("packages");
     let java_root=work.join("java");
-    fs::create_dir(&packages)?;
-    fs::create_dir(&java_root)?;
+    fs::create_dir(&packages).and_then(|()|fs::create_dir(&java_root))
+        .map_err(|e|stage_error("workspace",e.kind()))?;
     let tag=if session_build{crate::horizon::SESSION_BUILD}else{crate::horizon::TAG};
-    let mut installed=crate::horizon::install_pinned(archive,&packages,asset,tag)?;
+    let mut installed=crate::horizon::install_pinned(archive,&packages,asset,tag)
+        .map_err(|e|stage_error("horizon_package",e.kind()))?;
     if session_build{
         // The checked package is fresh and private. Shorten the path before
         // starting downstream Windows tools that still have MAX_PATH limits.
         let short=packages.join("game");
-        fs::rename(&installed,&short)?;
+        fs::rename(&installed,&short).map_err(|e|stage_error("horizon_package",e.kind()))?;
         installed=short;
     }
-    let wrapper=asset.name.strip_suffix(".tar.gz").or_else(||asset.name.strip_suffix(".zip")).ok_or(io::ErrorKind::InvalidData)?;
-    let folder=fs::canonicalize(installed.join(wrapper))?;
-    if !folder.starts_with(&packages){return Err(io::ErrorKind::InvalidData.into());}
-    let executable=preparer(&folder)?;
+    let wrapper=asset.name.strip_suffix(".tar.gz").or_else(||asset.name.strip_suffix(".zip"))
+        .ok_or_else(||stage_error("horizon_package",io::ErrorKind::InvalidData))?;
+    let folder=fs::canonicalize(installed.join(wrapper)).map_err(|e|stage_error("horizon_package",e.kind()))?;
+    if !folder.starts_with(&packages){return Err(stage_error("horizon_package",io::ErrorKind::InvalidData));}
+    let executable=preparer(&folder).map_err(|e|stage_error("horizon_package",e.kind()))?;
     let releases=crate::adoptium::latest_jdk(25).map_err(|e|stage_error("jdk_catalog",e.kind()))?;
     let release=releases.first().ok_or_else(||stage_error("jdk_catalog",io::ErrorKind::NotFound))?;
     let runtime=crate::adoptium::install(release,&java_root).map_err(|e|stage_error("jdk_install",e.kind()))?;
-    let home=fs::canonicalize(&runtime.home)?;
-    let java=fs::canonicalize(&runtime.executable)?;
+    let home=fs::canonicalize(&runtime.home).map_err(|e|stage_error("jdk_install",e.kind()))?;
+    let java=fs::canonicalize(&runtime.executable).map_err(|e|stage_error("jdk_install",e.kind()))?;
     if runtime.major!=25||!home.starts_with(&java_root)||!java.starts_with(&home){
-        return Err(io::ErrorKind::InvalidData.into());
+        return Err(stage_error("jdk_install",io::ErrorKind::InvalidData));
     }
-    let javac=fs::canonicalize(home.join("bin").join(if cfg!(windows){"javac.exe"}else{"javac"}))?;
-    if !javac.starts_with(&home)||!fs::symlink_metadata(&javac)?.is_file(){
-        return Err(io::ErrorKind::InvalidData.into());
+    let javac=fs::canonicalize(home.join("bin").join(if cfg!(windows){"javac.exe"}else{"javac"}))
+        .map_err(|e|stage_error("jdk_install",e.kind()))?;
+    if !javac.starts_with(&home)||!fs::symlink_metadata(&javac).map_err(|e|stage_error("jdk_install",e.kind()))?.is_file(){
+        return Err(stage_error("jdk_install",io::ErrorKind::InvalidData));
     }
     for program in [&java, &javac] {
         let status=crate::process::run(program,&work,&["-version".into()],std::time::Duration::from_secs(30),Some(&home))
             .map_err(|e|stage_error("jdk_probe",e.kind()))?;
-        if !status.success(){return Err(stage_error("jdk_probe",io::ErrorKind::Other));}
+        if !status.success(){return Err(child_failure("jdk_probe",io::ErrorKind::Other,status));}
     }
     // Recheck game files immediately before invoking the pinned preparer.
     let mut plan=plan_preparation(&inputs.minecraft,&inputs.server_jar,25,&folder,true)?;
@@ -253,14 +291,14 @@ fn prepare(archive:&Path,minecraft:&Path,server_jar:&Path,root:&Path,asset:crate
     if fs::symlink_metadata(&plan.output).is_ok(){return Err(io::ErrorKind::AlreadyExists.into());}
     let status=crate::process::run(&executable,&folder,&plan.args,std::time::Duration::from_secs(4*3600),Some(&home))
         .map_err(|e|stage_error("horizon_preparer",e.kind()))?;
-    if !status.success(){return Err(stage_error("horizon_preparer",io::ErrorKind::Other));}
+    if !status.success(){return Err(child_failure("horizon_preparer",io::ErrorKind::Other,status));}
     let output=check_output(&folder,&plan.output).map_err(|e|stage_error("generated_output",e.kind()))?;
     validate_generated(&output).map_err(|e|stage_error("generated_output",e.kind()))?;
     if session_build{
         let check=["--check".into(),"--output".into(),output.as_os_str().to_owned()];
         let status=crate::process::run(&executable,&folder,&check,std::time::Duration::from_secs(30),Some(&home))
             .map_err(|e|stage_error("generated_output",e.kind()))?;
-        if !status.success(){return Err(stage_error("generated_output",io::ErrorKind::InvalidData));}
+        if !status.success(){return Err(child_failure("generated_output",io::ErrorKind::InvalidData,status));}
     }
     // Keep the whole workspace: upstream resource paths can refer to package files.
     let _retained=workspace.keep();

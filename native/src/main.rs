@@ -2,7 +2,7 @@ use nova_native::{required_java, benchmark};
 use std::{hint::black_box, io::Read};
 fn main() {
     let native_args: Vec<_> = std::env::args_os().collect();
-    if native_args.get(1).is_some_and(|arg| arg == "prepare-horizon" || arg == "prepare-horizon-nightly" || arg == "launch-horizon") {
+    if native_args.get(1).is_some_and(|arg| arg == "prepare-horizon" || arg == "prepare-horizon-nightly" || arg == "launch-horizon" || arg == "check-horizon-inputs") {
         let [_, command, consent, archive, minecraft, server, output] = native_args.as_slice() else {
             horizon_preparation_usage();
         };
@@ -18,15 +18,19 @@ fn main() {
             { horizon::launch_session_build(archive,minecraft,server,output,true,std::io::stdin().lock()) }
             #[cfg(not(windows))]
             { Err(ErrorKind::Unsupported.into()) }
+        } else if command=="check-horizon-inputs" {
+            horizon::check_session_inputs(archive,minecraft,server,output)
         } else if command=="prepare-horizon-nightly" {
             horizon::prepare_session_build(archive,minecraft,server,output,true).map(drop)
         } else {
             horizon::prepare_local(archive,minecraft,server,output,true).map(drop)
         };
-        let label=if launching{"NOVA_HORIZON_LAUNCH"}else{"NOVA_HORIZON_PREPARE"};
+        let label=if launching{"NOVA_HORIZON_LAUNCH"}else if command=="check-horizon-inputs"{"NOVA_HORIZON_CHECK"}else{"NOVA_HORIZON_PREPARE"};
         if let Err(error) = result {
             let stage = nova_native::horizon_resources::preparation_failure_stage(&error);
-            eprintln!("{label} FAIL stage={stage} kind={:?}", error.kind());
+            let child_exit=horizon::preparation_failure_child_exit(&error)
+                .map_or_else(||"none".to_owned(),|code|code.to_string());
+            eprintln!("{label} FAIL stage={stage} kind={:?} child_exit={child_exit}", error.kind());
             std::process::exit(match error.kind() {
                 ErrorKind::Unsupported => 3,
                 ErrorKind::PermissionDenied if launching => 4,
@@ -139,7 +143,7 @@ fn main() {
 }
 
 fn horizon_preparation_usage() -> ! {
-    eprintln!("Uso: nova-native prepare-horizon|prepare-horizon-nightly|launch-horizon --confirmo-uso-local-autorizado ARCHIVO_HORIZON DIRECTORIO_MINECRAFT JAR_SERVIDOR DIRECTORIO_PRIVADO");
+    eprintln!("Uso: nova-native check-horizon-inputs|prepare-horizon|prepare-horizon-nightly|launch-horizon --confirmo-uso-local-autorizado ARCHIVO_HORIZON DIRECTORIO_MINECRAFT JAR_SERVIDOR DIRECTORIO_PRIVADO");
     std::process::exit(2);
 }
 

@@ -834,7 +834,7 @@ async function launchExperimentalHorizon() {
       type: 'question', buttons: ['Cancelar', 'Continuar'], defaultId: 0, cancelId: 0,
       title: 'Horizon experimental',
       message: 'Prepara y abre una instancia privada de Horizon.',
-      detail: 'Elige el Nightly verificado, una copia autorizada de Minecraft 26.3 y el JAR oficial del servidor. La instancia de prueba se descarta al salir.'
+      detail: 'Elige el ZIP del Nightly fijado (22/11/2026), la copia local autorizada con el manifiesto histórico compatible de Minecraft 26.3 y el JAR oficial del servidor. La instancia de prueba se descarta al salir.'
     });
     if (confirmation.response !== 1) return;
     const archive = await dialog.showOpenDialog(mainWindow, {
