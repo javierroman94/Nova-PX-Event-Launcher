@@ -1,5 +1,23 @@
 [
   {
+    "name": "ndk",
+    "version": "0.9.0",
+    "repo": "rust-mobile/ndk",
+    "revision": "49bbbba16c58ff63cb8a0ad0eca5a9fb7ecaec25",
+    "file": "LICENSE-APACHE",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "license": "Apache-2.0"
+  },
+  {
+    "name": "ndk-context",
+    "version": "0.1.1",
+    "repo": "rust-windowing/android-ndk-rs",
+    "revision": "10f2ba388fca20f7349996ebae26ccda7a6fda5c",
+    "file": "LICENSE-APACHE",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "license": "Apache-2.0"
+  },
+  {
     "name": "libappindicator-sys",
     "version": "0.10.0",
     "repo": "tauri-apps/libappindicator-rs",

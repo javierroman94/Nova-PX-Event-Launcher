@@ -60,6 +60,7 @@ jobs:
         run: |
           test -f dist/linux-unpacked/resources/app.asar
           node tools/audit-unpacked.js dist/linux-unpacked > review-reports/linux-unpacked-audit.json
+          node tools/audit-packaged-source.js dist/linux-unpacked/resources/app.asar > review-reports/linux-source-provenance.json
       - name: Consolidate third-party review
         run: node tools/consolidate-notices.js review-reports
       - name: Upload review reports only
@@ -111,6 +112,8 @@ jobs:
           find "$target" -name app.asar -print > review-reports/asar-paths.txt
           test -s review-reports/asar-paths.txt
           node tools/audit-unpacked.js "$target" > review-reports/application-audit.json
+          IFS= read -r archive < review-reports/asar-paths.txt
+          node tools/audit-packaged-source.js "$archive" > review-reports/source-provenance.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
