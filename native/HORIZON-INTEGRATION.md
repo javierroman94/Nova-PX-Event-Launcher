@@ -39,3 +39,14 @@ category. Do not publish generated game assets. Preserve source files and verify
 their integrity after the local test. No automatic fallback or release approval.
 
 Phase 3 remains open until real integration and gameplay evidence is recorded.
+
+## Windows local evidence — 2026-12-12
+
+User-reported PowerShell results (exact tested commit not recorded):
+
+- Electron and Tauri preview started; no fatal error in supplied console output.
+- Java preflight, class fixture and Mojang arguments: PASS.
+- Mojang 1.21.11 metadata, 75 libraries, native extraction and cache: PASS. Asset index contained 4593 unique entries; sample batch of 8 passed, not an exhaustive asset download.
+- Minecraft 26.3 client SHA-1 matches pinned client. Official server download SHA-1 and size (62294556 bytes): PASS.
+- Local version JSON SHA-1 matches the Mojang catalog entry reported by the user, but is not in the Horizon manifest allowlist. Upstream preparer compatibility remains unverified; do not relax pins based only on this observation.
+- Real preparation, gameplay in both engines, exact tested commit and final distribution review remain pending. No release approval.
