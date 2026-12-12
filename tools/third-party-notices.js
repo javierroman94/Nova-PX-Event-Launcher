@@ -25,6 +25,27 @@ function collect(root) {
       if (!info.isFile() || info.size > 2 * 1024 * 1024) continue;
       texts.push(name + '\n\n' + fs.readFileSync(file, 'utf8'));
     }
+    // Reviewed originals from distribution artifact 16601090090.
+    if (relative === 'node_modules/assert-plus' && entry.version === '1.0.0' && entry.license === 'MIT') {
+      const crypto = require('node:crypto');
+      const reviewed = [
+        ['README.md', 'd618915d542e9f57f2437fe074af88ae859e6cc54563849bd6711827ff62e04e'],
+        ['assert.js', '950b3eec4190f78d163b357e034fbcd23b1af36ac764aa2c47bd61cf1c2627b9']
+      ];
+      const originals = reviewed.map(([name, sha]) => {
+        const file = path.join(dir, name);
+        if (!fs.existsSync(file) || !fs.lstatSync(file).isFile()) return null;
+        const data = fs.readFileSync(file);
+        return crypto.createHash('sha256').update(data).digest('hex') === sha ? data.toString('utf8') : null;
+      });
+      if (originals.every(body => body !== null)) {
+        const start = originals[0].indexOf('## License');
+        const end = originals[0].indexOf('## Bugs', start);
+        assert.ok(start >= 0 && end > start, 'Reviewed license section missing');
+        texts.push('README.md (reviewed MIT grant)\n\n' + originals[0].slice(start, end).trim());
+        texts.push('assert.js (original copyright headers)\n\n' + originals[1].split('\n').slice(0, 2).join('\n'));
+      }
+    }
     // Some older packages include the complete MIT grant in README rather than LICENSE.
     if (!texts.length && entry.license === 'MIT') {
       for (const name of fs.readdirSync(dir).filter(n => /^readme(?:\..*)?$/i.test(n)).sort()) {
