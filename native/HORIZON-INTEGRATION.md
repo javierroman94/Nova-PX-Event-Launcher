@@ -22,7 +22,7 @@ Reference baseline: 1bb5ed6 (six PR workflows and push security passed).
 | Complete resource preparation | prepare_local returns successful validated output | Windows passed |
 | Schema 7, recorded output SHA-256 and bounded resource trees | validate_generated on real output | Windows passed |
 | Authorized Java gameplay | local evidence of startup and orderly shutdown | pending |
-| Authorized Horizon gameplay | local evidence of startup and orderly shutdown | pending |
+| Authorized Horizon gameplay | local evidence of startup and orderly shutdown | Windows user-reported functional pass; exact tested SHA and shutdown log not independently verified |
 
 Run the existing credential-free checks from the repository root:
 
@@ -133,3 +133,9 @@ child output outside the diagnostic protocol.
 Java remains the default in Electron. Authenticated gameplay and shutdown
 through Nova still require evidence for both engines. The preview does not
 distribute Horizon, Java Edition, or generated game resources.
+
+## Windows gameplay acceptance update — 2026-12-12
+
+The project owner reported that the authenticated private Horizon instance opened after a lengthy initial preparation and that everything worked correctly in the subsequent functional test. This is user-reported Windows evidence, not an independently observed run; the exact local commit and process shutdown status were not captured. The latest remote baseline at reporting was 4499a1f. No credentials or generated resources are included.
+
+Follow-up UX work: show preparation stage and elapsed time, investigate safe verified resource reuse, and design cancellation without leaving partial output. These are improvement proposals, not completed implementation. Java gameplay and final distribution/license review remain open. No release or phase 4 approval.
