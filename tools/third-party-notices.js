@@ -31,8 +31,8 @@ function collect(root) {
         const file = path.join(dir, name);
         const info = fs.lstatSync(file);
         if (!info.isFile() || info.size > 2 * 1024 * 1024) continue;
-        const body = fs.readFileSync(file, 'utf8');
-        const match = body.match(/copyright\s*(?:\(c\)|©)?[^\r\n]*[\s\S]*?permission is hereby granted[\s\S]*?the software is provided[\s\S]*?(?:other dealings in the software|use or other dealings in the software)\.?/i);
+        const body = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+        const match = body.match(/copyright[^\r\n]*[\s\S]*?permission is hereby granted[\s\S]*?the software is provided[\s\S]*?(?:other dealings in the software|use or other dealings in the software)\.?/i);
         if (match && /copyright notice and this permission notice/i.test(match[0]) && /without warranty/i.test(match[0])) {
           texts.push(name + ' (MIT grant; review extracted notice)\n\n' + match[0]);
           break;
