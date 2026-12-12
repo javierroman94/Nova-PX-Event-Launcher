@@ -22,3 +22,21 @@ package.json permite main.js, preload.js, config/**, lib/**, data/**, renderer/*
 - Registrar plataforma, hash del instalador, inventario y resultados; no publicar automáticamente.
 
 Estado: revisión preliminar de metadatos y reglas Electron completada. Auditoría de artefactos reales, avisos completos, configuración nativa y validación jurídica final pendientes. No equivale a aprobación de distribución ni a cierre de fase 3.
+
+
+## Automated distribution review (experimental branch)
+
+The `Nova distribution review` workflow builds only an unpacked Linux x64 application with `--publish never`. It uploads review reports, not installers or game assets. The npm collector includes complete MIT grants found in README; missing notices remain release blockers. The Cargo collector inventories resolved external crates and preserves available license files. Electron and Chromium notices are copied from the installed runtime. The ASAR inspector checks archive metadata and filenames, not arbitrary embedded content; manual asset provenance review and platform installer verification remain necessary.
+
+To reproduce after installing locked dependencies:
+
+```sh
+node tools/third-party-notices.js > npm-notices.txt
+cargo metadata --locked --format-version 1 --manifest-path native/Cargo.toml > native-metadata.json
+node tools/collect-rust-notices.js native-metadata.json > rust-notices.json
+node node_modules/electron/install.js
+node node_modules/electron-builder/cli.js --linux --x64 --dir --publish never
+node tools/audit-unpacked.js dist/linux-unpacked
+```
+
+Do not publish with outstanding notice gaps. Windows/macOS installer inspection, combined distribution notices, source obligations and authorized Java/Horizon gameplay evidence are still required before issue #99 closure. A green development CI or Linux filename audit is not a release approval.
