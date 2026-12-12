@@ -25,12 +25,28 @@
     button.addEventListener('click', async () => {
       if (button.disabled) return;
       button.disabled = true;
-      status.textContent = '';
+      button.setAttribute('aria-busy', 'true');
+      const started = performance.now();
+      let elapsed = 0;
+      const showActivity = () => {
+        elapsed = Math.floor((performance.now() - started) / 1000);
+        const minutes = Math.floor(elapsed / 60);
+        const seconds = String(elapsed % 60).padStart(2, '0');
+        status.textContent = 'Operación Horizon en curso · ' + minutes + ':' + seconds +
+          ' · La preparación inicial puede tardar. Si se abre el juego, este indicador seguirá activo hasta que termine.';
+      };
+      showActivity();
+      const activityTimer = setInterval(showActivity, 1000);
       try {
         await window.api.openPrivateHorizon();
+        // The IPC currently also resolves on cancellation or a handled native
+        // failure. Do not announce success without an explicit outcome.
+        status.textContent = 'Operación Horizon finalizada. Ya puedes volver a intentarlo.';
       } catch {
         status.textContent = 'No se pudo abrir Horizon experimental.';
       } finally {
+        clearInterval(activityTimer);
+        button.removeAttribute('aria-busy');
         button.disabled = false;
       }
     });
