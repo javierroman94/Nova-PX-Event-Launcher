@@ -2,6 +2,7 @@ name: Nova distribution review
 on:
   push:
     branches: [revision-nova-rust-core]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -43,6 +44,8 @@ jobs:
         run: |
           test -f dist/linux-unpacked/resources/app.asar
           node tools/audit-unpacked.js dist/linux-unpacked > review-reports/linux-unpacked-audit.json
+      - name: Consolidate third-party review
+        run: node tools/consolidate-notices.js review-reports
       - name: Upload review reports only
         if: always()
         uses: actions/upload-artifact@v4
@@ -60,7 +63,7 @@ jobs:
           - os: windows-latest
             platform: win
             arch: x64
-          - os: macos-14
+          - os: macos-15
             platform: mac
             arch: arm64
     runs-on: ${{ matrix.os }}
