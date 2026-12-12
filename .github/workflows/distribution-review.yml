@@ -29,6 +29,10 @@ jobs:
           node tools/collect-rust-notices.js "${RUNNER_TEMP}/nova-native-metadata.json" > review-reports/rust-native-notices.json || echo 'Native crate notices require review'
           cargo metadata --locked --format-version 1 --manifest-path native-desktop/Cargo.toml > "${RUNNER_TEMP}/nova-desktop-metadata.json"
           node tools/collect-rust-notices.js "${RUNNER_TEMP}/nova-desktop-metadata.json" > review-reports/rust-desktop-notices.json || echo 'Desktop crate notices require review'
+      - name: Inventory unresolved notice candidates
+        run: |
+          node tools/inventory-notice-candidates.js "${RUNNER_TEMP}/nova-native-metadata.json" "${RUNNER_TEMP}/nova-desktop-metadata.json" > review-reports/notice-candidates.json
+          test -s review-reports/notice-candidates.json
       - name: Install pinned Electron runtime
         run: node node_modules/electron/install.js
       - name: Collect Electron runtime notices
