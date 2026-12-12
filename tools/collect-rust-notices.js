@@ -8,7 +8,17 @@ function collect(metadata) {
   const result = { sections: [], missing: [] };
   for (const pkg of metadata.packages.filter(p => p.source && selected.has(p.id)).sort((a, b) => a.id.localeCompare(b.id))) {
     const root = fs.realpathSync(path.dirname(pkg.manifest_path));
-    const candidates = new Set(fs.readdirSync(root).filter(n => /^(?:licen[cs]e|notice|copying|copyright|unlicense)(?:[._-].*)?$/i.test(n)));
+    const pattern = /^(?:licen[cs]e|notice|copying|copyright|unlicense)(?:[._-].*)?$/i;
+    const candidates = new Set();
+    for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+      if (entry.isFile() && pattern.test(entry.name)) candidates.add(entry.name);
+      if (entry.isDirectory() && /^(?:licenses?|licences?|legal)$/i.test(entry.name)) {
+        const dir = path.join(root, entry.name);
+        for (const nested of fs.readdirSync(dir, { withFileTypes: true })) {
+          if (nested.isFile()) candidates.add(path.join(entry.name, nested.name));
+        }
+      }
+    }
     if (pkg.license_file) candidates.add(pkg.license_file);
     const notices = [];
     for (const candidate of [...candidates].sort()) {
@@ -32,6 +42,7 @@ if (require.main === module) {
   const result = collect(JSON.parse(fs.readFileSync(process.argv[2], 'utf8')));
   process.stdout.write(JSON.stringify(result, null, 2) + '\n');
   console.error('NOVA_RUST_NOTICES collected=' + result.sections.length + ' unresolved=' + result.missing.length);
+  for (const key of result.missing) console.error('NOVA_RUST_NOTICE_REVIEW ' + key);
   if (result.missing.length || !result.sections.length) process.exitCode = 1;
 }
 module.exports = { collect };
