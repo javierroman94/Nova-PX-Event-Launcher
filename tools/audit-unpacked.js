@@ -36,6 +36,29 @@ function inspectAsar(file, relative) {
   }
   return findings;
 }
+// Only standard framework aliases, with exact relative targets and real containment.
+function allowedFrameworkLink(root, full, relative) {
+  const match = relative.match(/^[^/]+\.app\/Contents\/Frameworks\/(Electron Framework|Squirrel|ReactiveObjC|Mantle)\.framework\/(.+)$/);
+  if (!match) return false;
+  const [, framework, alias] = match;
+  const target = fs.readlinkSync(full);
+  const frameworkDir = path.join(root, relative.slice(0, relative.indexOf('.framework/') + '.framework'.length));
+  const aliases = framework === 'Electron Framework' ? [framework, 'Resources', 'Helpers', 'Libraries'] : [framework, 'Resources'];
+  if (alias === 'Versions/Current') {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(target) || target === 'Current') return false;
+  } else if (!aliases.includes(alias) || target !== 'Versions/Current/' + alias) return false;
+  try {
+    const resolved = fs.realpathSync(full);
+    const base = fs.realpathSync(frameworkDir);
+    const inside = path.relative(base, resolved);
+    if (!inside || path.isAbsolute(inside) || inside === '..' || inside.startsWith('..' + path.sep)) return false;
+    if (inside.split(path.sep).some(part => prohibited(part.toLowerCase()))) return false;
+    const expected = alias === 'Versions/Current' ? path.join('Versions', target) : path.join('Versions', fs.readlinkSync(path.join(frameworkDir, 'Versions', 'Current')), alias);
+    if (inside !== expected) return false;
+    const info = fs.statSync(resolved);
+    return alias === framework ? info.isFile() : info.isDirectory();
+  } catch { return false; }
+}
 function inspect(root) {
   const pending = [root];
   let files = 0;
@@ -48,7 +71,10 @@ function inspect(root) {
       const full = path.join(dir, entry.name);
       const relative = path.relative(root, full).split(path.sep).join('/');
       const name = entry.name.toLowerCase();
-      if (entry.isSymbolicLink()) { findings.push(relative + ': symbolic link requires review'); continue; }
+      if (entry.isSymbolicLink()) {
+        if (!allowedFrameworkLink(root, full, relative)) findings.push(relative + ': symbolic link requires review');
+        continue;
+      }
       if (prohibited(name)) findings.push(relative + ': prohibited or sensitive path');
       if (entry.isDirectory()) pending.push(full);
       else if (entry.isFile()) {
