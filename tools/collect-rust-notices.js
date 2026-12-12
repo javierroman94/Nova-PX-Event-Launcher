@@ -31,6 +31,25 @@ function collect(metadata) {
       const body = fs.readFileSync(actual, 'utf8');
       if (body.trim()) notices.push({ file: candidate, text: body });
     }
+    // Reviewed AUTHORS originals from distribution artifact 16601090090.
+    const reviewed = {
+      '5.3.0': 'ff92bed461f50338dd703a9ba9aee496a425957873df1d91192776e4bdf5dda7',
+      '7.2.0': 'cfb1806058da831762bbfd08d2f44da0f4cba49339e0782d8985ed84d42de75e'
+    };
+    if (pkg.name === 'r-efi' && Object.hasOwn(reviewed, pkg.version) && pkg.license?.split(/\s+OR\s+/).includes('MIT')) {
+      const file = path.join(root, 'AUTHORS');
+      if (fs.existsSync(file) && fs.lstatSync(file).isFile()) {
+        const data = fs.readFileSync(file);
+        if (require('node:crypto').createHash('sha256').update(data).digest('hex') === reviewed[pkg.version]) {
+          const body = data.toString('utf8');
+          const mit = body.slice(body.indexOf('AUTHORS-MIT:'), body.indexOf('AUTHORS-ASL:')).trim();
+          const copyright = body.slice(body.indexOf('COPYRIGHT:'), body.indexOf('AUTHORS: (ordered alphabetically)')).trim();
+          if (mit.startsWith('AUTHORS-MIT:') && copyright.startsWith('COPYRIGHT:')) {
+            notices.push({ file: 'AUTHORS (reviewed MIT option and copyright)', text: mit + '\n\n' + copyright });
+          }
+        }
+      }
+    }
     const key = pkg.name + '@' + pkg.version;
     if (!notices.length || (!pkg.license && !pkg.license_file)) result.missing.push(key);
     result.sections.push({ name: pkg.name, version: pkg.version, source: pkg.source, license: pkg.license || null, notices });
