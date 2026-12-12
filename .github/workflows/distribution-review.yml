@@ -37,6 +37,8 @@ jobs:
         run: |
           node tools/recover-upstream-notices.js "${RUNNER_TEMP}/nova-native-metadata.json" "${RUNNER_TEMP}/nova-desktop-metadata.json" > review-reports/upstream-notices.json
           test -s review-reports/upstream-notices.json
+      - name: Apply reviewed upstream notices
+        run: node tools/apply-reviewed-notices.js review-reports
       - name: Install pinned Electron runtime
         run: node node_modules/electron/install.js
       - name: Collect Electron runtime notices
