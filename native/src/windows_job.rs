@@ -115,6 +115,10 @@ fn probe(executable:&Path,working:&Path,args:&[&str],timeout:Duration)->io::Resu
     run(executable,working,&args,timeout,None)
 }
 pub(super) fn run(executable:&Path,working:&Path,args:&[OsString],timeout:Duration,java_home:Option<&Path>)->io::Result<ExitStatus>{
+    run_with_input(executable,working,args,timeout,java_home,None)
+}
+
+pub(super) fn run_with_input(executable:&Path,working:&Path,args:&[OsString],timeout:Duration,java_home:Option<&Path>,input:Option<Vec<u8>>)->io::Result<ExitStatus>{
     if !executable.extension().is_some_and(|e|e.eq_ignore_ascii_case("exe")){return Err(io::ErrorKind::InvalidInput.into());}
     let executable=conventional_path(executable);
     let working=conventional_path(working);
@@ -138,22 +142,27 @@ pub(super) fn run(executable:&Path,working:&Path,args:&[OsString],timeout:Durati
         }
         let null_file=std::fs::OpenOptions::new().read(true).write(true).open("NUL")?;
         let nul=inherited_handle(&null_file)?;
+        let (stdin_reader,stdin_writer)=std::io::pipe()?;
+        let stdin=if input.is_some(){Some(inherited_handle(&stdin_reader)?)}else{None};
+        drop(stdin_reader);
         // Only the known, verified Java version probe captures diagnostics.
         let diagnostic=executable.file_name().is_some_and(|n|n.eq_ignore_ascii_case("java.exe")) && args.len()==1 && args[0]=="-version";
         let (mut reader,writer)=std::io::pipe()?;
         let stderr=if diagnostic{Some(inherited_handle(&writer)?)}else{None};
         let mut inherited=vec![nul.0];
         if let Some(h)=&stderr{inherited.push(h.0);}
+        if let Some(h)=&stdin{inherited.push(h.0);}
         let mut attrs=Attributes::new(&mut inherited)?;
         let mut startup:STARTUPINFOEXW=zeroed();
         startup.StartupInfo.cb=size_of::<STARTUPINFOEXW>() as u32;
         startup.StartupInfo.dwFlags=STARTF_USESTDHANDLES;
-        startup.StartupInfo.hStdInput=nul.0;
+        startup.StartupInfo.hStdInput=stdin.as_ref().map_or(nul.0,|h|h.0);
         startup.StartupInfo.hStdOutput=stderr.as_ref().map_or(nul.0,|h|h.0);
         startup.StartupInfo.hStdError=stderr.as_ref().map_or(nul.0,|h|h.0);
         startup.lpAttributeList=attrs.ptr();
         let mut info:PROCESS_INFORMATION=zeroed();
-        if CreateProcessW(app.as_ptr(),cmd.as_mut_ptr(),null(),null(),1,CREATE_SUSPENDED|CREATE_NO_WINDOW|CREATE_UNICODE_ENVIRONMENT|EXTENDED_STARTUPINFO_PRESENT,env.as_ptr().cast(),cwd.as_ptr(),&startup.StartupInfo,&mut info)==0{
+        let window_flags=if input.is_some(){0}else{CREATE_NO_WINDOW};
+        if CreateProcessW(app.as_ptr(),cmd.as_mut_ptr(),null(),null(),1,CREATE_SUSPENDED|window_flags|CREATE_UNICODE_ENVIRONMENT|EXTENDED_STARTUPINFO_PRESENT,env.as_ptr().cast(),cwd.as_ptr(),&startup.StartupInfo,&mut info)==0{
             return Err(io::Error::last_os_error());
         }
         let process=Handle(info.hProcess);
@@ -169,6 +178,13 @@ pub(super) fn run(executable:&Path,working:&Path,args:&[OsString],timeout:Durati
         drop(attrs);
         drop(stderr);
         drop(writer);
+        drop(stdin);
+        let input_writer=input.map(|mut payload|std::thread::spawn(move||{
+            use std::io::Write;
+            let result=(&stdin_writer).write_all(&payload);
+            payload.fill(0);
+            result
+        }));
         let output=std::thread::spawn(move||{
             use std::io::Read;
             let mut captured=Vec::new();
@@ -187,6 +203,9 @@ pub(super) fn run(executable:&Path,working:&Path,args:&[OsString],timeout:Durati
                 if GetExitCodeProcess(process.0,&mut code)==0{return Err(io::Error::last_os_error());}
                 // Close the job before reading diagnostics; no child keeps the pipe open.
                 drop(job);
+                if let Some(writer)=input_writer{
+                    writer.join().map_err(|_|io::Error::other("Session pipe failed"))??;
+                }
                 if diagnostic && code!=0{
                     // Do not wait indefinitely for a pipe reader.
                     let start=std::time::Instant::now();
@@ -260,10 +279,34 @@ mod tests{
         std::thread::sleep(Duration::from_secs(5));
         assert!(!cwd.join("grandchild-survived").exists(),"descendant escaped job");
     }
+    #[test] fn timeout_fixture(){
+        if Path::new("nova-timeout-fixture.flag").is_file(){
+            std::thread::sleep(Duration::from_secs(2));
+        }
+    }
     #[test] fn job_times_out_running_process(){
         let dir=tempfile::tempdir().unwrap();
-        let root=std::env::var_os("SystemRoot").unwrap();
-        let ping=Path::new(&root).join("System32/ping.exe");
-        assert_eq!(probe(&ping,dir.path(),&["-n","10","127.0.0.1"],Duration::from_millis(100)).unwrap_err().kind(),io::ErrorKind::TimedOut);
+        let cwd=dir.path().canonicalize().unwrap();
+        std::fs::write(cwd.join("nova-timeout-fixture.flag"),b"fixture").unwrap();
+        let exe=std::env::current_exe().unwrap().canonicalize().unwrap();
+        let args=["--exact","process::windows_job::tests::timeout_fixture"];
+        assert_eq!(probe(&exe,&cwd,&args,Duration::from_millis(100)).unwrap_err().kind(),io::ErrorKind::TimedOut);
+    }
+    #[test] fn stdin_fixture(){
+        use std::io::Read;
+        if !Path::new("nova-stdin-fixture.flag").is_file(){return;}
+        let mut content=String::new();
+        std::io::stdin().read_to_string(&mut content).unwrap();
+        assert_eq!(content,"pipe fixture");
+        assert_eq!(std::env::args().filter(|arg|arg.contains("pipe fixture")).count(),0);
+    }
+    #[test] fn job_delivers_stdin_and_closes_pipe(){
+        let dir=tempfile::tempdir().unwrap();
+        let cwd=dir.path().canonicalize().unwrap();
+        std::fs::write(cwd.join("nova-stdin-fixture.flag"),b"fixture").unwrap();
+        let exe=std::env::current_exe().unwrap().canonicalize().unwrap();
+        let args=["--exact".into(),"process::windows_job::tests::stdin_fixture".into()];
+        let status=run_with_input(&exe,&cwd,&args,Duration::from_secs(10),None,Some(b"pipe fixture".to_vec())).unwrap();
+        assert!(status.success());
     }
 }

@@ -389,13 +389,13 @@ fn verify_profile_response(body:&[u8],name:&str,uuid:&str)->io::Result<()>{
 /// arguments are accepted. This is a preflight protocol, not a game launcher.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct AccessRequest {
+pub(crate) struct AccessRequest {
     schema:u8,
-    name:String,
-    uuid:String,
-    access_token:String,
+    pub(crate) name:String,
+    pub(crate) uuid:String,
+    pub(crate) access_token:String,
 }
-fn parse_access_request(reader:impl io::Read)->io::Result<AccessRequest>{
+pub(crate) fn parse_access_request(reader:impl io::Read)->io::Result<AccessRequest>{
     use std::io::Read;
     const LIMIT:u64=32768;
     let mut bytes=Vec::new();

@@ -118,6 +118,14 @@ fn stop(child:&mut std::process::Child)->io::Result<()>{
 #[cfg(windows)]
 #[path="windows_job.rs"]
 mod windows_job;
+
+#[cfg(windows)]
+pub(crate) fn run_game_with_session(executable:&Path,instance:&Path,args:&[std::ffi::OsString],session:Vec<u8>)->io::Result<ExitStatus>{
+    if !executable.is_absolute()||!instance.is_absolute()||session.is_empty()||session.len()>32768{
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    windows_job::run_with_input(executable,instance,args,Duration::from_secs(4*3600),None,Some(session))
+}
 #[cfg(test)]
 mod tests{
     use super::*;

@@ -89,7 +89,35 @@ Authorized gameplay in both engines remains pending.
 
 The pinned [Horizon account handoff](https://github.com/horizon-rust/horizon/blob/v0.2.97/docs/microsoft-account.md)
 expects a temporary session file containing the Minecraft bearer token.
-Nova's credential policy requires encrypted storage for bearer tokens. An
-authenticated integration needs a handoff that keeps the token off disk or
-accepts an encrypted session. Java remains the default with the existing
-Microsoft flow in Electron.
+Nova's credential policy requires encrypted storage for bearer tokens.
+
+## Authenticated Nightly preview on Windows x64
+
+The separate Nightly `2026-11-22 · f1bb66f` supports
+[`--session-stdin`](https://github.com/horizon-rust/horizon/blob/f1bb66f353cf67f2aa4665293fc75c8d91186fc7/docs/api/launch.md).
+Its Windows archive was checked against the upstream Ed25519-signed
+checksum list. Nova accepts only the exact archive size and SHA-256 pinned
+in `horizon.rs`. It prepares resources with the matching preparer, runs
+its completeness check and starts the client with a fresh private game
+directory. The v0.2.97 output is incompatible with this preparer's version
+5 output and sound requirements.
+
+Windows x64 validation passed through Nova's
+`prepare-horizon-nightly` command with the historical Minecraft revision
+above. The Nightly wrote schema 7 output and its own completeness check
+passed after copying the sounds. The Windows Job Object test verified
+that a child receives the fixture over stdin through EOF. The CLI
+rejected a malformed session before contacting any account service.
+
+The development-only Electron menu requires `NOVA_NATIVE_DEV_HORIZON=1`
+and a trusted local `native/target/release/nova-native.exe`. Sign in through
+Nova's Microsoft flow and select the pinned archive and the authorized
+Minecraft inputs in the native dialogs. Use a compatible historical
+manifest such as the one documented above. The parent sends the session
+over stdin. Nova Native verifies official Java entitlement and profile,
+rechecks them after preparation, and hands the session over a second
+private pipe. This preview discards the fresh game directory at exit.
+
+Java remains the default in Electron. Authenticated gameplay and shutdown
+through Nova still require evidence for both engines. The preview does not
+distribute Horizon, Java Edition, or generated game resources.

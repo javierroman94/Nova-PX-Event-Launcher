@@ -5,8 +5,15 @@ use reqwest::{blocking::Client,redirect::Policy,Url};
 
 pub const TAG:&str="v0.2.97";
 pub const GAME:&str="26.3";
+pub(crate) const SESSION_BUILD:&str="nightly-2026-11-22-f1bb66f";
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub struct Asset {pub name:&'static str,pub size:u64,pub sha256:&'static str}
+
+pub(crate) fn session_asset()->io::Result<Asset>{
+    if !cfg!(all(windows,target_arch="x86_64")){return Err(io::ErrorKind::Unsupported.into());}
+    Ok(Asset{name:"horizon-windows-x64.zip",size:79890647,
+        sha256:"479c3b70c2a7f2b83b86489d6686d6ce5a9dad7334ac3349eb383c6d637adfe5"})
+}
 
 pub fn asset_for(os:&str,arch:&str)->Option<Asset>{
     let (name,size,sha256)=match (os,arch){
@@ -49,16 +56,20 @@ pub fn download(root:&Path,consent:bool)->io::Result<std::path::PathBuf>{
 /// runtime directory. The root must be private and exclusively controlled.
 /// This does not authorize execution or verify individual files after installation.
 pub fn install(archive:&Path,root:&Path,consent:bool)->io::Result<std::path::PathBuf>{
-    use std::fs;
     if !consent{return Err(io::ErrorKind::PermissionDenied.into());}
+    let asset=asset_for(std::env::consts::OS,std::env::consts::ARCH).ok_or(io::ErrorKind::Unsupported)?;
+    install_pinned(archive,root,asset,TAG)
+}
+
+pub(crate) fn install_pinned(archive:&Path,root:&Path,a:Asset,tag:&str)->io::Result<std::path::PathBuf>{
+    use std::fs;
     if !fs::symlink_metadata(root)?.is_dir(){return Err(invalid());}
-    let a=asset_for(std::env::consts::OS,std::env::consts::ARCH).ok_or(io::ErrorKind::Unsupported)?;
     let meta=fs::symlink_metadata(archive)?;
     if !meta.is_file()||meta.len()!=a.size{return Err(invalid());}
     let verified=tempfile::tempdir_in(root)?;
     let copy=crate::install::install_verified(fs::File::open(archive)?,verified.path(),a.name,a.sha256,a.size)?;
     if fs::metadata(&copy)?.len()!=a.size{return Err(invalid());}
-    let id=format!("horizon-{TAG}-{}-{}-{}",std::env::consts::OS,std::env::consts::ARCH,a.sha256);
+    let id=format!("horizon-{tag}-{}-{}-{}",std::env::consts::OS,std::env::consts::ARCH,a.sha256);
     let dest=root.join(id);
     match fs::symlink_metadata(&dest){
         Ok(_)=>return Err(io::ErrorKind::AlreadyExists.into()),
@@ -82,7 +93,7 @@ pub fn install(archive:&Path,root:&Path,consent:bool)->io::Result<std::path::Pat
 }
 // Resolve only the two expected executables inside the verified package.
 // Reject symlinks and alternate executable names before the process probe.
-fn probe_executable(folder:&Path,name:&str)->io::Result<std::path::PathBuf>{
+pub(crate) fn probe_executable(folder:&Path,name:&str)->io::Result<std::path::PathBuf>{
     if !matches!(name,"horizon-client"|"horizon-client.exe"|"horizon-prepare"|"horizon-prepare.exe"){
         return Err(invalid());
     }
