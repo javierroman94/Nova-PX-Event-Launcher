@@ -136,6 +136,27 @@ fn validate_preparation_root(root:&Path,inputs:&Inputs)->io::Result<()>{
     Ok(())
 }
 
+#[derive(Debug)]
+struct PreparationStage(&'static str);
+
+impl std::fmt::Display for PreparationStage {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.0)
+    }
+}
+
+impl std::error::Error for PreparationStage {}
+
+fn stage_error(stage: &'static str, kind: io::ErrorKind) -> io::Error {
+    io::Error::new(kind, PreparationStage(stage))
+}
+
+/// An allowlisted stage label that is safe to write to a diagnostic log.
+pub fn preparation_failure_stage(error: &io::Error) -> &'static str {
+    error.get_ref().and_then(|source| source.downcast_ref::<PreparationStage>())
+        .map_or("preflight", |stage| stage.0)
+}
+
 /// Experimental native-only preparation. The caller must own the local game,
 /// authorize preparation, and exclusively control root and inputs for the run.
 /// The fresh workspace is retained only after a successful process and basic
@@ -159,31 +180,31 @@ pub fn prepare_local(archive:&Path,minecraft:&Path,server_jar:&Path,root:&Path,c
     let folder=fs::canonicalize(installed.join(wrapper))?;
     if !folder.starts_with(&packages){return Err(io::ErrorKind::InvalidData.into());}
     let executable=preparer(&folder)?;
-    let releases=crate::adoptium::latest_jdk(25)?;
-    let release=releases.first().ok_or(io::ErrorKind::NotFound)?;
-    let runtime=crate::adoptium::install(release,&java_root)?;
+    let releases=crate::adoptium::latest_jdk(25).map_err(|e|stage_error("jdk_catalog",e.kind()))?;
+    let release=releases.first().ok_or_else(||stage_error("jdk_catalog",io::ErrorKind::NotFound))?;
+    let runtime=crate::adoptium::install(release,&java_root).map_err(|e|stage_error("jdk_install",e.kind()))?;
     let home=fs::canonicalize(&runtime.home)?;
     let java=fs::canonicalize(&runtime.executable)?;
     if runtime.major!=25||!home.starts_with(&java_root)||!java.starts_with(&home){
         return Err(io::ErrorKind::InvalidData.into());
     }
-    if !crate::process::run(&java,&work,&["-version".into()],std::time::Duration::from_secs(30),Some(&home))?.success(){
-        return Err(io::Error::other("Java 25 preflight failed"));
-    }
     let javac=fs::canonicalize(home.join("bin").join(if cfg!(windows){"javac.exe"}else{"javac"}))?;
     if !javac.starts_with(&home)||!fs::symlink_metadata(&javac)?.is_file(){
         return Err(io::ErrorKind::InvalidData.into());
     }
-    if !crate::process::run(&javac,&work,&["-version".into()],std::time::Duration::from_secs(30),Some(&home))?.success(){
-        return Err(io::Error::other("Java 25 compiler preflight failed"));
+    for program in [&java, &javac] {
+        let status=crate::process::run(program,&work,&["-version".into()],std::time::Duration::from_secs(30),Some(&home))
+            .map_err(|e|stage_error("jdk_probe",e.kind()))?;
+        if !status.success(){return Err(stage_error("jdk_probe",io::ErrorKind::Other));}
     }
     // Recheck game files immediately before invoking the pinned preparer.
     let plan=plan_preparation(&inputs.minecraft,&inputs.server_jar,25,&folder,true)?;
     if fs::symlink_metadata(&plan.output).is_ok(){return Err(io::ErrorKind::AlreadyExists.into());}
-    let status=crate::process::run(&executable,&folder,&plan.args,std::time::Duration::from_secs(4*3600),Some(&home))?;
-    if !status.success(){return Err(io::Error::other(format!("Horizon preparation failed: {status}")));}
-    let output=check_output(&folder,&plan.output)?;
-    validate_generated(&output)?;
+    let status=crate::process::run(&executable,&folder,&plan.args,std::time::Duration::from_secs(4*3600),Some(&home))
+        .map_err(|e|stage_error("horizon_preparer",e.kind()))?;
+    if !status.success(){return Err(stage_error("horizon_preparer",io::ErrorKind::Other));}
+    let output=check_output(&folder,&plan.output).map_err(|e|stage_error("generated_output",e.kind()))?;
+    validate_generated(&output).map_err(|e|stage_error("generated_output",e.kind()))?;
     // Keep the whole workspace: upstream resource paths can refer to package files.
     let _retained=workspace.keep();
     Ok(output)

@@ -18,9 +18,9 @@ Reference baseline: 1bb5ed6 (six PR workflows and push security passed).
 | Archive SHA-256 and size | smoke-horizon-download | CI validated |
 | Isolated installation and duplicate-install rejection | smoke-horizon-install | CI validated |
 | Client and preparer help probes | NOVA_HORIZON_PROCESS PASS and NOVA_HORIZON_PREPARE_PROBE PASS | CI validated |
-| Local source hashes and non-overlapping roots | verify and plan_preparation | unit coverage; real inputs pending |
-| Complete resource preparation | prepare_local returns successful validated output | pending local integration |
-| Schema 7, recorded output SHA-256 and bounded resource trees | validate_generated on real output | pending local integration |
+| Local source hashes and non-overlapping roots | verify and plan_preparation | Windows passed with the historical Mojang revision |
+| Complete resource preparation | prepare_local returns successful validated output | Windows passed |
+| Schema 7, recorded output SHA-256 and bounded resource trees | validate_generated on real output | Windows passed |
 | Authorized Java gameplay | local evidence of startup and orderly shutdown | pending |
 | Authorized Horizon gameplay | local evidence of startup and orderly shutdown | pending |
 
@@ -38,12 +38,15 @@ placeholders with absolute paths. Keep the existing Minecraft installation and
 the official server JAR outside the private output directory.
 
 ```sh
-cargo run --locked --manifest-path native/Cargo.toml -- prepare-horizon --confirmo-uso-local-autorizado ARCHIVE MINECRAFT_DIR SERVER_JAR PRIVATE_OUTPUT_DIR
+cargo run --quiet --locked --manifest-path native/Cargo.toml -- prepare-horizon --confirmo-uso-local-autorizado ARCHIVE MINECRAFT_DIR SERVER_JAR PRIVATE_OUTPUT_DIR
 ```
 
 Preparation reports a sanitized result and retains the workspace only after
 validating schema 7 and generated hashes. Do not substitute fixture files for
 official inputs or treat preparation as a gameplay test.
+On Windows, use a short, private absolute output path. Deep paths can fail
+the JDK launch probe inside the nested managed installation. Failure output
+identifies the stage and error category without printing child output.
 Record only platform, commit, pinned version, test result, and sanitized failure
 category. Do not publish generated game assets. Preserve source files and verify
 their integrity after the local test. No automatic fallback or release approval.
@@ -77,4 +80,16 @@ Mojang still serves all five [pinned historical revisions](https://github.com/ho
 Their bytes matched the pinned SHA-1 values and each declares the same client
 and server hashes. A private, authorized 26.3 installation matching one of
 these revisions is eligible for preparation preflight. Complete resource
-preparation and authorized gameplay still require local validation.
+preparation passed on Windows x64 using revision
+`5df1795e16eea19d75b923d66ecca9ce183353c5` and its matching asset index
+in an isolated copy. Nova validated schema 7, recorded output hashes and
+resource trees. The exporter reported 21,489 resource files. The original
+installation's manifest and client JAR retained their original SHA-1 values.
+Authorized gameplay in both engines remains pending.
+
+The pinned [Horizon account handoff](https://github.com/horizon-rust/horizon/blob/v0.2.97/docs/microsoft-account.md)
+expects a temporary session file containing the Minecraft bearer token.
+Nova's credential policy requires encrypted storage for bearer tokens. An
+authenticated integration needs a handoff that keeps the token off disk or
+accepts an encrypted session. Java remains the default with the existing
+Microsoft flow in Electron.

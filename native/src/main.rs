@@ -14,7 +14,8 @@ fn main() {
             Path::new(archive), Path::new(minecraft), Path::new(server), Path::new(output), true,
         );
         if let Err(error) = result {
-            eprintln!("NOVA_HORIZON_PREPARE FAIL ({:?})", error.kind());
+            let stage = nova_native::horizon_resources::preparation_failure_stage(&error);
+            eprintln!("NOVA_HORIZON_PREPARE FAIL stage={stage} kind={:?}", error.kind());
             std::process::exit(match error.kind() {
                 ErrorKind::Unsupported => 3,
                 ErrorKind::InvalidData | ErrorKind::InvalidInput => 2,
