@@ -1,6 +1,21 @@
 /* global window, document */
 'use strict';
 const invoke = window.__TAURI__?.core?.invoke;
+const theme = document.getElementById('theme');
+const allowedThemes = ['system', 'dark', 'light'];
+function applyTheme(value, persist = true) {
+  const selected = allowedThemes.includes(value) ? value : 'system';
+  theme.value = selected;
+  if (selected === 'system') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = selected;
+  if (persist) {
+    try { window.localStorage.setItem('nova-desktop-theme', selected); } catch { /* storage unavailable */ }
+  }
+}
+let initialTheme = 'system';
+try { initialTheme = window.localStorage.getItem('nova-desktop-theme'); } catch { /* use system */ }
+applyTheme(initialTheme, false);
+theme.addEventListener('change', () => applyTheme(theme.value));
 const version = document.getElementById('version');
 const javaResult = document.getElementById('java-result');
 const profile = document.getElementById('profile');
@@ -100,6 +115,14 @@ async function smoke() {
       && await invoke('validate_profile', {json:'{}'}) === false
       && (await invoke('diagnose_local', {log:'OutOfMemoryError'})).length === 1
       && Array.isArray(await invoke('java_discover'));
+    const previousTheme = theme.value;
+    applyTheme('light', false);
+    passed = passed && document.documentElement.dataset.theme === 'light';
+    applyTheme('dark', false);
+    passed = passed && document.documentElement.dataset.theme === 'dark';
+    applyTheme('invalid', false);
+    passed = passed && theme.value === 'system' && !document.documentElement.dataset.theme;
+    applyTheme(previousTheme, false);
     checkEngineButton.click();
     passed = passed && (await engineTask)?.[0] === 'Java 21 requerido';
     engineSelect.value = 'horizon';
