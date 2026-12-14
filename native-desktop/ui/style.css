@@ -134,3 +134,7 @@ kbd{font:11px system-ui,sans-serif;margin-left:8px;color:var(--muted)}
 .mission-grid article{display:flex;flex-direction:column;align-items:flex-start;gap:10px;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0;overflow-wrap:anywhere}
 .mission-grid h3,.mission-grid p{margin:0}.mission-grid h3{font-size:17px}.mission-grid output{margin:0;font-size:14px}.mission-grid a{color:var(--accent);font-weight:600;font-size:13px}.mission-grid progress{width:100%;accent-color:var(--accent)}
 @media(max-width:850px){.mission-grid{grid-template-columns:1fr}}
+
+/* Event snapshot navigation and current event hero. */
+.event-switch{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.event-switch button{margin:0;background:var(--field);color:var(--fg);border:1px solid var(--line)}.event-switch button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.event-current article{border:1px solid var(--line);border-radius:14px;padding:24px;margin:16px 0;background:var(--field);overflow-wrap:anywhere}.event-current h3{font-size:24px;margin:8px 0}.event-current .game-mark{width:56px;height:56px;object-fit:contain}
