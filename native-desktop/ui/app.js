@@ -106,6 +106,29 @@ const librarySearch = document.getElementById('library-search');
 const libraryStatus = document.getElementById('library-status');
 const librarySave = document.getElementById('library-save');
 let library = [];
+const recentKey = 'nova-desktop-recent-profile-v1';
+let recentProfile = null;
+const recentOpen = document.getElementById('recent-open');
+function renderRecent() {
+  const raw = library.includes(recentProfile) ? recentProfile : null;
+  let p = null;
+  try { if (raw) p = JSON.parse(raw); } catch { /* no recent profile */ }
+  document.getElementById('recent-name').textContent = p?.name || 'Sin perfil reciente';
+  document.getElementById('recent-details').textContent = p ? p.minecraft + ' · ' + p.loader + ' · Metadatos locales' : 'Abre un perfil de la biblioteca para recuperarlo aquí.';
+  recentOpen.disabled = !p;
+}
+function openLibraryProfile(raw) {
+  if (!library.includes(raw)) return;
+  recentProfile = raw;
+  try { window.localStorage.setItem(recentKey,raw); } catch { /* session only */ }
+  profile.value = raw;
+  profileResult.textContent = '';
+  renderRecent();
+  window.location.hash = '#profiles';
+  showPage('#profiles');
+  profile.focus();
+}
+recentOpen.addEventListener('click', () => openLibraryProfile(recentProfile));
 function readLibrary(raw) {
   try {
     if (!raw || raw.length > 1048576) return [];
@@ -130,7 +153,7 @@ function renderLibrary() {
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.textContent = 'Abrir editor';
-    edit.addEventListener('click', () => { profile.value = raw; profileResult.textContent = ''; profile.focus(); });
+    edit.addEventListener('click', () => openLibraryProfile(raw));
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'secondary-button';
@@ -138,6 +161,10 @@ function renderLibrary() {
     remove.addEventListener('click', () => {
       if (!window.confirm('¿Quitar estos metadatos de la biblioteca local?')) return;
       library.splice(index,1);
+      if (recentProfile === raw) {
+        recentProfile = null;
+        try { window.localStorage.removeItem(recentKey); } catch { /* session only */ }
+      }
       persistLibrary();
     });
     card.append(title,details,edit,remove);
@@ -149,6 +176,7 @@ function persistLibrary() {
   try { window.localStorage.setItem(libraryKey,JSON.stringify(library)); libraryStatus.textContent = 'Biblioteca guardada localmente.'; }
   catch { libraryStatus.textContent = 'Cambios solo en esta sesión: almacenamiento no disponible.'; }
   renderLibrary();
+  renderRecent();
 }
 librarySearch.addEventListener('input',renderLibrary);
 async function initializeLibrary() {
@@ -159,7 +187,11 @@ async function initializeLibrary() {
       if (await invoke('validate_profile',{json:raw}) && !library.includes(raw)) library.push(raw);
     }
   } catch { libraryStatus.textContent = 'No se pudo recuperar la biblioteca local.'; }
-  finally { librarySave.disabled = false; renderLibrary(); }
+  finally {
+    try { recentProfile = window.localStorage.getItem(recentKey); } catch { /* session only */ }
+    if (!library.includes(recentProfile)) recentProfile = null;
+    librarySave.disabled = false; renderLibrary(); renderRecent();
+  }
 }
 librarySave.addEventListener('click',async () => {
   if (librarySave.disabled) return;
@@ -648,7 +680,14 @@ async function smoke() {
     passed = passed && readLibrary('invalid').length === 0
       && readLibrary('["{}",42]').length === 1;
     const originalLibrary = library.slice();
+    const originalRecent = recentProfile;
     library = [JSON.stringify({schema:1,name:'Prueba Nova',minecraft:'1.21.11',loader:'fabric',mods:[]})];
+    recentProfile = library[0];
+    renderRecent();
+    passed = passed && !recentOpen.disabled && document.getElementById('recent-name').textContent === 'Prueba Nova';
+    recentProfile = 'missing';
+    renderRecent();
+    passed = passed && recentOpen.disabled;
     librarySearch.value = 'prueba';
     renderLibrary();
     passed = passed && libraryGrid.querySelectorAll('article').length === 1;
@@ -656,6 +695,8 @@ async function smoke() {
     renderLibrary();
     passed = passed && libraryGrid.querySelectorAll('article').length === 0;
     library = originalLibrary;
+    recentProfile = originalRecent;
+    renderRecent();
     librarySearch.value = '';
     renderLibrary();
     try { await invoke('mod_search',{query:'',minecraft:'1.21.11',loader:'fabric'}); passed = false; }
