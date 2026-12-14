@@ -14,6 +14,7 @@ pub mod diagnostics;
 pub mod providers;
 pub mod server_status;
 pub mod events;
+pub mod remote_config;
 pub mod adoptium;
 pub mod archive;
 pub mod engine;
