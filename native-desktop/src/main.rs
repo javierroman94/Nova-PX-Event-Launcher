@@ -49,6 +49,12 @@ async fn java_install(app:tauri::AppHandle,major:u8)->Result<u8,&'static str> {
         })
     }).await.map_err(|_|"Instalación interrumpida")?
 }
+// Coarse hardware information only; no hostnames, paths or identifiers.
+#[tauri::command]
+fn system_info() -> Vec<String> {
+    let threads = std::thread::available_parallelism().map(|n| n.get().to_string()).unwrap_or_else(|_| "desconocido".into());
+    vec![format!("Sistema: {}", std::env::consts::OS), format!("Arquitectura: {}", std::env::consts::ARCH), format!("Paralelismo disponible: {threads}")]
+}
 #[tauri::command]
 fn smoke_enabled() -> bool { std::env::args().any(|a| a == "--smoke") }
 #[tauri::command]
@@ -107,7 +113,7 @@ mod engine_tests {
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![engine_status, java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result, modpacks::modpack_plan, modpacks::modpack_install])
+        .invoke_handler(tauri::generate_handler![system_info, engine_status, java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result, modpacks::modpack_plan, modpacks::modpack_install])
         .run(tauri::generate_context!())
         .expect("cannot start Nova Desktop Preview");
 }
