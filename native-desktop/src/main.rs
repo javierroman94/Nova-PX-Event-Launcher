@@ -139,9 +139,19 @@ async fn event_refresh() -> Result<Vec<String>, &'static str> {
         nova_native::events::refresh_current().map_err(|_| "Actualización no disponible o firma inválida; se conserva la copia anterior")
     }).await.map_err(|_| "Actualización interrumpida")?
 }
+#[tauri::command]
+fn config_snapshot() -> Result<Vec<Vec<String>>, &'static str> {
+    nova_native::remote_config::snapshot().map_err(|_| "Configuración no disponible o firma inválida")
+}
+#[tauri::command]
+async fn config_refresh() -> Result<Vec<Vec<String>>, &'static str> {
+    tauri::async_runtime::spawn_blocking(|| {
+        nova_native::remote_config::refresh().map_err(|_| "No se pudo verificar la actualización")
+    }).await.map_err(|_| "Actualización interrumpida")?
+}
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![event_refresh, event_snapshot, server_status, system_info, engine_status, java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result, modpacks::mod_search, modpacks::modpack_plan, modpacks::modpack_install])
+        .invoke_handler(tauri::generate_handler![config_snapshot, config_refresh, event_refresh, event_snapshot, server_status, system_info, engine_status, java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result, modpacks::mod_search, modpacks::modpack_plan, modpacks::modpack_install])
         .run(tauri::generate_context!())
         .expect("cannot start Nova Desktop Preview");
 }
