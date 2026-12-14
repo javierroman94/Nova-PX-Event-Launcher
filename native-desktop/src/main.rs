@@ -120,9 +120,21 @@ async fn server_status(address: String) -> Result<Vec<String>, &'static str> {
         nova_native::server_status::query(&address).map_err(|_|"Sin respuesta válida o dirección no admitida")
     }).await.map_err(|_|"Consulta interrumpida")?
 }
+#[tauri::command]
+fn event_snapshot(section: String) -> Result<Vec<Vec<String>>, &'static str> {
+    use nova_native::events;
+    let result = match section.as_str() {
+        "current" => events::current().map(|row| vec![row]),
+        "history" => events::history(),
+        "team" => events::team(),
+        "news" => events::news(),
+        _ => return Err("Sección de eventos inválida"),
+    };
+    result.map_err(|_| "Datos locales no disponibles o firma inválida")
+}
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![server_status, system_info, engine_status, java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result, modpacks::mod_search, modpacks::modpack_plan, modpacks::modpack_install])
+        .invoke_handler(tauri::generate_handler![event_snapshot, server_status, system_info, engine_status, java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result, modpacks::mod_search, modpacks::modpack_plan, modpacks::modpack_install])
         .run(tauri::generate_context!())
         .expect("cannot start Nova Desktop Preview");
 }
