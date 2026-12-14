@@ -29,7 +29,7 @@ function showPage(hash = window.location.hash) {
   document.getElementById('page-title').textContent = current?.dataset.title || current?.textContent.trim() || 'Inicio';
   return page;
 }
-const sectionNames = {home:'Inicio',engines:'Motores y versiones',profiles:'Perfiles',mission:'Mission Control',modpacks:'Modpacks',downloads:'Descargas',runtime:'Java',diagnostics:'Diagnóstico',settings:'Configuración'};
+const sectionNames = {home:'Inicio',engines:'Motores y versiones',profiles:'Perfiles',mission:'Mission Control',servers:'Servidores',modpacks:'Modpacks',downloads:'Descargas',runtime:'Java',diagnostics:'Diagnóstico',settings:'Configuración'};
 for (const link of navigation) link.dataset.title = sectionNames[link.hash.slice(1)];
 showPage();
 const searchDialog = document.getElementById('search-dialog');
@@ -98,6 +98,86 @@ document.getElementById('validate').addEventListener('click', async () => {
     profileResult.textContent = valid ? 'Perfil válido. No se instalaron archivos.' : 'Perfil inválido.';
   } catch { profileResult.textContent = 'Núcleo nativo no disponible.'; }
 });
+
+// Favorites are local metadata only; no DNS, socket or remote import.
+const serverKey = 'nova-desktop-servers-v1';
+const serverGrid = document.getElementById('server-grid');
+const serverFilter = document.getElementById('server-filter');
+const serverStatus = document.getElementById('server-status');
+function cleanServer(name,address) {
+  if (typeof name !== 'string' || typeof address !== 'string') return null;
+  name = name.trim();
+  address = address.trim().toLowerCase();
+  if (!name || name.length > 60 || /[\u0000-\u001f\u007f]/.test(name) || address.length > 260) return null;
+  const match = /^([a-z0-9][a-z0-9.-]{0,252})(?::([0-9]{1,5}))?$/.exec(address);
+  if (!match) return null;
+  const host = match[1].replace(/\.$/,'');
+  if (!host || host.split('.').some(label => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) return null;
+  const port = match[2] ? Number(match[2]) : 25565;
+  if (port < 1 || port > 65535) return null;
+  return {name,address:host + ':' + port};
+}
+function readServers(raw) {
+  try {
+    if (!raw || raw.length > 65536) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set();
+    const result = [];
+    for (const item of parsed.slice(0,50)) {
+      const clean = cleanServer(item?.name,item?.address);
+      if (clean && !seen.has(clean.address)) { seen.add(clean.address); result.push(clean); }
+    }
+    return result;
+  } catch { return []; }
+}
+let servers = [];
+try { servers = readServers(window.localStorage.getItem(serverKey)); } catch { /* session only */ }
+function renderServers() {
+  serverGrid.replaceChildren();
+  const query = serverFilter.value.trim().toLowerCase();
+  for (const server of servers) {
+    if (!(server.name + ' ' + server.address).toLowerCase().includes(query)) continue;
+    const card = document.createElement('article');
+    const title = document.createElement('h3');
+    title.textContent = server.name;
+    const address = document.createElement('p');
+    address.textContent = server.address;
+    const status = document.createElement('p');
+    status.textContent = 'Estado no consultado';
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'secondary-button';
+    remove.textContent = 'Quitar favorito';
+    remove.addEventListener('click', () => {
+      if (!window.confirm('¿Quitar este servidor de favoritos?')) return;
+      servers = servers.filter(s => s.address !== server.address);
+      persistServers();
+    });
+    card.append(title,address,status,remove);
+    serverGrid.append(card);
+  }
+  if (!serverGrid.childElementCount) serverGrid.textContent = query ? 'Sin coincidencias.' : 'Todavía no tienes favoritos.';
+}
+function persistServers() {
+  try { window.localStorage.setItem(serverKey,JSON.stringify(servers)); serverStatus.textContent = 'Favoritos guardados localmente.'; }
+  catch { serverStatus.textContent = 'Cambios solo en esta sesión.'; }
+  renderServers();
+}
+serverFilter.addEventListener('input',renderServers);
+document.getElementById('server-form').addEventListener('submit',event => {
+  event.preventDefault();
+  const name = document.getElementById('server-name');
+  const address = document.getElementById('server-address');
+  const clean = cleanServer(name.value,address.value);
+  if (!clean) { serverStatus.textContent = 'Nombre o dirección inválida. Usa un hostname o IPv4 y puerto opcional.'; return; }
+  if (servers.some(s => s.address === clean.address)) { serverStatus.textContent = 'Este servidor ya está guardado.'; return; }
+  if (servers.length >= 50) { serverStatus.textContent = 'Máximo 50 favoritos.'; return; }
+  servers.push(clean);
+  persistServers();
+  name.value = ''; address.value = '';
+});
+renderServers();
 
 // Local library stores validated portable metadata, never executables or accounts.
 const libraryKey = 'nova-desktop-library-v1';
@@ -724,6 +804,17 @@ async function smoke() {
     modProject.value = oldProject;
     clearModPlan();
     invalidateCatalog();
+    passed = passed && cleanServer('Nova','MC.EXAMPLE.COM')?.address === 'mc.example.com:25565'
+      && cleanServer('Nova','https://example.com') === null
+      && cleanServer('Nova','example.com:65536') === null
+      && readServers('[{"name":"A","address":"example.com"},{"name":"B","address":"example.com:25565"}]').length === 1;
+    const originalServers = servers.slice();
+    servers = [{name:'Servidor de prueba',address:'example.com:25565'}];
+    serverFilter.value = 'prueba'; renderServers();
+    passed = passed && serverGrid.querySelectorAll('article').length === 1;
+    serverFilter.value = 'no-existe'; renderServers();
+    passed = passed && serverGrid.querySelectorAll('article').length === 0;
+    servers = originalServers; serverFilter.value = ''; renderServers();
     const originalPage = window.location.hash;
     passed = passed && showPage('#home').id === 'home'
       && pages.filter(page => !page.hidden).length === 1;
