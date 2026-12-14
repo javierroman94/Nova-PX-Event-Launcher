@@ -104,6 +104,9 @@ const eventButtons = Array.from(document.querySelectorAll('[data-event-view]'));
 const eventContent = document.getElementById('events-content');
 const eventStatus = document.getElementById('events-status');
 let eventRevision = 0;
+let eventView = 'current';
+const eventRefresh = document.getElementById('events-refresh');
+const eventRefreshStatus = document.getElementById('events-refresh-status');
 function eventText(tag,value) {
   const node = document.createElement(tag);
   node.textContent = value || 'Sin información';
@@ -115,7 +118,7 @@ function renderEventSnapshot(view,rows) {
   for (const row of rows) {
     const card = document.createElement('article');
     if (view === 'current') {
-      if (row.length !== 8) continue;
+      if (row.length !== 8 && row.length !== 9) continue;
       const [name,tagline,start,state,version,loader,active,protection] = row;
       const mark = document.createElement('img');
       mark.src = 'logo-np.png'; mark.alt = ''; mark.className = 'game-mark';
@@ -133,21 +136,43 @@ function renderEventSnapshot(view,rows) {
 }
 async function loadEventSnapshot(view) {
   const revision = ++eventRevision;
+  eventView = view;
+  eventRefresh.hidden = view !== 'current';
+  eventRefreshStatus.hidden = view !== 'current';
   for (const button of eventButtons) button.setAttribute('aria-pressed',String(button.dataset.eventView === view));
   eventContent.replaceChildren();
   eventStatus.textContent = 'Leyendo datos locales…';
   try {
-    const rows = await invoke('event_snapshot',{section:view});
+    let remote = false;
+    let rows = [];
+    if (view === 'current') {
+      rows = await invoke('event_snapshot',{section:'last_remote'});
+      remote = rows.length === 1 && rows[0].length === 9;
+    }
+    if (!remote) rows = await invoke('event_snapshot',{section:view});
     if (revision !== eventRevision) return;
     renderEventSnapshot(view,rows);
     eventStatus.textContent = view === 'current'
-      ? 'Firma Ed25519 verificada · copia incluida en la compilación'
+      ? (remote ? 'Firma Ed25519 verificada · copia remota de esta sesión · ' + rows[0][8] : 'Firma Ed25519 verificada · copia incluida en la compilación')
       : rows.length + ' registro(s) · datos locales sin firma individual';
   } catch {
     if (revision === eventRevision) eventStatus.textContent = 'Datos no disponibles o firma inválida.';
   }
 }
 for (const button of eventButtons) button.addEventListener('click',() => void loadEventSnapshot(button.dataset.eventView));
+async function refreshEventSnapshot() {
+  if (eventRefresh.disabled) return;
+  eventRefresh.disabled = true;
+  eventRefreshStatus.textContent = 'Descargando y verificando el manifiesto…';
+  try {
+    await invoke('event_refresh');
+    eventRefreshStatus.textContent = 'Copia remota verificada correctamente.';
+    if (eventView === 'current') await loadEventSnapshot('current');
+  } catch {
+    eventRefreshStatus.textContent = 'No se pudo actualizar: se conserva la última copia verificada.';
+  } finally { eventRefresh.disabled = false; }
+}
+eventRefresh.addEventListener('click',() => void refreshEventSnapshot());
 const eventsReady = loadEventSnapshot('current');
 
 // Favorites remain local; only explicit status queries contact a saved server.
@@ -889,10 +914,13 @@ async function smoke() {
     passed = passed && serverGrid.querySelectorAll('article').length === 0;
     servers = originalServers; serverFilter.value = ''; renderServers();
     await eventsReady;
+    passed = passed && (await invoke('event_snapshot',{section:'last_remote'})).length === 0
+      && !eventRefresh.hidden && !eventRefresh.disabled;
     passed = passed && eventStatus.textContent.includes('Ed25519 verificada')
       && eventContent.querySelectorAll('article').length === 1;
     for (const section of ['history','team','news']) {
       await loadEventSnapshot(section);
+      passed = passed && eventRefresh.hidden;
       const records = await invoke('event_snapshot',{section});
       passed = passed && eventContent.querySelectorAll('article').length === records.length
         && eventStatus.textContent.includes('sin firma individual');
