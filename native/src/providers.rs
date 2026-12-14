@@ -34,6 +34,47 @@ fn invalid() -> io::Error { io::ErrorKind::InvalidData.into() }
 fn token(s: &str) -> bool {
     !s.is_empty() && s != "." && s != ".." && s.len() <= 128 && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b,b'-'|b'_'|b'.'))
 }
+#[derive(Deserialize)]
+struct SearchResponse { hits: Vec<SearchHit> }
+#[derive(Deserialize)]
+struct SearchHit {
+    project_id: String,
+    title: String,
+    description: String,
+    author: String,
+    project_type: String,
+    downloads: u64,
+}
+fn parse_search(bytes: &[u8]) -> io::Result<Vec<Vec<String>>> {
+    if bytes.len()>MAX { return Err(invalid()); }
+    let response: SearchResponse=serde_json::from_slice(bytes).map_err(|_|invalid())?;
+    if response.hits.len()>20 { return Err(invalid()); }
+    let mut seen=std::collections::BTreeSet::new();
+    Ok(response.hits.into_iter().filter(|h|h.project_type=="mod" && token(&h.project_id)
+        && !h.title.trim().is_empty() && seen.insert(h.project_id.clone()))
+        .map(|h|vec![h.project_id,h.title.chars().take(120).collect(),
+            h.description.chars().take(400).collect(),h.author.chars().take(100).collect(),h.downloads.to_string()]).collect())
+}
+/// Read-only discovery; compatibility and artifact integrity are checked separately by the planner.
+pub fn search_mods(query:&str,minecraft:&str,loader:&str)->io::Result<Vec<Vec<String>>> {
+    if query.trim().is_empty() || query.len()>120 || query.chars().any(char::is_control)
+        || !token(minecraft) || !matches!(loader,"fabric"|"forge"|"quilt"|"neoforge") {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let mut url=Url::parse("https://api.modrinth.com/v2/search").map_err(|_|invalid())?;
+    let facets=serde_json::json!([["project_type:mod"],[format!("versions:{minecraft}")],[format!("categories:{loader}")]]);
+    url.query_pairs_mut().append_pair("query",query.trim()).append_pair("facets",&facets.to_string())
+        .append_pair("limit","20").append_pair("index","relevance");
+    let response=Client::builder().https_only(true).redirect(Policy::none()).no_proxy()
+        .user_agent("NovaPX/2.0-preview (https://github.com/javierroman94/Nova-PX-Event-Launcher)")
+        .connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(30))
+        .build().map_err(|_|io::Error::other("client"))?
+        .get(url).send().map_err(|_|io::Error::other("Modrinth unavailable"))?;
+    if response.status()!=reqwest::StatusCode::OK {return Err(io::Error::other("Modrinth HTTP error"));}
+    let mut bytes=Vec::new();
+    response.take((MAX+1) as u64).read_to_end(&mut bytes)?;
+    parse_search(&bytes)
+}
 fn safe_mod_name(name:&str)->bool {
     // Modrinth build names may contain +. Keep device names and path checks.
     crate::artifact::safe_filename(&name.replace('+',"_"))
@@ -212,6 +253,20 @@ pub fn install_selection(catalog:&[Version],selection:&[usize],root:&std::path::
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test] fn search_metadata_is_bounded_and_filters_project_types() {
+        let fixture=serde_json::json!({"hits":[
+            {"project_id":"abc123","title":"Fixture","description":"Test","author":"Author","project_type":"mod","downloads":10},
+            {"project_id":"abc123","title":"Duplicate","description":"","author":"A","project_type":"mod","downloads":0},
+            {"project_id":"pack","title":"Pack","description":"","author":"A","project_type":"modpack","downloads":0},
+            {"project_id":"../bad","title":"Invalid","description":"","author":"A","project_type":"mod","downloads":0}
+        ]});
+        let rows=parse_search(&serde_json::to_vec(&fixture).unwrap()).unwrap();
+        assert_eq!(rows.len(),1);
+        assert_eq!(rows[0][0],"abc123");
+        assert!(search_mods("","1.21.11","fabric").is_err());
+        assert!(search_mods("test","1.21.11","vanilla").is_err());
+    }
 
     #[test] fn installs_only_exact_size_and_sha512() {
         use sha2::{Digest,Sha512};
