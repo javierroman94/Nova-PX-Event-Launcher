@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use tauri::Manager;
+mod modpacks;
 
 #[tauri::command]
 fn java_required(version: String) -> Option<u8> {
@@ -106,7 +107,7 @@ mod engine_tests {
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![engine_status, java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result])
+        .invoke_handler(tauri::generate_handler![engine_status, java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result, modpacks::modpack_plan, modpacks::modpack_install])
         .run(tauri::generate_context!())
         .expect("cannot start Nova Desktop Preview");
 }
