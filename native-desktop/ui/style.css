@@ -9,3 +9,27 @@ button{background:var(--accent);color:var(--button-text)}button:disabled{opacity
 nav{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0}nav a{color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;text-decoration:none}nav a:hover{border-color:var(--accent)}
 a:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.skip-link{position:absolute;top:8px;left:8px;transform:translateY(-200%);background:var(--panel);color:var(--fg);padding:12px;z-index:2}.skip-link:focus{transform:none}
 @media(max-width:680px){main{padding:16px}section{padding:16px}header{flex-wrap:wrap}}
+
+/* Phase 4.1: responsive desktop shell, using the existing theme tokens. */
+.desktop-shell{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh;max-width:1440px;margin:auto}
+.sidebar{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;background:var(--panel);border-right:1px solid var(--line);padding:24px 16px;min-height:100vh}
+.sidebar header{align-items:flex-start;flex-direction:column;gap:8px}
+.sidebar nav{display:grid;gap:6px;margin:32px 0}
+.sidebar nav a{border-color:transparent;overflow-wrap:anywhere}
+.sidebar nav a:hover,.sidebar nav a[aria-current="location"]{border-color:var(--accent);background:var(--field)}
+.sidebar-note{font-size:12px}
+main{width:100%;min-width:0;max-width:1060px;padding:24px 32px}
+section{margin:0 0 20px}
+.hero{padding:22px;border-radius:12px;background:var(--field);border:1px solid var(--line)}
+.hero h1{margin:8px 0;line-height:1.12}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--accent)}
+.action-link{display:inline-block;background:var(--accent);color:var(--button-text);padding:12px 16px;border-radius:8px;font-weight:700;text-decoration:none}
+.overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.overview article{border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0;overflow-wrap:anywhere}
+.overview h2{font-size:17px;margin-bottom:8px}
+.overview a{color:var(--accent);font-weight:600}
+.preview-note{font-size:13px;margin-bottom:0}
+[hidden]{display:none!important}
+button:focus-visible,input:focus-visible,textarea:focus-visible,main:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@media(max-width:850px){.desktop-shell{grid-template-columns:176px minmax(0,1fr)}main{padding:20px}.overview{grid-template-columns:1fr}}
+@media(max-width:680px){.desktop-shell{display:block}.sidebar{position:static;min-height:0;max-height:none;border-right:0;border-bottom:1px solid var(--line);padding:16px}.sidebar nav{display:flex;flex-wrap:wrap;margin:16px 0}.sidebar-note{display:none}main{padding:16px}.hero{padding:16px}}
