@@ -2,7 +2,7 @@
 //! No browser, token exchange, account persistence or IPC is enabled here.
 use ring::rand::{SecureRandom,SystemRandom};
 use sha2::{Digest,Sha256};
-use std::{io,time::{Duration,Instant}};
+use std::{io::{self,Read,Write},net::{TcpListener,TcpStream,Ipv4Addr},sync::atomic::{AtomicBool,Ordering},thread,time::{Duration,Instant}};
 use reqwest::Url;
 fn invalid()->io::Error{io::ErrorKind::InvalidData.into()}
 fn base64url(bytes:&[u8])->String{
@@ -81,10 +81,101 @@ impl Attempt{
         Ok(Grant{code,verifier:self.verifier,redirect:self.redirect.to_string()})
     }
 }
+/// Listener owned by the attempt; never exposed to the LAN or IPC.
+pub struct Loopback {
+    listener: TcpListener,
+    attempt: Attempt,
+}
+impl Loopback {
+    pub fn bind(client_id:&str)->io::Result<(Self,Url)> {
+        let listener=TcpListener::bind((Ipv4Addr::LOCALHOST,0))?;
+        listener.set_nonblocking(true)?;
+        let (attempt,url)=Attempt::new(client_id,listener.local_addr()?.port())?;
+        Ok((Self{listener,attempt},url))
+    }
+    /// One callback only. Invalid requests fail closed; no credentials are echoed.
+    pub fn receive(self,cancel:&AtomicBool)->io::Result<Grant>{
+        let deadline=self.attempt.expires;
+        loop {
+            if cancel.load(Ordering::Acquire){return Err(io::ErrorKind::Interrupted.into());}
+            if Instant::now()>=deadline{return Err(io::ErrorKind::TimedOut.into());}
+            match self.listener.accept(){
+                Ok((mut stream,peer))=>{
+                    if !peer.ip().is_loopback(){return Err(invalid());}
+                    let request_deadline=deadline.min(Instant::now()+Duration::from_secs(3));
+                    let target=read_request(&mut stream,request_deadline,cancel,self.listener.local_addr()?.port());
+                    let result=target.and_then(|t|self.attempt.accept(&t));
+                    let body=if result.is_ok(){"Authorization response received. Return to NOVA PX."}else{"Authorization response rejected. Return to NOVA PX."};
+                    let status=if result.is_ok(){"200 OK"}else{"400 Bad Request"};
+                    let response=format!("HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'\r\nConnection: close\r\n\r\n{body}",body.len());
+                    let _=stream.set_write_timeout(Some(Duration::from_millis(500)));
+                    let _=stream.write_all(response.as_bytes());
+                    return result;
+                }
+                Err(e) if e.kind()==io::ErrorKind::WouldBlock=>thread::sleep(Duration::from_millis(25)),
+                Err(e)=>return Err(e),
+            }
+        }
+    }
+}
+fn read_request(stream:&mut TcpStream,deadline:Instant,cancel:&AtomicBool,port:u16)->io::Result<String>{
+    stream.set_nonblocking(false)?;
+    let mut bytes=Vec::new();
+    let mut chunk=[0u8;1024];
+    loop{
+        if cancel.load(Ordering::Acquire){return Err(io::ErrorKind::Interrupted.into());}
+        let remaining=deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero(){return Err(io::ErrorKind::TimedOut.into());}
+        stream.set_read_timeout(Some(remaining.min(Duration::from_millis(200))))?;
+        match stream.read(&mut chunk){
+            Ok(0)=>return Err(invalid()),
+            Ok(n)=>{bytes.extend_from_slice(&chunk[..n]);if bytes.len()>16384{return Err(invalid());}
+                if bytes.windows(4).any(|w|w==b"\r\n\r\n"){break;}}
+            Err(e) if matches!(e.kind(),io::ErrorKind::TimedOut|io::ErrorKind::WouldBlock)=>continue,
+            Err(e)=>return Err(e),
+        }
+    }
+    let raw=std::str::from_utf8(&bytes).map_err(|_|invalid())?;
+    let (headers,body)=raw.split_once("\r\n\r\n").ok_or_else(invalid)?;
+    if !body.is_empty(){return Err(invalid());}
+    let mut lines=headers.split("\r\n");
+    let mut first=lines.next().ok_or_else(invalid)?.split(' ');
+    if first.next()!=Some("GET"){return Err(invalid());}
+    let target=first.next().ok_or_else(invalid)?;
+    if first.next()!=Some("HTTP/1.1")||first.next().is_some(){return Err(invalid());}
+    let expected=format!("127.0.0.1:{port}");
+    let mut host=false;
+    for line in lines{
+        let (key,value)=line.split_once(':').ok_or_else(invalid)?;
+        if key.eq_ignore_ascii_case("host"){
+            if host||value.trim()!=expected{return Err(invalid());}host=true;
+        }
+        if key.eq_ignore_ascii_case("transfer-encoding") || (key.eq_ignore_ascii_case("content-length")&&value.trim()!="0"){return Err(invalid());}
+    }
+    if !host{return Err(invalid());}
+    Ok(target.into())
+}
 #[cfg(test)]
 mod tests{
     use super::*;
     const ID:&str="12345678-1234-1234-1234-123456789abc";
+    #[test]fn loopback_callback_and_cancel(){
+        let (receiver,url)=Loopback::bind(ID).unwrap();
+        let addr=receiver.listener.local_addr().unwrap();
+        assert!(addr.ip().is_loopback());
+        let state=url.query_pairs().find(|(k,_)|k=="state").unwrap().1.into_owned();
+        let worker=thread::spawn(move||receiver.receive(&AtomicBool::new(false)));
+        let mut client=TcpStream::connect(addr).unwrap();
+        client.set_read_timeout(Some(Duration::from_secs(4))).unwrap();
+        let request=format!("GET /oauth/callback?code=fixture&state={state} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n");
+        client.write_all(request.as_bytes()).unwrap();
+        let mut response=String::new();client.read_to_string(&mut response).unwrap();
+        assert!(response.starts_with("HTTP/1.1 200 OK"));
+        assert!(!response.contains("fixture")&&!response.contains(&state));
+        assert_eq!(worker.join().unwrap().unwrap().into_parts().0,"fixture");
+        let (receiver,_)=Loopback::bind(ID).unwrap();
+        assert!(receiver.receive(&AtomicBool::new(true)).is_err());
+    }
     #[test]fn rfc7636_vector(){
         assert_eq!(challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
     }
