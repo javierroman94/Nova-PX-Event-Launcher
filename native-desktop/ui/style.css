@@ -116,3 +116,14 @@ kbd{font:11px system-ui,sans-serif;margin-left:8px;color:var(--muted)}
 .library-grid article{padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--field);overflow-wrap:anywhere;min-width:0}
 .library-grid h3{margin:0 0 8px;font-size:17px}.library-grid p{font-size:13px}.library-grid button{margin:4px 5px 0 0;font-size:13px}
 @media(max-width:850px){.library-grid{grid-template-columns:1fr}}
+
+/* Modrinth discovery: local theme, responsive cards, no remote artwork. */
+#catalog-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+#catalog-form label{grid-column:1/-1;margin:0}#catalog-form input,#catalog-form button{margin:0}
+#catalog-filter-summary{font-size:13px;color:var(--muted)}
+.catalog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.catalog-grid article{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:16px;background:var(--field);border:1px solid var(--line);border-radius:12px;min-width:0;overflow-wrap:anywhere}
+.catalog-grid h3{font-size:17px;margin:0}.catalog-grid small{color:var(--muted);font-size:12px}.catalog-grid p{flex:1;font-size:14px;margin:0}.catalog-grid button{margin-top:6px}
+#mod-plan-title{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
+@media(max-width:850px){.catalog-grid{grid-template-columns:1fr}}
+@media(max-width:680px){#catalog-form{grid-template-columns:1fr}}
