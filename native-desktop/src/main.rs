@@ -65,7 +65,12 @@ fn engine_status(engine: String, version: String, loader: String) -> Result<Vec<
         "java" => {
             if !matches!(loader.as_str(),"vanilla"|"fabric"|"forge"|"quilt"|"neoforge"){return Err("Loader no admitido");}
             let major=nova_native::required_java(&version).ok_or("Versión no admitida")?;
-            Ok(vec![format!("Java {major} requerido"),"El arranque autenticado continúa en Electron".into()])
+            let runtime_policy = if major == 8 && loader == "forge" {
+                "Forge antiguo: la política local exige Java 8 exacto"
+            } else {
+                "Requisito de runtime estimado; no verifica disponibilidad del loader"
+            };
+            Ok(vec![format!("Java {major} requerido"),runtime_policy.into(),"El arranque autenticado continúa en Electron".into()])
         },
         "horizon" => {
             if version!=nova_native::horizon::GAME||loader!="vanilla"{return Err("Horizon experimental requiere Minecraft 26.3 vanilla");}
@@ -74,6 +79,28 @@ fn engine_status(engine: String, version: String, loader: String) -> Result<Vec<
                 "Experimental: preparación de recursos y partida aún no habilitadas".into()])
         },
         _ => Err("Motor no admitido"),
+    }
+}
+
+#[cfg(test)]
+mod engine_tests {
+    use super::engine_status;
+    #[test]
+    fn java_runtime_policy() {
+        for (version, major) in [("1.8.9",8),("1.17.1",16),("1.20.4",17),("1.21.11",21),("26.3",25)] {
+            let result = engine_status("java".into(),version.into(),"vanilla".into()).unwrap();
+            assert_eq!(result[0], format!("Java {major} requerido"));
+        }
+        assert!(engine_status("java".into(),"1.8.9".into(),"forge".into()).unwrap()[1].contains("Java 8 exacto"));
+        assert!(engine_status("java".into(),"invalid".into(),"vanilla".into()).is_err());
+        assert!(engine_status("java".into(),"1.21.11".into(),"invalid".into()).is_err());
+    }
+    #[test]
+    fn rejects_unsupported_engine_combinations() {
+        assert!(engine_status("horizon".into(),"1.8.9".into(),"vanilla".into()).is_err());
+        assert!(engine_status("horizon".into(),"26.3".into(),"fabric".into()).is_err());
+        assert!(engine_status("unknown".into(),"26.3".into(),"vanilla".into()).is_err());
+        assert!(engine_status("java".into(),"1".repeat(41),"vanilla".into()).is_err());
     }
 }
 
