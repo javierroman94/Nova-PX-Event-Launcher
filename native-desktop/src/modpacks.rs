@@ -22,6 +22,18 @@ fn valid_name(name: &str) -> bool {
         && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b,b'-'|b'_'))
 }
 
+static SEARCH_BUSY: Mutex<()> = Mutex::new(());
+#[tauri::command]
+pub async fn mod_search(query: String, minecraft: String, loader: String) -> Result<Vec<Vec<String>>, &'static str> {
+    if !valid_input("search", &minecraft, &loader) || query.trim().is_empty() || query.len()>120 || query.chars().any(char::is_control) {
+        return Err("Consulta o filtros inválidos");
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let _busy=SEARCH_BUSY.try_lock().map_err(|_| "Ya hay una búsqueda en curso")?;
+        providers::search_mods(&query,&minecraft,&loader).map_err(|_| "No se pudo consultar Modrinth")
+    }).await.map_err(|_| "Búsqueda interrumpida")?
+}
+
 #[tauri::command]
 pub async fn modpack_plan(project: String, minecraft: String, loader: String) -> Result<Vec<Vec<String>>, &'static str> {
     tauri::async_runtime::spawn_blocking(move || {
