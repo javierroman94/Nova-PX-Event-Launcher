@@ -54,13 +54,25 @@ jobs:
           cp node_modules/electron/dist/LICENSE review-reports/electron-LICENSE.txt
           cp node_modules/electron/dist/LICENSES.chromium.html review-reports/electron-LICENSES.chromium.html
           node test/electron-notices.test.js
-      - name: Build unpacked Linux application without publishing
-        run: node node_modules/electron-builder/cli.js --linux --x64 --dir --publish never
+      - name: Build Linux AppImage without publishing
+        run: node node_modules/electron-builder/cli.js --linux AppImage --x64 --publish never
       - name: Inspect compiled application
         run: |
           test -f dist/linux-unpacked/resources/app.asar
           node tools/audit-unpacked.js dist/linux-unpacked > review-reports/linux-unpacked-audit.json
           node tools/audit-packaged-source.js dist/linux-unpacked/resources/app.asar > review-reports/linux-source-provenance.json
+      - name: Verify the final AppImage payload
+        run: |
+          shopt -s nullglob
+          images=(dist/*.AppImage)
+          test "${#images[@]}" -eq 1
+          image="$(realpath "${images[0]}")"
+          extraction="$(mktemp -d "${RUNNER_TEMP}/nova-appimage.XXXXXX")"
+          (cd "$extraction" && "$image" --appimage-extract > /dev/null)
+          payload="$extraction/squashfs-root/resources/app.asar"
+          cmp dist/linux-unpacked/resources/app.asar "$payload"
+          node tools/audit-packaged-source.js "$payload" --appimage > review-reports/linux-appimage-provenance.json
+          sha256sum "${images[0]}" > review-reports/linux-appimage.sha256
       - name: Consolidate third-party review
         run: node tools/consolidate-notices.js review-reports
       - name: Upload review reports only

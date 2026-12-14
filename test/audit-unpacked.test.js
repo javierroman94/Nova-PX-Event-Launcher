@@ -21,6 +21,16 @@ try {
   if (process.platform !== 'win32') {
     fs.symlinkSync(path.join(root, 'resources'), path.join(root, 'alias'));
     assert.ok(inspect(root).findings.some(x => x.includes('symbolic link')));
+    const icon = 'usr/share/icons/hicolor/512x512/apps/nova.png';
+    fs.mkdirSync(path.dirname(path.join(root, icon)), { recursive: true });
+    fs.writeFileSync(path.join(root, icon), 'fixture');
+    fs.symlinkSync(icon, path.join(root, '.DirIcon'));
+    fs.symlinkSync(icon, path.join(root, 'nova.png'));
+    assert.equal(inspect(root).findings.length, 3);
+    assert.deepEqual(inspect(root, { appImage: true }).findings, ['alias: symbolic link requires review']);
+    fs.unlinkSync(path.join(root, icon));
+    fs.symlinkSync(path.join(root, 'resources', 'app.js'), path.join(root, icon));
+    assert.ok(inspect(root, { appImage: true }).findings.some(x => x.startsWith('.DirIcon:')));
   }
 } finally {
   fs.rmSync(root, { recursive: true, force: true });

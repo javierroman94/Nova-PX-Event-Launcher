@@ -7,7 +7,7 @@ const { execFileSync } = require('node:child_process');
 const asar = require('@electron/asar');
 const { inspect } = require('./audit-unpacked');
 
-function audit(root, archive) {
+function audit(root, archive, options) {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const rules = manifest.build.files.map(rule => {
     if (!/^[a-zA-Z0-9_.\/-]+(?:\/\*\*)?$/.test(rule) || rule.split('/').includes('..')) {
@@ -37,7 +37,7 @@ function audit(root, archive) {
   const bundle = path.dirname(contents);
   const application = path.basename(contents) === 'Contents' && bundle.endsWith('.app')
     ? path.dirname(bundle) : contents;
-  const findings = inspect(application).findings;
+  const findings = inspect(application, options).findings;
   let identitySeen = false;
   for (const entry of asar.listPackage(archive)) {
     const archivePath = entry.slice(1);
@@ -76,8 +76,11 @@ function audit(root, archive) {
 }
 
 if (require.main === module) {
-  if (process.argv.length !== 3) throw new Error('Usage: node tools/audit-packaged-source.js PATH_TO_APP_ASAR');
-  const report = audit(path.resolve(__dirname, '..'), path.resolve(process.argv[2]));
+  const [, , archive, mode, ...extra] = process.argv;
+  if (!archive || (mode && mode !== '--appimage') || extra.length) {
+    throw new Error('Usage: node tools/audit-packaged-source.js PATH_TO_APP_ASAR [--appimage]');
+  }
+  const report = audit(path.resolve(__dirname, '..'), path.resolve(archive), { appImage: mode === '--appimage' });
   console.log(JSON.stringify(report, null, 2));
   if (!report.verified.length || report.findings.length) process.exitCode = 1;
 }

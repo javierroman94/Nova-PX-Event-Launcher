@@ -59,7 +59,17 @@ function allowedFrameworkLink(root, full, relative) {
     return alias === framework ? info.isFile() : info.isDirectory();
   } catch { return false; }
 }
-function inspect(root) {
+function allowedAppImageIcon(root, full, relative) {
+  const target = fs.readlinkSync(full);
+  const match = /^usr\/share\/icons\/hicolor\/[1-9]\d{0,3}x[1-9]\d{0,3}\/apps\/([A-Za-z0-9][A-Za-z0-9._-]*\.png)$/.exec(target);
+  if (!match || (relative !== '.DirIcon' && relative !== match[1])) return false;
+  const icon = path.join(root, target);
+  try {
+    return fs.realpathSync(icon) === icon && fs.lstatSync(icon).isFile();
+  } catch { return false; }
+}
+
+function inspect(root, { appImage = false } = {}) {
   const pending = [root];
   let files = 0;
   let entries = 0;
@@ -72,7 +82,10 @@ function inspect(root) {
       const relative = path.relative(root, full).split(path.sep).join('/');
       const name = entry.name.toLowerCase();
       if (entry.isSymbolicLink()) {
-        if (!allowedFrameworkLink(root, full, relative)) findings.push(relative + ': symbolic link requires review');
+        if (!allowedFrameworkLink(root, full, relative) &&
+            !(appImage && allowedAppImageIcon(root, full, relative))) {
+          findings.push(relative + ': symbolic link requires review');
+        }
         continue;
       }
       if (prohibited(name)) findings.push(relative + ': prohibited or sensitive path');
