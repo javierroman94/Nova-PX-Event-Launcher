@@ -66,6 +66,89 @@ discoverButton.addEventListener('click', async () => {
   } catch { installed.textContent = 'No se pudo consultar Java.'; }
   finally { discoverButton.disabled = false; }
 });
+// Session-only queue. Every queued operation originates from an explicit UI action.
+const downloadJobs = [];
+const downloadList = document.getElementById('download-jobs');
+const downloadSummary = document.getElementById('download-summary');
+let downloadRunning = false;
+const terminal = job => ['completed','failed','cancelled'].includes(job.state);
+function renderDownloads() {
+  downloadList.replaceChildren();
+  const labels = {queued:'En cola',running:'En curso · verificando',completed:'Completado',failed:'Error',cancelled:'Cancelado'};
+  for (const job of downloadJobs) {
+    const li = document.createElement('li');
+    const title = document.createElement('strong');
+    title.textContent = job.label;
+    const status = document.createElement('p');
+    status.textContent = labels[job.state] + (job.detail ? ' — ' + job.detail : '');
+    li.append(title,status);
+    if (job.state === 'running') {
+      const progress = document.createElement('progress');
+      progress.setAttribute('aria-label', 'Operación en curso; progreso no determinado');
+      li.append(progress);
+    }
+    if (job.state === 'queued') {
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.textContent = 'Cancelar';
+      cancel.addEventListener('click', () => {
+        if (job.state !== 'queued') return;
+        job.state = 'cancelled';
+        job.resolve(null);
+        job.run = null;
+        renderDownloads();
+      });
+      li.append(cancel);
+    }
+    downloadList.append(li);
+  }
+  downloadSummary.textContent = downloadJobs.filter(j => j.state === 'running').length + ' activas · '
+    + downloadJobs.filter(j => j.state === 'queued').length + ' en cola · '
+    + downloadJobs.filter(j => j.state === 'completed').length + ' completadas';
+}
+async function drainDownloads() {
+  if (downloadRunning) return;
+  downloadRunning = true;
+  try {
+    for (;;) {
+      const job = downloadJobs.find(j => j.state === 'queued');
+      if (!job) break;
+      job.state = 'running';
+      renderDownloads();
+      try {
+        const result = await job.run();
+        job.state = result === null ? 'failed' : 'completed';
+        job.resolve(result);
+      } catch {
+        job.state = 'failed';
+        job.resolve(null);
+      } finally {
+        job.run = null;
+        job.detail = job.state === 'failed' ? 'Revisa la sección de origen antes de volver a intentar.' : '';
+        renderDownloads();
+      }
+    }
+  } finally { downloadRunning = false; }
+}
+function enqueueDownload(label, run) {
+  while (downloadJobs.length >= 50) {
+    const index = downloadJobs.findIndex(terminal);
+    if (index < 0) return Promise.resolve(null);
+    downloadJobs.splice(index,1);
+  }
+  return new Promise(resolve => {
+    downloadJobs.push({label,run,resolve,state:'queued'});
+    renderDownloads();
+    void drainDownloads();
+  });
+}
+document.getElementById('download-clear').addEventListener('click', () => {
+  for (let i = downloadJobs.length - 1; i >= 0; i--) {
+    if (terminal(downloadJobs[i])) downloadJobs.splice(i,1);
+  }
+  renderDownloads();
+});
+renderDownloads();
 const installButton = document.getElementById('install-java');
 const installResult = document.getElementById('java-install-result');
 async function installJava() {
@@ -73,7 +156,8 @@ async function installJava() {
   installResult.textContent = 'Descargando y verificando Java…';
   try {
     const major = Number(document.getElementById('java-major').value);
-    const result = await invoke('java_install', {major});
+    const result = await enqueueDownload('Java ' + major, () => invoke('java_install', {major}));
+    if (result === null) { installResult.textContent = 'Instalación cancelada o rechazada. Consulta Descargas.'; return null; }
     installResult.textContent = 'Java ' + result + ' instalado. Comprueba las versiones detectadas.';
     return result;
   } catch (error) {
@@ -213,7 +297,8 @@ modInstall.addEventListener('click', async () => {
   updateModControls();
   modStatus.textContent = 'Descargando y verificando la colección…';
   try {
-    const count = await invoke('modpack_install', {name, approved:true, expected});
+    const count = await enqueueDownload('Colección ' + name, () => invoke('modpack_install', {name, approved:true, expected}));
+    if (count === null) { modStatus.textContent = 'Instalación cancelada o rechazada. Consulta Descargas y vuelve a consultar el plan.'; return; }
     modStatus.textContent = count + ' archivo(s) verificados en una colección aislada. No se ejecutaron.';
   } catch (error) {
     modStatus.textContent = typeof error === 'string' ? error : 'Instalación no disponible.';
@@ -239,6 +324,17 @@ async function smoke() {
     catch (error) { passed = passed && typeof error === 'string'; }
     try { await invoke('modpack_install', {name:'nova-test',approved:false,expected:[]}); passed = false; }
     catch (error) { passed = passed && typeof error === 'string'; }
+    // Deterministic queue test, no network or real installation.
+    let release;
+    const firstJob = enqueueDownload('Prueba activa', () => new Promise(resolve => { release = resolve; }));
+    let unexpected = false;
+    const secondJob = enqueueDownload('Prueba cancelada', () => { unexpected = true; return 1; });
+    const cancel = downloadList.querySelector('button');
+    if (cancel) cancel.click();
+    release(1);
+    passed = passed && !!cancel && await firstJob === 1 && await secondJob === null && !unexpected;
+    document.getElementById('download-clear').click();
+    passed = passed && downloadJobs.length === 0;
     const originalPage = window.location.hash;
     passed = passed && showPage('#home').id === 'home'
       && pages.filter(page => !page.hidden).length === 1;
