@@ -316,6 +316,80 @@ modInstall.addEventListener('click', async () => {
 });
 updateModControls();
 
+// Preferences are advisory only: the preview never starts a game process.
+const settingsKey = 'nova-desktop-preferences-v1';
+const settingsEngine = document.getElementById('settings-engine');
+const settingsRam = document.getElementById('settings-ram');
+const settingsRuntime = document.getElementById('settings-runtime');
+const settingsWidth = document.getElementById('settings-width');
+const settingsHeight = document.getElementById('settings-height');
+const settingsFullscreen = document.getElementById('settings-fullscreen');
+const settingsResult = document.getElementById('settings-result');
+const defaultsFor = engine => engine === 'java'
+  ? {ram:4096,runtime:'auto',width:1280,height:720,fullscreen:false}
+  : {width:1280,height:720,fullscreen:false};
+const boundedInt = (value,min,max) => Number.isInteger(value) && value >= min && value <= max;
+function validatePreferences(engine,value) {
+  if (!value || !boundedInt(value.width,640,7680) || !boundedInt(value.height,480,4320)
+    || typeof value.fullscreen !== 'boolean') return null;
+  const clean = {width:value.width,height:value.height,fullscreen:value.fullscreen};
+  if (engine === 'horizon') return clean;
+  if (engine !== 'java' || !boundedInt(value.ram,512,65536) || value.ram % 256 !== 0
+    || !['auto','8','16','17','21','25'].includes(value.runtime)) return null;
+  return {...clean,ram:value.ram,runtime:value.runtime};
+}
+function decodePreferences(raw) {
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { /* use defaults */ }
+  return {java:validatePreferences('java',parsed?.java) || defaultsFor('java'),
+    horizon:validatePreferences('horizon',parsed?.horizon) || defaultsFor('horizon')};
+}
+let preferences = decodePreferences(null);
+try { preferences = decodePreferences(window.localStorage.getItem(settingsKey)); } catch { /* storage unavailable */ }
+function renderPreferences() {
+  const engine = settingsEngine.value;
+  const value = preferences[engine];
+  const java = engine === 'java';
+  const fieldset = document.getElementById('settings-java');
+  fieldset.hidden = !java;
+  fieldset.disabled = !java;
+  document.getElementById('settings-horizon').hidden = java;
+  if (java) { settingsRam.value = String(value.ram); settingsRuntime.value = value.runtime; }
+  settingsWidth.value = String(value.width);
+  settingsHeight.value = String(value.height);
+  settingsFullscreen.checked = value.fullscreen;
+}
+function persistPreferences() {
+  try {
+    window.localStorage.setItem(settingsKey,JSON.stringify(preferences));
+    settingsResult.textContent = 'Preferencias guardadas localmente; no aplicadas al juego.';
+  } catch { settingsResult.textContent = 'Preferencias solo para esta sesión: almacenamiento no disponible.'; }
+}
+settingsEngine.addEventListener('change', () => { renderPreferences(); settingsResult.textContent = ''; });
+document.getElementById('settings-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const engine = settingsEngine.value;
+  const clean = validatePreferences(engine,{width:settingsWidth.valueAsNumber,height:settingsHeight.valueAsNumber,
+    fullscreen:settingsFullscreen.checked,ram:settingsRam.valueAsNumber,runtime:settingsRuntime.value});
+  if (!clean) { settingsResult.textContent = 'Configuración inválida.'; return; }
+  preferences[engine] = clean;
+  persistPreferences();
+});
+document.getElementById('settings-reset').addEventListener('click', () => {
+  preferences[settingsEngine.value] = defaultsFor(settingsEngine.value);
+  renderPreferences();
+  persistPreferences();
+});
+renderPreferences();
+async function loadSystemInfo() {
+  const output = document.getElementById('system-info');
+  try {
+    const info = await invoke('system_info');
+    output.textContent = info.join(' · ');
+  } catch { output.textContent = 'Información del equipo no disponible.'; }
+}
+void loadSystemInfo();
+
 async function smoke() {
   if (!invoke || !await invoke('smoke_enabled')) return;
   let passed = false;
@@ -342,6 +416,13 @@ async function smoke() {
     passed = passed && !!cancel && await firstJob === 1 && await secondJob === null && !unexpected;
     document.getElementById('download-clear').click();
     passed = passed && downloadJobs.length === 0;
+    const sample = decodePreferences('{"java":{"ram":0},"horizon":{"width":1920,"height":1080,"fullscreen":true,"ram":4096}}');
+    passed = passed && sample.java.ram === 4096 && sample.horizon.width === 1920
+      && !('ram' in sample.horizon) && validatePreferences('java',{...defaultsFor('java'),ram:513}) === null
+      && validatePreferences('java',{...defaultsFor('java'),runtime:'invalid'}) === null
+      && validatePreferences('horizon',{...defaultsFor('horizon'),width:0}) === null;
+    const info = await invoke('system_info');
+    passed = passed && Array.isArray(info) && info.length === 3;
     const originalPage = window.location.hash;
     passed = passed && showPage('#home').id === 'home'
       && pages.filter(page => !page.hidden).length === 1;
