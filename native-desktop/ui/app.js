@@ -16,6 +16,24 @@ let initialTheme = 'system';
 try { initialTheme = window.localStorage.getItem('nova-desktop-theme'); } catch { /* use system */ }
 applyTheme(initialTheme, false);
 theme.addEventListener('change', () => applyTheme(theme.value));
+const navigation = Array.from(document.querySelectorAll('.sidebar nav a'));
+const pages = navigation.map(link => document.getElementById(link.hash.slice(1)));
+function showPage(hash = window.location.hash) {
+  const page = pages.find(item => '#' + item.id === hash) || pages[0];
+  for (const item of pages) item.hidden = item !== page;
+  for (const link of navigation) {
+    if (link.hash === '#' + page.id) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+  return page;
+}
+showPage();
+window.addEventListener('hashchange', () => {
+  // The skip link targets the main landmark, not another page.
+  if (window.location.hash === '#main-content') return;
+  showPage();
+  document.getElementById('main-content').focus();
+});
 const version = document.getElementById('version');
 const javaResult = document.getElementById('java-result');
 const profile = document.getElementById('profile');
@@ -115,6 +133,16 @@ async function smoke() {
       && await invoke('validate_profile', {json:'{}'}) === false
       && (await invoke('diagnose_local', {log:'OutOfMemoryError'})).length === 1
       && Array.isArray(await invoke('java_discover'));
+    const originalPage = window.location.hash;
+    passed = passed && showPage('#home').id === 'home'
+      && pages.filter(page => !page.hidden).length === 1;
+    for (const page of pages) {
+      passed = passed && showPage('#' + page.id) === page
+        && !page.hidden && pages.filter(item => !item.hidden).length === 1
+        && navigation.filter(link => link.getAttribute('aria-current') === 'location').length === 1;
+    }
+    passed = passed && showPage('#invalid').id === 'home';
+    showPage(originalPage);
     const previousTheme = theme.value;
     applyTheme('light', false);
     passed = passed && document.documentElement.dataset.theme === 'light';
