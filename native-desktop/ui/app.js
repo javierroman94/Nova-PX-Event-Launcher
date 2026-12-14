@@ -402,6 +402,68 @@ const modInstall = document.getElementById('mod-install');
 const modPlanButton = document.getElementById('mod-plan');
 const modStatus = document.getElementById('mod-status');
 const modFiles = document.getElementById('mod-files');
+const catalogForm = document.getElementById('catalog-form');
+const catalogQuery = document.getElementById('catalog-query');
+const catalogSubmit = document.getElementById('catalog-submit');
+const catalogGrid = document.getElementById('catalog-grid');
+const catalogStatus = document.getElementById('catalog-status');
+const catalogFilters = document.getElementById('catalog-filter-summary');
+let catalogRevision = 0;
+let catalogBusy = false;
+function invalidateCatalog() {
+  catalogRevision++;
+  catalogGrid.replaceChildren();
+  catalogFilters.textContent = 'Filtros: Minecraft ' + (modVersion.value.trim() || 'sin versión') + ' · ' + modLoader.selectedOptions[0].textContent;
+  catalogStatus.textContent = 'Realiza una búsqueda con estos filtros.';
+}
+function renderCatalog(rows) {
+  catalogGrid.replaceChildren();
+  for (const row of rows) {
+    const [id,title,description,author,downloads] = row;
+    const card = document.createElement('article');
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    const meta = document.createElement('small');
+    meta.textContent = 'Por ' + author + ' · ' + downloads + ' descargas';
+    const detail = document.createElement('p');
+    detail.textContent = description;
+    const choose = document.createElement('button');
+    choose.type = 'button';
+    choose.textContent = 'Seleccionar proyecto';
+    choose.addEventListener('click', () => {
+      if (modBusy) return;
+      modProject.value = id;
+      clearModPlan();
+      modStatus.textContent = 'Proyecto seleccionado: ' + title + '. Consulta sus dependencias antes de aprobar.';
+      modProject.focus();
+      modProject.scrollIntoView({block:'nearest'});
+    });
+    card.append(heading,meta,detail,choose);
+    catalogGrid.append(card);
+  }
+}
+for (const field of [catalogQuery,modVersion,modLoader]) field.addEventListener('input',invalidateCatalog);
+catalogForm.addEventListener('submit',async event => {
+  event.preventDefault();
+  if (catalogBusy) return;
+  invalidateCatalog();
+  const revision = catalogRevision;
+  catalogBusy = true;
+  catalogSubmit.disabled = true;
+  catalogStatus.textContent = 'Consultando Modrinth…';
+  try {
+    const rows = await invoke('mod_search',{query:catalogQuery.value.trim(),minecraft:modVersion.value.trim(),loader:modLoader.value});
+    if (revision !== catalogRevision) return;
+    renderCatalog(rows);
+    catalogStatus.textContent = rows.length ? rows.length + ' resultado(s). Compatibilidad definitiva pendiente de revisión.' : 'No se encontraron mods con estos filtros.';
+  } catch (error) {
+    if (revision === catalogRevision) catalogStatus.textContent = typeof error === 'string' ? error : 'Búsqueda no disponible.';
+  } finally {
+    catalogBusy = false;
+    catalogSubmit.disabled = false;
+  }
+});
+invalidateCatalog();
 let modPlan = null;
 let modBusy = false;
 let modRevision = 0;
@@ -596,6 +658,16 @@ async function smoke() {
     library = originalLibrary;
     librarySearch.value = '';
     renderLibrary();
+    try { await invoke('mod_search',{query:'',minecraft:'1.21.11',loader:'fabric'}); passed = false; }
+    catch (error) { passed = passed && typeof error === 'string'; }
+    const oldProject = modProject.value;
+    renderCatalog([['fixture123','Mod de prueba','<b>Texto literal</b>','Autor','10']]);
+    passed = passed && catalogGrid.querySelectorAll('article').length === 1 && catalogGrid.querySelector('b') === null;
+    catalogGrid.querySelector('button').click();
+    passed = passed && modProject.value === 'fixture123' && modInstall.disabled;
+    modProject.value = oldProject;
+    clearModPlan();
+    invalidateCatalog();
     const originalPage = window.location.hash;
     passed = passed && showPage('#home').id === 'home'
       && pages.filter(page => !page.hidden).length === 1;
