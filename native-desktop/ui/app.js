@@ -25,9 +25,53 @@ function showPage(hash = window.location.hash) {
     if (link.hash === '#' + page.id) link.setAttribute('aria-current', 'location');
     else link.removeAttribute('aria-current');
   }
+  const current = navigation.find(link => link.hash === '#' + page.id);
+  document.getElementById('page-title').textContent = current?.dataset.title || current?.textContent.trim() || 'Inicio';
   return page;
 }
+const sectionNames = {home:'Inicio',engines:'Motores y versiones',profiles:'Perfiles',modpacks:'Modpacks',downloads:'Descargas',runtime:'Java',diagnostics:'Diagnóstico',settings:'Configuración'};
+for (const link of navigation) link.dataset.title = sectionNames[link.hash.slice(1)];
 showPage();
+const searchDialog = document.getElementById('search-dialog');
+const searchInput = document.getElementById('search-input');
+const searchResults = document.getElementById('search-results');
+const searchTrigger = document.getElementById('quick-search');
+function renderSearch() {
+  const query = searchInput.value.trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  searchResults.replaceChildren();
+  for (const link of navigation) {
+    const name = link.dataset.title;
+    if (!name.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(query)) continue;
+    const result = document.createElement('button');
+    result.type = 'button';
+    result.className = 'search-item';
+    result.textContent = name;
+    result.addEventListener('click', () => {
+      searchDialog.close();
+      window.location.hash = link.hash;
+      showPage(link.hash);
+      document.getElementById('main-content').focus();
+    });
+    searchResults.append(result);
+  }
+  if (!searchResults.childElementCount) searchResults.textContent = 'No hay coincidencias.';
+}
+function openSearch() {
+  if (searchDialog.open) return;
+  searchInput.value = '';
+  renderSearch();
+  searchDialog.showModal();
+  searchInput.focus();
+}
+searchTrigger.addEventListener('click',openSearch);
+searchInput.addEventListener('input',renderSearch);
+document.getElementById('search-close').addEventListener('click',() => searchDialog.close());
+document.addEventListener('keydown',event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !event.altKey) {
+    event.preventDefault();
+    openSearch();
+  }
+});
 window.addEventListener('hashchange', () => {
   // The skip link targets the main landmark, not another page.
   if (window.location.hash === '#main-content') return;
@@ -105,6 +149,11 @@ function renderDownloads() {
   downloadSummary.textContent = downloadJobs.filter(j => j.state === 'running').length + ' activas · '
     + downloadJobs.filter(j => j.state === 'queued').length + ' en cola · '
     + downloadJobs.filter(j => j.state === 'completed').length + ' completadas';
+  const active = downloadJobs.filter(j => j.state === 'running' || j.state === 'queued').length;
+  const count = document.getElementById('nav-download-count');
+  count.textContent = String(active);
+  count.hidden = active === 0;
+  document.getElementById('home-downloads').textContent = active ? active + ' tarea(s) activa(s) o en cola' : 'Sin tareas activas';
 }
 async function drainDownloads() {
   if (downloadRunning) return;
@@ -201,6 +250,9 @@ function invalidateEngine() {
   selectionRevision++;
   engineResult.textContent = '';
   checkEngineButton.disabled = checkingEngine || !engineVersion.value.trim();
+  document.getElementById('home-engine').textContent = engineSelect.value === 'horizon' ? 'Horizon Rust' : 'Minecraft Java';
+  document.getElementById('home-version').textContent = (engineVersion.value.trim() || 'Sin versión') + ' · ' + (engineLoader.selectedOptions[0]?.textContent || 'Sin loader');
+  document.getElementById('home-engine-note').textContent = engineSelect.value === 'horizon' ? 'Motor experimental' : 'Motor predeterminado';
 }
 function syncEngine() {
   if (activeEngine === 'java') javaSelection = {version:engineVersion.value,loader:engineLoader.value};
@@ -240,6 +292,12 @@ async function checkEngine() {
   }
 }
 checkEngineButton.addEventListener('click', () => { engineTask = checkEngine(); });
+document.getElementById('home-check').addEventListener('click', () => {
+  window.location.hash = '#engines';
+  showPage('#engines');
+  checkEngineButton.focus();
+  if (!checkEngineButton.disabled) checkEngineButton.click();
+});
 
 const modForm = document.getElementById('modpack-form');
 const modProject = document.getElementById('mod-project');
@@ -423,6 +481,14 @@ async function smoke() {
       && validatePreferences('horizon',{...defaultsFor('horizon'),width:0}) === null;
     const info = await invoke('system_info');
     passed = passed && Array.isArray(info) && info.length === 3;
+    searchInput.value = 'diagnostico';
+    renderSearch();
+    passed = passed && searchResults.childElementCount === 1 && searchResults.textContent === 'Diagnóstico';
+    searchInput.value = 'sin coincidencias xyz';
+    renderSearch();
+    passed = passed && searchResults.childElementCount === 0;
+    searchInput.value = '';
+    renderSearch();
     const originalPage = window.location.hash;
     passed = passed && showPage('#home').id === 'home'
       && pages.filter(page => !page.hidden).length === 1;
@@ -450,6 +516,8 @@ async function smoke() {
     passed = passed && engineResult.textContent === '';
     engineSelect.value = 'horizon';
     engineSelect.dispatchEvent(new window.Event('change'));
+    passed = passed && document.getElementById('home-engine').textContent === 'Horizon Rust'
+      && document.getElementById('home-version').textContent === '26.3 · Vanilla';
     passed = passed && engineVersion.readOnly && engineLoader.disabled
       && engineVersion.value === '26.3' && engineLoader.value === 'vanilla';
     checkEngineButton.click();
