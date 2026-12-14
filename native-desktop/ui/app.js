@@ -99,7 +99,7 @@ document.getElementById('validate').addEventListener('click', async () => {
   } catch { profileResult.textContent = 'Núcleo nativo no disponible.'; }
 });
 
-// Favorites are local metadata only; no DNS, socket or remote import.
+// Favorites remain local; only explicit status queries contact a saved server.
 const serverKey = 'nova-desktop-servers-v1';
 const serverGrid = document.getElementById('server-grid');
 const serverFilter = document.getElementById('server-filter');
@@ -133,6 +133,8 @@ function readServers(raw) {
 }
 let servers = [];
 try { servers = readServers(window.localStorage.getItem(serverKey)); } catch { /* session only */ }
+const serverResults = new Map();
+let serverBusy = false;
 function renderServers() {
   serverGrid.replaceChildren();
   const query = serverFilter.value.trim().toLowerCase();
@@ -144,7 +146,24 @@ function renderServers() {
     const address = document.createElement('p');
     address.textContent = server.address;
     const status = document.createElement('p');
-    status.textContent = 'Estado no consultado';
+    status.textContent = serverResults.get(server.address) || 'Estado no consultado';
+    status.setAttribute('aria-live','polite');
+    const check = document.createElement('button');
+    check.type = 'button';
+    check.textContent = 'Consultar estado';
+    check.disabled = serverBusy;
+    check.addEventListener('click', async () => {
+      if (serverBusy || !servers.some(s => s.address === server.address)) return;
+      serverBusy = true;
+      serverResults.set(server.address,'Consultando…');
+      renderServers();
+      try {
+        const [version,online,max,ping] = await invoke('server_status',{address:server.address});
+        if (servers.some(s => s.address === server.address)) serverResults.set(server.address,'Responde · ' + version + ' · ' + online + '/' + max + ' jugadores · ' + ping + ' ms');
+      } catch {
+        if (servers.some(s => s.address === server.address)) serverResults.set(server.address,'Sin respuesta válida o dirección no admitida.');
+      } finally { serverBusy = false; renderServers(); }
+    });
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'secondary-button';
@@ -152,9 +171,10 @@ function renderServers() {
     remove.addEventListener('click', () => {
       if (!window.confirm('¿Quitar este servidor de favoritos?')) return;
       servers = servers.filter(s => s.address !== server.address);
+      serverResults.delete(server.address);
       persistServers();
     });
-    card.append(title,address,status,remove);
+    card.append(title,address,status,check,remove);
     serverGrid.append(card);
   }
   if (!serverGrid.childElementCount) serverGrid.textContent = query ? 'Sin coincidencias.' : 'Todavía no tienes favoritos.';
@@ -808,6 +828,8 @@ async function smoke() {
       && cleanServer('Nova','https://example.com') === null
       && cleanServer('Nova','example.com:65536') === null
       && readServers('[{"name":"A","address":"example.com"},{"name":"B","address":"example.com:25565"}]').length === 1;
+    try { await invoke('server_status',{address:'127.0.0.1:25565'}); passed = false; }
+    catch (error) { passed = passed && typeof error === 'string'; }
     const originalServers = servers.slice();
     servers = [{name:'Servidor de prueba',address:'example.com:25565'}];
     serverFilter.value = 'prueba'; renderServers();
