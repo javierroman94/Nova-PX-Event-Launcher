@@ -33,3 +33,9 @@ section{margin:0 0 20px}
 button:focus-visible,input:focus-visible,textarea:focus-visible,main:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 @media(max-width:850px){.desktop-shell{grid-template-columns:176px minmax(0,1fr)}main{padding:20px}.overview{grid-template-columns:1fr}}
 @media(max-width:680px){.desktop-shell{display:block}.sidebar{position:static;min-height:0;max-height:none;border-right:0;border-bottom:1px solid var(--line);padding:16px}.sidebar nav{display:flex;flex-wrap:wrap;margin:16px 0}.sidebar-note{display:none}main{padding:16px}.hero{padding:16px}}
+
+/* Mod collection review: keep checkbox and long checksums readable. */
+.approval{display:flex;align-items:flex-start;gap:10px;line-height:1.5;margin-top:16px}
+.approval input{width:auto;flex:none;margin:5px 0 0;accent-color:var(--accent)}
+#mod-files{padding-left:24px;overflow-wrap:anywhere}
+#mod-files li{margin:10px 0;font-size:14px}
