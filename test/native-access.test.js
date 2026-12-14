@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const { encodeAccess, verifyNativeAccess, launchHorizon, horizonFailure } = require('../lib/native-access');
+const { encodeAccess, verifyNativeAccess, launchHorizon, horizonFailure, progressRecord } = require('../lib/native-access');
 const fixture = { mode: 'premium', name: 'Nova_Player', uuid: '01234567-89ab-cdef-0123-456789abcdef', auth: { access_token: 'fixture-token' } };
 async function main() {
   const payload = encodeAccess(fixture);
@@ -19,6 +19,11 @@ async function main() {
   assert.match(horizonFailure(3, 'NOVA_HORIZON_LAUNCH FAIL stage=minecraft_manifest kind=Unsupported\n'), /manifiesto.*salida Nova Native 3/);
   assert.match(horizonFailure(1, 'NOVA_HORIZON_LAUNCH FAIL stage=horizon_client kind=Other child_exit=101\n'), /ejecución.*Horizon\/JDK 101/);
   assert.match(horizonFailure(1, 'NOVA_HORIZON_LAUNCH FAIL stage=horizon_preparer kind=Other child_exit=2\n'), /preparación.*Horizon\/JDK 2/);
+  assert.deepEqual(progressRecord('NOVA_HORIZON_PROGRESS stage=cache_hit ms=240\r'), {
+    text: 'Reutilizando Horizon, JDK y recursos verificados', elapsedMs: 240, stage: 'cache_hit'
+  });
+  assert.strictEqual(progressRecord('NOVA_HORIZON_PROGRESS stage=fixture_token ms=0'), null);
+  assert.strictEqual(progressRecord('NOVA_HORIZON_PROGRESS stage=client_started ms=50 fixture-token'), null);
   for (const stderr of ['fixture-token', 'NOVA_HORIZON_LAUNCH FAIL stage=horizon_client kind=Other\nfixture-token']) {
     assert.strictEqual(horizonFailure(1, stderr), 'Nova Native terminó sin un diagnóstico válido (salida 1).');
   }

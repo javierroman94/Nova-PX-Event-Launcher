@@ -119,6 +119,11 @@ pub(super) fn run(executable:&Path,working:&Path,args:&[OsString],timeout:Durati
 }
 
 pub(super) fn run_with_input(executable:&Path,working:&Path,args:&[OsString],timeout:Duration,java_home:Option<&Path>,input:Option<Vec<u8>>)->io::Result<ExitStatus>{
+    run_controlled(executable,working,args,timeout,java_home,input,None,&||{})
+}
+
+pub(super) fn run_controlled(executable:&Path,working:&Path,args:&[OsString],timeout:Duration,java_home:Option<&Path>,input:Option<Vec<u8>>,cancel:Option<&std::sync::atomic::AtomicBool>,started:&dyn Fn())->io::Result<ExitStatus>{
+    if let Some(cancel)=cancel{crate::horizon_cache::checkpoint(cancel)?;}
     if !executable.extension().is_some_and(|e|e.eq_ignore_ascii_case("exe")){return Err(io::ErrorKind::InvalidInput.into());}
     let executable=conventional_path(executable);
     let working=conventional_path(working);
@@ -161,7 +166,8 @@ pub(super) fn run_with_input(executable:&Path,working:&Path,args:&[OsString],tim
         startup.StartupInfo.hStdError=stderr.as_ref().map_or(nul.0,|h|h.0);
         startup.lpAttributeList=attrs.ptr();
         let mut info:PROCESS_INFORMATION=zeroed();
-        let window_flags=if input.is_some(){0}else{CREATE_NO_WINDOW};
+        let is_game=input.is_some();
+        let window_flags=if is_game{0}else{CREATE_NO_WINDOW};
         if CreateProcessW(app.as_ptr(),cmd.as_mut_ptr(),null(),null(),1,CREATE_SUSPENDED|window_flags|CREATE_UNICODE_ENVIRONMENT|EXTENDED_STARTUPINFO_PRESENT,env.as_ptr().cast(),cwd.as_ptr(),&startup.StartupInfo,&mut info)==0{
             return Err(io::Error::last_os_error());
         }
@@ -196,8 +202,18 @@ pub(super) fn run_with_input(executable:&Path,working:&Path,args:&[OsString],tim
             }
             captured
         });
+        if let Some(cancel)=cancel{crate::horizon_cache::checkpoint(cancel)?;}
         if ResumeThread(thread.0)==u32::MAX{return Err(io::Error::last_os_error());}
-        match WaitForSingleObject(process.0,timeout.as_millis().max(1) as u32){
+        started();
+        // Once a game has started, let its window handle normal shutdown.
+        // Cancellation still supervises the preparation jobs.
+        let cancel=if is_game{None}else{cancel};
+        let start=std::time::Instant::now();
+        loop {
+        let remaining=timeout.saturating_sub(start.elapsed());
+        let cancelled=cancel.is_some_and(|flag|crate::horizon_cache::checkpoint(flag).is_err());
+        let wait=if cancel.is_some(){remaining.min(Duration::from_millis(100))}else{remaining};
+        match WaitForSingleObject(process.0,if cancelled{0}else{wait.as_millis() as u32}){
             WAIT_OBJECT_0=>{
                 let mut code=0;
                 if GetExitCodeProcess(process.0,&mut code)==0{return Err(io::Error::last_os_error());}
@@ -219,14 +235,16 @@ pub(super) fn run_with_input(executable:&Path,working:&Path,args:&[OsString],tim
                         return Err(io::Error::other(format!("Java version probe exit {code}: {message}")));
                     }
                 }
-                Ok(ExitStatus::from_raw(code))
+                return Ok(ExitStatus::from_raw(code));
             },
+            WAIT_TIMEOUT if !cancelled && start.elapsed()<timeout=>continue,
             WAIT_TIMEOUT=>{
                 if TerminateJobObject(job.0,1)==0{return Err(io::Error::last_os_error());}
                 if WaitForSingleObject(process.0,5000)!=WAIT_OBJECT_0{return Err(io::Error::other("Job termination not confirmed"));}
-                Err(io::ErrorKind::TimedOut.into())
+                return Err(if cancelled{io::ErrorKind::Interrupted}else{io::ErrorKind::TimedOut}.into());
             },
-            _=>Err(io::Error::last_os_error()),
+            _=>return Err(io::Error::last_os_error()),
+        }
         }
     }
 }
@@ -292,6 +310,17 @@ mod tests{
         let exe=std::env::current_exe().unwrap().canonicalize().unwrap();
         let args=["--exact","process::windows_job::tests::timeout_fixture"];
         assert_eq!(probe(&exe,&cwd,&args,Duration::from_millis(100)).unwrap_err().kind(),io::ErrorKind::TimedOut);
+    }
+    #[test] fn job_stops_when_cancellation_is_requested(){
+        let dir=tempfile::tempdir().unwrap();
+        let cwd=dir.path().canonicalize().unwrap();
+        std::fs::write(cwd.join("nova-timeout-fixture.flag"),b"fixture").unwrap();
+        let exe=std::env::current_exe().unwrap().canonicalize().unwrap();
+        let args=["--exact".into(),"process::windows_job::tests::timeout_fixture".into()];
+        let cancel=std::sync::atomic::AtomicBool::new(false);
+        let result=run_controlled(&exe,&cwd,&args,Duration::from_secs(10),None,None,Some(&cancel),
+            &||cancel.store(true,std::sync::atomic::Ordering::Relaxed));
+        assert_eq!(result.unwrap_err().kind(),io::ErrorKind::Interrupted);
     }
     #[test] fn stdin_fixture(){
         use std::io::Read;

@@ -126,6 +126,19 @@ pub(crate) fn run_game_with_session(executable:&Path,instance:&Path,args:&[std::
     }
     windows_job::run_with_input(executable,instance,args,Duration::from_secs(4*3600),None,Some(session))
 }
+
+#[cfg(windows)]
+pub(crate) fn run_horizon_controlled(
+    executable:&Path,working:&Path,args:&[std::ffi::OsString],timeout:Duration,java_home:Option<&Path>,
+    session:Option<Vec<u8>>,cancel:&std::sync::atomic::AtomicBool,started:&dyn Fn(),
+)->io::Result<ExitStatus>{
+    if !std::fs::symlink_metadata(executable)?.is_file() || !std::fs::symlink_metadata(working)?.is_dir()
+        || !executable.is_absolute() || !working.is_absolute()
+        || session.as_ref().is_some_and(|bytes|bytes.is_empty()||bytes.len()>32768) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    windows_job::run_controlled(executable,working,args,timeout,java_home,session,Some(cancel),started)
+}
 #[cfg(test)]
 mod tests{
     use super::*;

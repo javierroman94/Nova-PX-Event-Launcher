@@ -22,21 +22,37 @@
     $('nav-horizon').hidden = false;
     const button = $('horizon-open');
     const status = $('horizon-status');
+    const cancel = $('horizon-cancel');
     let active = false;
     let stage = '';
-    window.api.onStatus((event) => {
+    let outcome = '';
+    window.api.onHorizonProgress(({ text, elapsedMs, stage: phase }) => {
       if (!active) return;
-      // Only the existing fixed Horizon lifecycle messages are relevant.
-      if (event?.text === 'Preparando Horizon en una instancia privada…') {
-        stage = 'Preparación y ejecución de la instancia privada';
-      } else if (event?.text === 'Horizon se cerró.') {
-        stage = 'Instancia cerrada';
+      stage = phase === 'client_started' && Number.isFinite(elapsedMs)
+        ? `${text} en ${(elapsedMs / 1000).toFixed(1)} s` : text;
+      if (phase === 'closed' || phase === 'cancelled') outcome = text;
+      if (phase === 'verify_inputs') {
+        cancel.hidden = false;
+        cancel.disabled = false;
+      }
+      if (phase === 'client_started') {
+        cancel.hidden = true;
+        cancel.disabled = true;
+      }
+    });
+    cancel.addEventListener('click', async () => {
+      cancel.disabled = true;
+      try {
+        if (await window.api.cancelHorizon()) stage = 'Cancelando Horizon de forma segura…';
+      } catch {
+        if (button.disabled) cancel.disabled = false;
       }
     });
     button.addEventListener('click', async () => {
       if (button.disabled) return;
       button.disabled = true;
       active = true;
+      outcome = '';
       stage = 'Validación inicial y selección de archivos';
       button.setAttribute('aria-busy', 'true');
       const started = performance.now();
@@ -54,7 +70,7 @@
         await window.api.openPrivateHorizon();
         // The IPC currently also resolves on cancellation or a handled native
         // failure. Do not announce success without an explicit outcome.
-        status.textContent = 'Operación Horizon finalizada. Ya puedes volver a intentarlo.';
+        status.textContent = outcome || 'Operación Horizon finalizada. Ya puedes volver a intentarlo.';
       } catch {
         status.textContent = 'No se pudo abrir Horizon experimental.';
       } finally {
@@ -62,6 +78,8 @@
         active = false;
         button.removeAttribute('aria-busy');
         button.disabled = false;
+        cancel.hidden = true;
+        cancel.disabled = true;
       }
     });
     moveIndicator();

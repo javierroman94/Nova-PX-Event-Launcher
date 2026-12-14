@@ -820,6 +820,7 @@ app.on('before-quit', () => rpc.stop());
 // que Electron esté listo; por eso el cambio vale desde la siguiente vez que se abre el launcher.
 try { if (readSettings().hwAccel === false) app.disableHardwareAcceleration(); } catch {}
 
+let horizonAbort = null;
 async function launchExperimentalHorizon() {
   if (!mainWindow || mainWindow.isDestroyed() || launching) return;
   launching = true; notifyMini();
@@ -853,25 +854,44 @@ async function launchExperimentalHorizon() {
     const root = path.join(app.getPath('userData'), 'horizon-local');
     fs.mkdirSync(root, { recursive: true });
     send('game:status', { text: 'Preparando Horizon en una instancia privada…' });
-    await require('./lib/native-access').launchHorizon(
-      activeSession, archive.filePaths[0], minecraft.filePaths[0], server.filePaths[0], root
+    horizonAbort = new AbortController();
+    const completed = await require('./lib/native-access').launchHorizon(
+      activeSession, archive.filePaths[0], minecraft.filePaths[0], server.filePaths[0], root,
+      { safeStorage, signal: horizonAbort.signal, onProgress: (progress) => {
+        if (progress.stage === 'client_started') horizonAbort = null;
+        send('horizon:progress', progress);
+      } }
     );
-    send('game:status', { text: 'Horizon se cerró.' });
+    const text = completed ? 'Horizon se cerró.' : 'Se canceló Horizon.';
+    send('horizon:progress', { text, stage: completed ? 'closed' : 'cancelled' });
+    send('game:status', { text });
   } catch (error) {
     if (mainWindow && !mainWindow.isDestroyed()) {
       await dialog.showMessageBox(mainWindow, { type: 'error', title: 'Horizon experimental', message: error.message });
     }
   } finally {
+    horizonAbort = null;
     launching = false; notifyMini();
   }
 }
 
-ipcMain.handle('horizon:open-private', (event, ...args) => {
+function guardHorizonCaller(event, args) {
   if (args.length || !isExperimentalHorizonEnabled() || !mainWindow ||
       mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) {
     throw new Error('Horizon experimental no está disponible.');
   }
+}
+
+ipcMain.handle('horizon:open-private', (event, ...args) => {
+  guardHorizonCaller(event, args);
   return launchExperimentalHorizon();
+});
+
+ipcMain.handle('horizon:cancel', (event, ...args) => {
+  guardHorizonCaller(event, args);
+  if (!horizonAbort) return false;
+  horizonAbort.abort();
+  return true;
 });
 
 app.whenReady().then(() => {

@@ -4,6 +4,8 @@ contextBridge.exposeInMainWorld('api', {
   // general
   getConfig: () => ipcRenderer.invoke('config:get'),
   openPrivateHorizon: () => ipcRenderer.invoke('horizon:open-private'),
+  cancelHorizon: () => ipcRenderer.invoke('horizon:cancel'),
+  onHorizonProgress: (cb) => ipcRenderer.on('horizon:progress', (_event, progress) => cb(progress)),
   getData: (name) => ipcRenderer.invoke('data:get', name),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (s) => ipcRenderer.invoke('settings:save', s),

@@ -2,7 +2,7 @@ use nova_native::{required_java, benchmark};
 use std::{hint::black_box, io::Read};
 fn main() {
     let native_args: Vec<_> = std::env::args_os().collect();
-    if native_args.get(1).is_some_and(|arg| arg == "prepare-horizon" || arg == "prepare-horizon-nightly" || arg == "launch-horizon" || arg == "check-horizon-inputs") {
+    if native_args.get(1).is_some_and(|arg| arg == "prepare-horizon" || arg == "prepare-horizon-nightly" || arg == "launch-horizon" || arg == "launch-horizon-managed" || arg == "benchmark-horizon-cache" || arg == "check-horizon-inputs") {
         let [_, command, consent, archive, minecraft, server, output] = native_args.as_slice() else {
             horizon_preparation_usage();
         };
@@ -12,8 +12,26 @@ fn main() {
         use std::{io::ErrorKind, path::Path};
         use nova_native::horizon_resources as horizon;
         let (archive,minecraft,server,output)=(Path::new(archive),Path::new(minecraft),Path::new(server),Path::new(output));
-        let launching=command=="launch-horizon";
-        let result=if launching{
+        let launching=command=="launch-horizon"||command=="launch-horizon-managed";
+        let result=if command=="launch-horizon-managed" {
+            #[cfg(windows)]
+            { managed_horizon(archive,minecraft,server,output) }
+            #[cfg(not(windows))]
+            { Err(ErrorKind::Unsupported.into()) }
+        } else if command=="benchmark-horizon-cache" {
+            let secret=ring::rand::generate::<[u8;32]>(&ring::rand::SystemRandom::new())
+                .unwrap_or_else(|_|std::process::exit(1)).expose();
+            let cancel=std::sync::atomic::AtomicBool::new(false);
+            (||->std::io::Result<()>{
+                for stage in ["cold","warm"] {
+                    let start=std::time::Instant::now();
+                    let report=|name|println!("NOVA_HORIZON_BENCH run={stage} stage={name} ms={}",start.elapsed().as_millis());
+                    horizon::prepare_cached(archive,minecraft,server,output,&secret,&horizon::PreparationControl{cancel:&cancel,report:&report})?;
+                    report("ready");
+                }
+                Ok(())
+            })()
+        } else if launching{
             #[cfg(windows)]
             { horizon::launch_session_build(archive,minecraft,server,output,true,std::io::stdin().lock()) }
             #[cfg(not(windows))]
@@ -34,6 +52,7 @@ fn main() {
             std::process::exit(match error.kind() {
                 ErrorKind::Unsupported => 3,
                 ErrorKind::PermissionDenied if launching => 4,
+                ErrorKind::Interrupted => 5,
                 ErrorKind::InvalidData | ErrorKind::InvalidInput => 2,
                 _ => 1,
             });
@@ -140,6 +159,35 @@ fn main() {
         },
         _ => { eprintln!("Uso: nova-native java VERSION | diagnose | benchmark | smoke-temurin [MAJOR] | smoke-modrinth | smoke-modrinth-dependencies | probe-java16 | smoke-horizon-download | smoke-horizon-install | prepare-horizon"); std::process::exit(2); }
     }
+}
+
+#[cfg(windows)]
+fn managed_horizon(archive:&std::path::Path,minecraft:&std::path::Path,server:&std::path::Path,root:&std::path::Path)->std::io::Result<()>{
+    use std::{io, sync::{Arc,atomic::{AtomicBool,Ordering}}};
+    let start=std::time::Instant::now();
+    let report=|stage|println!("NOVA_HORIZON_PROGRESS stage={stage} ms={}",start.elapsed().as_millis());
+    let mut secret=[0;32];
+    let mut length=[0;4];
+    let mut input=io::stdin();
+    input.read_exact(&mut secret)?;
+    input.read_exact(&mut length)?;
+    let length=u32::from_be_bytes(length) as usize;
+    if !(1..=32768).contains(&length){return Err(io::ErrorKind::InvalidData.into());}
+    let mut payload=vec![0;length];
+    input.read_exact(&mut payload)?;
+    let cancel=Arc::new(AtomicBool::new(false));
+    let signal=Arc::clone(&cancel);
+    std::thread::spawn(move||{
+        // The trusted parent owns the only writer. Closing it cancels the
+        // operation, including if Electron quits or loses the connection.
+        let _=input.read(&mut [0;1]);
+        signal.store(true,Ordering::Relaxed);
+    });
+    let result=nova_native::horizon_resources::launch_cached(archive,minecraft,server,root,&payload[..],&secret,
+        &nova_native::horizon_resources::PreparationControl{cancel:&cancel,report:&report});
+    payload.fill(0);
+    secret.fill(0);
+    result
 }
 
 fn horizon_preparation_usage() -> ! {

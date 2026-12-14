@@ -130,6 +130,36 @@ Launch failures report a fixed stage, the Nova Native exit code and the
 preparer, JDK or client exit code when available. The launcher discards
 child output outside the diagnostic protocol.
 
+### Startup cache and cancellation
+
+The first managed launch prepares and seals a private generation containing
+the verified Horizon package, the JDK and the generated resources. The cache
+identity includes the schema, pinned Horizon build and archive digest, the
+Minecraft manifest and asset-index hashes, the pinned JARs and the current
+JDK archive checksum. Nova protects the local seal key with Electron
+safeStorage. Each reuse verifies the authenticated snapshot and hashes its
+files again. A damaged generation is replaced by a fresh one. A game that
+already opened keeps its generation and its own disposable instance folder.
+Legacy prepared folders require a fresh managed preparation to get a seal.
+
+The page displays each input, cache, JDK, preparation, verification and
+launch stage with elapsed time. Cancel closes the parent's private pipe.
+Nova stops the preparation's Windows job, discards unpublished results
+and checks for cancellation between bounded download and filesystem steps.
+Once the client starts, close it from its own window. The startup timer
+records process start, which precedes the in-game menu.
+
+For a credential-free latency comparison, run the following with the
+authorized local inputs and a fresh private output directory:
+
+```sh
+cargo run --quiet --release --locked --manifest-path native/Cargo.toml -- benchmark-horizon-cache --confirmo-uso-local-autorizado ARCHIVE MINECRAFT_DIR SERVER_JAR PRIVATE_OUTPUT_DIR
+```
+
+The benchmark runs cold and warm preparations in one process using an
+ephemeral seal key and reports both durations. It does not start Horizon
+or measure sign-in, client startup, or menu readiness.
+
 Java remains the default in Electron. Authenticated gameplay and shutdown
 through Nova still require evidence for both engines. The preview does not
 distribute Horizon, Java Edition, or generated game resources.
@@ -138,4 +168,4 @@ distribute Horizon, Java Edition, or generated game resources.
 
 The project owner reported that the authenticated private Horizon instance opened after a lengthy initial preparation and that everything worked correctly in the subsequent functional test. This is user-reported Windows evidence, not an independently observed run; the exact local commit and process shutdown status were not captured. The latest remote baseline at reporting was 4499a1f. No credentials or generated resources are included.
 
-Follow-up UX work: show preparation stage and elapsed time, investigate safe verified resource reuse, and design cancellation without leaving partial output. These are improvement proposals, not completed implementation. Java gameplay and final distribution/license review remain open. No release or phase 4 approval.
+The startup-cache section describes the follow-up implementation. Java gameplay and final distribution/license review remain open. No release or phase 4 approval.

@@ -17,6 +17,7 @@ pub mod archive;
 pub mod engine;
 pub mod horizon;
 pub mod horizon_resources;
+mod horizon_cache;
 mod process;
 pub mod java_launch;
 pub mod mojang;
