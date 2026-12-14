@@ -25,11 +25,14 @@ function showPage(hash = window.location.hash) {
     if (link.hash === '#' + page.id) link.setAttribute('aria-current', 'location');
     else link.removeAttribute('aria-current');
   }
+  const accountShortcut = document.querySelector('.account-shortcut');
+  if (page.id === 'account') accountShortcut.setAttribute('aria-current','location');
+  else accountShortcut.removeAttribute('aria-current');
   const current = navigation.find(link => link.hash === '#' + page.id);
   document.getElementById('page-title').textContent = current?.dataset.title || current?.textContent.trim() || 'Inicio';
   return page;
 }
-const sectionNames = {home:'Inicio',engines:'Motores y versiones',profiles:'Perfiles',mission:'Mission Control',servers:'Servidores',events:'Eventos',modpacks:'Modpacks',downloads:'Descargas',runtime:'Java',diagnostics:'Diagnóstico',settings:'Configuración'};
+const sectionNames = {home:'Inicio',engines:'Motores y versiones',profiles:'Perfiles',mission:'Mission Control',servers:'Servidores',events:'Eventos',account:'Mi cuenta',modpacks:'Modpacks',downloads:'Descargas',runtime:'Java',diagnostics:'Diagnóstico',settings:'Configuración'};
 for (const link of navigation) link.dataset.title = sectionNames[link.hash.slice(1)];
 showPage();
 const searchDialog = document.getElementById('search-dialog');
@@ -77,6 +80,13 @@ window.addEventListener('hashchange', () => {
   if (window.location.hash === '#main-content') return;
   showPage();
   document.getElementById('main-content').focus();
+});
+const accountInfo = document.getElementById('account-auth-info');
+const accountDetails = document.getElementById('account-auth-details');
+accountInfo.addEventListener('click', () => {
+  accountDetails.hidden = !accountDetails.hidden;
+  accountInfo.setAttribute('aria-expanded',String(!accountDetails.hidden));
+  accountInfo.textContent = accountDetails.hidden ? 'Ver requisitos de conexión' : 'Ocultar requisitos de conexión';
 });
 const version = document.getElementById('version');
 const javaResult = document.getElementById('java-result');
@@ -997,7 +1007,18 @@ async function smoke() {
     try { await invoke('event_snapshot',{section:'protected'}); passed = false; }
     catch (error) { passed = passed && typeof error === 'string'; }
     await loadEventSnapshot('current');
+    searchInput.value = 'mi cuenta'; renderSearch();
+    passed = passed && searchResults.childElementCount === 1 && searchResults.textContent === 'Mi cuenta';
+    searchInput.value = ''; renderSearch();
     const originalPage = window.location.hash;
+    passed = passed && showPage('#account').id === 'account'
+      && document.querySelector('.account-shortcut').getAttribute('aria-current') === 'location'
+      && document.getElementById('page-title').textContent === 'Mi cuenta';
+    passed = passed && accountDetails.hidden && accountInfo.getAttribute('aria-expanded') === 'false';
+    accountInfo.click();
+    passed = passed && !accountDetails.hidden && accountInfo.getAttribute('aria-expanded') === 'true';
+    accountInfo.click();
+    passed = passed && accountDetails.hidden && accountInfo.getAttribute('aria-expanded') === 'false';
     passed = passed && showPage('#home').id === 'home'
       && pages.filter(page => !page.hidden).length === 1;
     for (const page of pages) {
