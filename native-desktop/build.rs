@@ -21,5 +21,14 @@ fn main() {
             fs::write(path, data).expect("write icon");
         }
     }
+    // Reuse the canonical project logo byte-for-byte; never redraw the brand.
+    let logo_source = root.join("../docs/assets/images/logo-np.png");
+    println!("cargo:rerun-if-changed={}", logo_source.display());
+    let logo = fs::read(&logo_source).expect("Original Nova PX logo missing");
+    assert!(logo.len() >= 33 && &logo[..8] == b"\x89PNG\r\n\x1a\n", "invalid Nova logo");
+    let logo_target = root.join("ui/logo-np.png");
+    if fs::read(&logo_target).ok().as_deref() != Some(logo.as_slice()) {
+        fs::write(&logo_target, &logo).expect("copy original Nova logo");
+    }
     tauri_build::build()
 }
