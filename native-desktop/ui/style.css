@@ -39,3 +39,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,main:focus-visib
 .approval input{width:auto;flex:none;margin:5px 0 0;accent-color:var(--accent)}
 #mod-files{padding-left:24px;overflow-wrap:anywhere}
 #mod-files li{margin:10px 0;font-size:14px}
+
+/* Download center */
+.download-jobs{list-style:none;padding:0;display:grid;gap:12px}
+.download-jobs li{background:var(--surface,#171d2c);border:1px solid var(--border,#394359);padding:14px;border-radius:10px;overflow-wrap:anywhere}
+.download-jobs li p{margin:6px 0;font-size:14px}
+.download-jobs progress{display:block;width:100%;accent-color:var(--accent)}
