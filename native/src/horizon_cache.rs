@@ -5,7 +5,7 @@ use sha2::{Digest, Sha256};
 use std::{fs, io::{self, Read, Write}, path::{Path, PathBuf}, sync::atomic::{AtomicBool, Ordering}};
 
 const LIMIT: u64 = 16 * 1024 * 1024;
-const SCHEMA: &str = "nova-horizon-cache-v1";
+const SCHEMA: &str = "nova-horizon-cache-v2";
 pub(crate) const OUTPUT: &str = "packages/game/horizon-windows-x64/.local/horizon-client/26.3";
 
 pub(crate) fn checkpoint(cancel: &AtomicBool) -> io::Result<()> {
@@ -34,46 +34,89 @@ struct Snapshot {
 // content. Reject junctions/links, extra files and unsupported file types.
 fn tree_digest(root: &Path, cancel: &AtomicBool) -> io::Result<String> {
     let mut stack = vec![root.to_owned()];
-    let mut hash = Sha256::new();
-    let mut entries = 0;
+    let mut inventory = Vec::new();
     let mut bytes = 0u64;
-    let mut buffer = vec![0; 128 * 1024];
     while let Some(path) = stack.pop() {
         checkpoint(cancel)?;
-        entries += 1;
-        if entries > 1_000_000 || fs::canonicalize(&path)? != path {
+        if inventory.len() >= 1_000_000 {
             return Err(io::ErrorKind::InvalidData.into());
         }
+        let metadata = fs::symlink_metadata(&path)?;
+        // On Windows, reject any reparse point, including directory junctions.
+        // A checked parent plus an ordinary child needs no extra handle lookup.
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+            if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+        }
+        if metadata.is_dir() {
+            let mut children = fs::read_dir(&path)?.take(1_000_000 - inventory.len())
+                .map(|entry| entry.map(|v| v.path())).collect::<io::Result<Vec<_>>>()?;
+            if inventory.len() + stack.len() + children.len() >= 1_000_000 {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+            children.sort_unstable();
+            stack.extend(children.into_iter().rev());
+            inventory.push((path, None));
+        } else if metadata.is_file() {
+            bytes = bytes.checked_add(metadata.len()).ok_or(io::ErrorKind::InvalidData)?;
+            if bytes > 32 * 1024 * 1024 * 1024 { return Err(io::ErrorKind::InvalidData.into()); }
+            inventory.push((path, Some(metadata.len())));
+        } else {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+    }
+
+    // Separate filesystem reads by worker while preserving the canonical
+    // inventory order in the final digest, independent of completion order.
+    let mut digests = vec![None; inventory.len()];
+    let workers = std::thread::available_parallelism().map_or(2, |n| n.get().clamp(2, 8));
+    std::thread::scope(|scope| -> io::Result<()> {
+        let chunk_size = inventory.len().div_ceil(workers).max(1);
+        let workers: Vec<_> = inventory.chunks(chunk_size).zip(digests.chunks_mut(chunk_size))
+            .map(|(entries, results)| scope.spawn(move || -> io::Result<()> {
+                let mut buffer = vec![0; 128 * 1024];
+                for ((path, size), result) in entries.iter().zip(results) {
+                    checkpoint(cancel)?;
+                    let Some(size) = *size else { continue; };
+                    let file = fs::File::open(path)?;
+                    if file.metadata()?.len() != size { return Err(io::ErrorKind::InvalidData.into()); }
+                    let mut reader = file.take(size.saturating_add(1));
+                    let mut digest = ring::digest::Context::new(&ring::digest::SHA256);
+                    let mut total = 0;
+                    loop {
+                        checkpoint(cancel)?;
+                        let count = reader.read(&mut buffer)?;
+                        if count == 0 { break; }
+                        total += count as u64;
+                        digest.update(&buffer[..count]);
+                    }
+                    if total != size { return Err(io::ErrorKind::InvalidData.into()); }
+                    *result = Some(digest.finish());
+                }
+                Ok(())
+            })).collect();
+        for worker in workers {
+            worker.join().map_err(|_| io::Error::other("Cache worker failed"))??;
+        }
+        Ok(())
+    })?;
+    let mut hash = Sha256::new();
+    for ((path, size), digest) in inventory.into_iter().zip(digests) {
+        checkpoint(cancel)?;
         let name = path.strip_prefix(root).map_err(|_| io::ErrorKind::InvalidData)?
             .to_str().ok_or(io::ErrorKind::InvalidData)?;
         hash.update(name.as_bytes());
         hash.update([0]);
-        let metadata = fs::symlink_metadata(&path)?;
-        if metadata.is_dir() {
-            hash.update([b'd']);
-            let mut children = fs::read_dir(path)?.take(1_000_001 - entries)
-                .map(|entry| entry.map(|v| v.path()))
-                .collect::<io::Result<Vec<_>>>()?;
-            if entries + children.len() > 1_000_000 { return Err(io::ErrorKind::InvalidData.into()); }
-            children.sort_unstable();
-            stack.extend(children.into_iter().rev());
-        } else if metadata.is_file() {
-            bytes = bytes.checked_add(metadata.len()).ok_or(io::ErrorKind::InvalidData)?;
-            if bytes > 32 * 1024 * 1024 * 1024 { return Err(io::ErrorKind::InvalidData.into()); }
+        if let (Some(size), Some(digest)) = (size, digest) {
             hash.update([b'f']);
-            hash.update(metadata.len().to_le_bytes());
-            let mut reader = fs::File::open(path)?.take(metadata.len().saturating_add(1));
-            let mut total = 0;
-            loop {
-                checkpoint(cancel)?;
-                let count = reader.read(&mut buffer)?;
-                if count == 0 { break; }
-                total += count as u64;
-                hash.update(&buffer[..count]);
-            }
-            if total != metadata.len() { return Err(io::ErrorKind::InvalidData.into()); }
+            hash.update(size.to_le_bytes());
+            hash.update(digest.as_ref());
         } else {
-            return Err(io::ErrorKind::InvalidData.into());
+            hash.update([b'd']);
         }
     }
     Ok(format!("{:x}", hash.finalize()))
