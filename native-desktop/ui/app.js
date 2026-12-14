@@ -104,22 +104,52 @@ const engineVersion = document.getElementById('engine-version');
 const engineLoader = document.getElementById('engine-loader');
 const engineResult = document.getElementById('engine-result');
 const checkEngineButton = document.getElementById('check-engine');
-engineSelect.addEventListener('change', () => {
-  engineVersion.value = engineSelect.value === 'horizon' ? '26.3' : '1.21.11';
-  engineLoader.value = engineSelect.value === 'horizon' ? 'vanilla' : 'fabric';
+const enginePolicy = document.getElementById('engine-policy');
+let javaSelection = {version: engineVersion.value, loader: engineLoader.value};
+let activeEngine = 'java';
+let selectionRevision = 0;
+let checkingEngine = false;
+function invalidateEngine() {
+  selectionRevision++;
   engineResult.textContent = '';
-});
+  checkEngineButton.disabled = checkingEngine || !engineVersion.value.trim();
+}
+function syncEngine() {
+  if (activeEngine === 'java') javaSelection = {version:engineVersion.value,loader:engineLoader.value};
+  activeEngine = engineSelect.value;
+  const horizon = activeEngine === 'horizon';
+  engineVersion.value = horizon ? '26.3' : javaSelection.version;
+  engineLoader.value = horizon ? 'vanilla' : javaSelection.loader;
+  engineVersion.readOnly = horizon;
+  engineLoader.disabled = horizon;
+  enginePolicy.textContent = horizon
+    ? 'Horizon experimental: únicamente Minecraft 26.3 y Vanilla. No se permite cambiar de motor automáticamente.'
+    : 'Java: consulta el requisito de runtime. La disponibilidad de versiones y loaders requiere verificación del proveedor.';
+  invalidateEngine();
+}
+engineSelect.addEventListener('change', syncEngine);
+engineVersion.addEventListener('input', invalidateEngine);
+engineLoader.addEventListener('change', invalidateEngine);
+syncEngine();
 let engineTask;
 async function checkEngine() {
+  if (checkingEngine) return null;
+  const revision = selectionRevision;
+  checkingEngine = true;
   checkEngineButton.disabled = true;
+  engineResult.textContent = 'Comprobando selección…';
   try {
     const result = await invoke('engine_status', {engine:engineSelect.value,version:engineVersion.value.trim(),loader:engineLoader.value});
+    if (revision !== selectionRevision) return null;
     engineResult.textContent = result.join(' — ');
     return result;
   } catch (error) {
-    engineResult.textContent = typeof error === 'string' ? error : 'No se pudo consultar el motor.';
+    if (revision === selectionRevision) engineResult.textContent = typeof error === 'string' ? error : 'No se pudo consultar el motor.';
     return null;
-  } finally { checkEngineButton.disabled = false; }
+  } finally {
+    checkingEngine = false;
+    checkEngineButton.disabled = !engineVersion.value.trim();
+  }
 }
 checkEngineButton.addEventListener('click', () => { engineTask = checkEngine(); });
 
@@ -153,14 +183,26 @@ async function smoke() {
     applyTheme(previousTheme, false);
     checkEngineButton.click();
     passed = passed && (await engineTask)?.[0] === 'Java 21 requerido';
+    engineVersion.value = '1.8.9';
+    engineVersion.dispatchEvent(new window.Event('input'));
+    engineLoader.value = 'forge';
+    engineLoader.dispatchEvent(new window.Event('change'));
+    passed = passed && engineResult.textContent === '';
     engineSelect.value = 'horizon';
     engineSelect.dispatchEvent(new window.Event('change'));
+    passed = passed && engineVersion.readOnly && engineLoader.disabled
+      && engineVersion.value === '26.3' && engineLoader.value === 'vanilla';
     checkEngineButton.click();
     passed = passed && (await engineTask)?.[0].includes('Horizon v0.2.97') && engineResult.textContent.includes('aún no habilitadas');
     try { await invoke('engine_status', {engine:'horizon',version:'1.8.9',loader:'fabric'}); passed = false; }
     catch (error) { passed = passed && typeof error === 'string'; }
     engineSelect.value = 'java';
     engineSelect.dispatchEvent(new window.Event('change'));
+    passed = passed && !engineVersion.readOnly && !engineLoader.disabled
+      && engineVersion.value === '1.8.9' && engineLoader.value === 'forge';
+    engineVersion.value = '1.21.11';
+    engineLoader.value = 'fabric';
+    engineVersion.dispatchEvent(new window.Event('input'));
     try { await invoke('java_install', {major:0}); passed = false; }
     catch (error) { passed = passed && error === 'Versión Java no admitida'; }
     if (passed) {
