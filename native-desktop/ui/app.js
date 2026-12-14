@@ -29,7 +29,7 @@ function showPage(hash = window.location.hash) {
   document.getElementById('page-title').textContent = current?.dataset.title || current?.textContent.trim() || 'Inicio';
   return page;
 }
-const sectionNames = {home:'Inicio',engines:'Motores y versiones',profiles:'Perfiles',mission:'Mission Control',servers:'Servidores',modpacks:'Modpacks',downloads:'Descargas',runtime:'Java',diagnostics:'Diagnóstico',settings:'Configuración'};
+const sectionNames = {home:'Inicio',engines:'Motores y versiones',profiles:'Perfiles',mission:'Mission Control',servers:'Servidores',events:'Eventos',modpacks:'Modpacks',downloads:'Descargas',runtime:'Java',diagnostics:'Diagnóstico',settings:'Configuración'};
 for (const link of navigation) link.dataset.title = sectionNames[link.hash.slice(1)];
 showPage();
 const searchDialog = document.getElementById('search-dialog');
@@ -98,6 +98,57 @@ document.getElementById('validate').addEventListener('click', async () => {
     profileResult.textContent = valid ? 'Perfil válido. No se instalaron archivos.' : 'Perfil inválido.';
   } catch { profileResult.textContent = 'Núcleo nativo no disponible.'; }
 });
+
+// Event snapshot: only the whitelisted public fields returned by Rust.
+const eventButtons = Array.from(document.querySelectorAll('[data-event-view]'));
+const eventContent = document.getElementById('events-content');
+const eventStatus = document.getElementById('events-status');
+let eventRevision = 0;
+function eventText(tag,value) {
+  const node = document.createElement(tag);
+  node.textContent = value || 'Sin información';
+  return node;
+}
+function renderEventSnapshot(view,rows) {
+  eventContent.replaceChildren();
+  eventContent.className = view === 'current' ? 'event-current' : 'library-grid';
+  for (const row of rows) {
+    const card = document.createElement('article');
+    if (view === 'current') {
+      if (row.length !== 8) continue;
+      const [name,tagline,start,state,version,loader,active,protection] = row;
+      const mark = document.createElement('img');
+      mark.src = 'logo-np.png'; mark.alt = ''; mark.className = 'game-mark';
+      card.append(mark,eventText('h3',name),eventText('p',tagline),
+        eventText('p','Fecha publicada: ' + (start || 'Sin fecha')),
+        eventText('p','Minecraft ' + version + ' · ' + loader),
+        eventText('p','Estado registrado: ' + active + ' · ' + state + ' · ' + protection));
+    } else {
+      card.append(eventText('h3',row[0]),eventText('p',row[1]));
+      if (view !== 'team') card.append(eventText('p',row[2]));
+    }
+    eventContent.append(card);
+  }
+  if (!eventContent.childElementCount) eventContent.textContent = 'No hay contenido en esta copia.';
+}
+async function loadEventSnapshot(view) {
+  const revision = ++eventRevision;
+  for (const button of eventButtons) button.setAttribute('aria-pressed',String(button.dataset.eventView === view));
+  eventContent.replaceChildren();
+  eventStatus.textContent = 'Leyendo datos locales…';
+  try {
+    const rows = await invoke('event_snapshot',{section:view});
+    if (revision !== eventRevision) return;
+    renderEventSnapshot(view,rows);
+    eventStatus.textContent = view === 'current'
+      ? 'Firma Ed25519 verificada · copia incluida en la compilación'
+      : rows.length + ' registro(s) · datos locales sin firma individual';
+  } catch {
+    if (revision === eventRevision) eventStatus.textContent = 'Datos no disponibles o firma inválida.';
+  }
+}
+for (const button of eventButtons) button.addEventListener('click',() => void loadEventSnapshot(button.dataset.eventView));
+const eventsReady = loadEventSnapshot('current');
 
 // Favorites remain local; only explicit status queries contact a saved server.
 const serverKey = 'nova-desktop-servers-v1';
@@ -837,6 +888,20 @@ async function smoke() {
     serverFilter.value = 'no-existe'; renderServers();
     passed = passed && serverGrid.querySelectorAll('article').length === 0;
     servers = originalServers; serverFilter.value = ''; renderServers();
+    await eventsReady;
+    passed = passed && eventStatus.textContent.includes('Ed25519 verificada')
+      && eventContent.querySelectorAll('article').length === 1;
+    for (const section of ['history','team','news']) {
+      await loadEventSnapshot(section);
+      const records = await invoke('event_snapshot',{section});
+      passed = passed && eventContent.querySelectorAll('article').length === records.length
+        && eventStatus.textContent.includes('sin firma individual');
+    }
+    renderEventSnapshot('news',[['<b>Prueba</b>','fecha','texto']]);
+    passed = passed && eventContent.querySelector('b') === null && eventContent.textContent.includes('<b>Prueba</b>');
+    try { await invoke('event_snapshot',{section:'protected'}); passed = false; }
+    catch (error) { passed = passed && typeof error === 'string'; }
+    await loadEventSnapshot('current');
     const originalPage = window.location.hash;
     passed = passed && showPage('#home').id === 'home'
       && pages.filter(page => !page.hidden).length === 1;
