@@ -99,6 +99,83 @@ document.getElementById('validate').addEventListener('click', async () => {
   } catch { profileResult.textContent = 'Núcleo nativo no disponible.'; }
 });
 
+// Local library stores validated portable metadata, never executables or accounts.
+const libraryKey = 'nova-desktop-library-v1';
+const libraryGrid = document.getElementById('library-grid');
+const librarySearch = document.getElementById('library-search');
+const libraryStatus = document.getElementById('library-status');
+const librarySave = document.getElementById('library-save');
+let library = [];
+function readLibrary(raw) {
+  try {
+    if (!raw || raw.length > 1048576) return [];
+    const entries = JSON.parse(raw);
+    if (!Array.isArray(entries)) return [];
+    return entries.slice(0,32).filter(entry => typeof entry === 'string' && entry.length <= 262144);
+  } catch { return []; }
+}
+function renderLibrary() {
+  libraryGrid.replaceChildren();
+  const query = librarySearch.value.trim().toLowerCase();
+  for (const [index, raw] of library.entries()) {
+    let p;
+    try { p = JSON.parse(raw); } catch { continue; }
+    if (!p || typeof p.name !== 'string' || typeof p.minecraft !== 'string' || typeof p.loader !== 'string') continue;
+    if (![p.name,p.minecraft,p.loader].join(' ').toLowerCase().includes(query)) continue;
+    const card = document.createElement('article');
+    const title = document.createElement('h3');
+    title.textContent = p.name;
+    const details = document.createElement('p');
+    details.textContent = p.minecraft + ' · ' + p.loader + ' · Metadatos locales';
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.textContent = 'Abrir editor';
+    edit.addEventListener('click', () => { profile.value = raw; profileResult.textContent = ''; profile.focus(); });
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'secondary-button';
+    remove.textContent = 'Quitar de biblioteca';
+    remove.addEventListener('click', () => {
+      if (!window.confirm('¿Quitar estos metadatos de la biblioteca local?')) return;
+      library.splice(index,1);
+      persistLibrary();
+    });
+    card.append(title,details,edit,remove);
+    libraryGrid.append(card);
+  }
+  if (!libraryGrid.childElementCount) libraryGrid.textContent = query ? 'Sin coincidencias.' : 'Biblioteca vacía. Guarda un perfil validado.';
+}
+function persistLibrary() {
+  try { window.localStorage.setItem(libraryKey,JSON.stringify(library)); libraryStatus.textContent = 'Biblioteca guardada localmente.'; }
+  catch { libraryStatus.textContent = 'Cambios solo en esta sesión: almacenamiento no disponible.'; }
+  renderLibrary();
+}
+librarySearch.addEventListener('input',renderLibrary);
+async function initializeLibrary() {
+  librarySave.disabled = true;
+  try {
+    const stored = readLibrary(window.localStorage.getItem(libraryKey));
+    for (const raw of stored) {
+      if (await invoke('validate_profile',{json:raw}) && !library.includes(raw)) library.push(raw);
+    }
+  } catch { libraryStatus.textContent = 'No se pudo recuperar la biblioteca local.'; }
+  finally { librarySave.disabled = false; renderLibrary(); }
+}
+librarySave.addEventListener('click',async () => {
+  if (librarySave.disabled) return;
+  librarySave.disabled = true;
+  const raw = profile.value;
+  try {
+    if (!await invoke('validate_profile',{json:raw})) { libraryStatus.textContent = 'Perfil inválido; no guardado.'; return; }
+    const normalized = JSON.stringify(JSON.parse(raw),null,2);
+    if (library.includes(normalized)) { libraryStatus.textContent = 'El perfil ya existe.'; return; }
+    if (library.length >= 32 || JSON.stringify([...library,normalized]).length > 1048576) { libraryStatus.textContent = 'Límite de biblioteca alcanzado.'; return; }
+    library.push(normalized);
+    persistLibrary();
+  } catch { libraryStatus.textContent = 'No se pudo validar o guardar el perfil.'; }
+  finally { librarySave.disabled = false; }
+});
+const libraryReady = initializeLibrary();
 const discoverButton = document.getElementById('discover-java');
 const installed = document.getElementById('java-installed');
 discoverButton.addEventListener('click', async () => {
@@ -505,6 +582,20 @@ async function smoke() {
     passed = passed && searchResults.childElementCount === 0;
     searchInput.value = '';
     renderSearch();
+    await libraryReady;
+    passed = passed && readLibrary('invalid').length === 0
+      && readLibrary('["{}",42]').length === 1;
+    const originalLibrary = library.slice();
+    library = [JSON.stringify({schema:1,name:'Prueba Nova',minecraft:'1.21.11',loader:'fabric',mods:[]})];
+    librarySearch.value = 'prueba';
+    renderLibrary();
+    passed = passed && libraryGrid.querySelectorAll('article').length === 1;
+    librarySearch.value = 'no-existe';
+    renderLibrary();
+    passed = passed && libraryGrid.querySelectorAll('article').length === 0;
+    library = originalLibrary;
+    librarySearch.value = '';
+    renderLibrary();
     const originalPage = window.location.hash;
     passed = passed && showPage('#home').id === 'home'
       && pages.filter(page => !page.hidden).length === 1;
