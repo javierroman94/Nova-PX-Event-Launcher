@@ -127,7 +127,7 @@ impl Grant {
 }
 /// Launch only a URL generated for this attempt. No shell interpolation.
 /// The caller must have explicit consent and an approved Microsoft app registration.
-/// Windows is intentionally not enabled until a native ShellExecute integration is reviewed.
+/// Windows uses ShellExecuteW directly, without cmd.exe or PowerShell.
 pub fn open_authorization_browser(url:&Url)->io::Result<()>{
     if url.scheme()!="https"||url.host_str()!=Some("login.microsoftonline.com")
         ||url.port_or_known_default()!=Some(443)||!url.username().is_empty()||url.password().is_some()
@@ -143,7 +143,24 @@ pub fn open_authorization_browser(url:&Url)->io::Result<()>{
         thread::spawn(move||{let _=child.wait();});
         Ok(())
     }
-    #[cfg(not(any(target_os="macos",target_os="linux")))]{
+    #[cfg(windows)]{
+        use std::os::windows::ffi::OsStrExt;
+        use std::ffi::{OsStr,c_void};
+        #[link(name="shell32")]
+        extern "system" {
+            fn ShellExecuteW(hwnd:*mut c_void,operation:*const u16,file:*const u16,
+                parameters:*const u16,directory:*const u16,show:i32)->*mut c_void;
+        }
+        let wide=|s:&str|OsStr::new(s).encode_wide().chain(Some(0)).collect::<Vec<u16>>();
+        let operation=wide("open");
+        let address=wide(url.as_str());
+        // The validated HTTPS URL is passed as the file, not as command arguments.
+        let result=unsafe{ShellExecuteW(std::ptr::null_mut(),operation.as_ptr(),address.as_ptr(),
+            std::ptr::null(),std::ptr::null(),1)};
+        if result as usize<=32 {return Err(io::Error::other("Default browser unavailable"));}
+        Ok(())
+    }
+    #[cfg(not(any(target_os="macos",target_os="linux",windows)))]{
         Err(io::ErrorKind::Unsupported.into())
     }
 }
