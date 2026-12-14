@@ -153,6 +153,77 @@ async function checkEngine() {
 }
 checkEngineButton.addEventListener('click', () => { engineTask = checkEngine(); });
 
+const modForm = document.getElementById('modpack-form');
+const modProject = document.getElementById('mod-project');
+const modVersion = document.getElementById('mod-version');
+const modLoader = document.getElementById('mod-loader');
+const modName = document.getElementById('mod-name');
+const modApprove = document.getElementById('mod-approve');
+const modInstall = document.getElementById('mod-install');
+const modPlanButton = document.getElementById('mod-plan');
+const modStatus = document.getElementById('mod-status');
+const modFiles = document.getElementById('mod-files');
+let modPlan = null;
+let modBusy = false;
+let modRevision = 0;
+function updateModControls() {
+  modPlanButton.disabled = modBusy;
+  modApprove.disabled = modBusy || !modPlan;
+  modInstall.disabled = modBusy || !modPlan || !modApprove.checked || !/^[a-z0-9_-]{1,64}$/.test(modName.value);
+}
+function clearModPlan() {
+  modRevision++;
+  modPlan = null;
+  modApprove.checked = false;
+  modFiles.replaceChildren();
+  updateModControls();
+}
+for (const field of [modProject, modVersion, modLoader]) {
+  field.addEventListener('input', () => { clearModPlan(); modStatus.textContent = 'Consulta un nuevo plan.'; });
+}
+modName.addEventListener('input', updateModControls);
+modApprove.addEventListener('change', updateModControls);
+modForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (modBusy) return;
+  clearModPlan();
+  const revision = modRevision;
+  modBusy = true;
+  updateModControls();
+  modStatus.textContent = 'Consultando Modrinth y resolviendo dependencias…';
+  try {
+    const rows = await invoke('modpack_plan', {project:modProject.value.trim(),minecraft:modVersion.value.trim(),loader:modLoader.value});
+    if (revision !== modRevision) return;
+    modPlan = rows;
+    for (const row of rows) {
+      const item = document.createElement('li');
+      item.textContent = row[2] + ' · ' + row[0] + '/' + row[1] + ' · ' + row[3] + ' bytes · SHA-512 ' + row[4];
+      modFiles.append(item);
+    }
+    modStatus.textContent = rows.length + ' archivo(s) en el plan. Revisa antes de aprobar.';
+  } catch (error) {
+    if (revision === modRevision) modStatus.textContent = typeof error === 'string' ? error : 'Consulta no disponible.';
+  } finally { modBusy = false; updateModControls(); }
+});
+modInstall.addEventListener('click', async () => {
+  if (modInstall.disabled || !modPlan) return;
+  const expected = modPlan;
+  const name = modName.value;
+  modBusy = true;
+  updateModControls();
+  modStatus.textContent = 'Descargando y verificando la colección…';
+  try {
+    const count = await invoke('modpack_install', {name, approved:true, expected});
+    modStatus.textContent = count + ' archivo(s) verificados en una colección aislada. No se ejecutaron.';
+  } catch (error) {
+    modStatus.textContent = typeof error === 'string' ? error : 'Instalación no disponible.';
+  } finally {
+    modBusy = false;
+    clearModPlan();
+  }
+});
+updateModControls();
+
 async function smoke() {
   if (!invoke || !await invoke('smoke_enabled')) return;
   let passed = false;
@@ -163,6 +234,11 @@ async function smoke() {
       && await invoke('validate_profile', {json:'{}'}) === false
       && (await invoke('diagnose_local', {log:'OutOfMemoryError'})).length === 1
       && Array.isArray(await invoke('java_discover'));
+    passed = passed && modInstall.disabled && modApprove.disabled;
+    try { await invoke('modpack_plan', {project:'../escape',minecraft:'1.21.11',loader:'fabric'}); passed = false; }
+    catch (error) { passed = passed && typeof error === 'string'; }
+    try { await invoke('modpack_install', {name:'nova-test',approved:false,expected:[]}); passed = false; }
+    catch (error) { passed = passed && typeof error === 'string'; }
     const originalPage = window.location.hash;
     passed = passed && showPage('#home').id === 'home'
       && pages.filter(page => !page.hidden).length === 1;
