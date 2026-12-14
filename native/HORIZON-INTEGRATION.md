@@ -160,6 +160,17 @@ The benchmark runs cold and warm preparations in one process using an
 ephemeral seal key and reports both durations. It does not start Horizon
 or measure sign-in, client startup, or menu readiness.
 
+Windows x64, optimized build, 2026-12-13, using the verified Nightly ZIP
+and the historical official Minecraft 26.3 inputs:
+
+| Run | Time until resources were ready |
+| --- | ---: |
+| Cold preparation and cache seal | 327.905 s |
+| Warm cache hit, including full file verification | 127.121 s |
+
+The warm run skipped Horizon extraction, the JDK download and resource
+generation. The two timings are a single paired measurement on this computer.
+
 Java remains the default in Electron. Authenticated gameplay and shutdown
 through Nova still require evidence for both engines. The preview does not
 distribute Horizon, Java Edition, or generated game resources.
