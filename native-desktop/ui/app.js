@@ -29,7 +29,7 @@ function showPage(hash = window.location.hash) {
   document.getElementById('page-title').textContent = current?.dataset.title || current?.textContent.trim() || 'Inicio';
   return page;
 }
-const sectionNames = {home:'Inicio',engines:'Motores y versiones',profiles:'Perfiles',modpacks:'Modpacks',downloads:'Descargas',runtime:'Java',diagnostics:'Diagnóstico',settings:'Configuración'};
+const sectionNames = {home:'Inicio',engines:'Motores y versiones',profiles:'Perfiles',mission:'Mission Control',modpacks:'Modpacks',downloads:'Descargas',runtime:'Java',diagnostics:'Diagnóstico',settings:'Configuración'};
 for (const link of navigation) link.dataset.title = sectionNames[link.hash.slice(1)];
 showPage();
 const searchDialog = document.getElementById('search-dialog');
@@ -262,6 +262,8 @@ function renderDownloads() {
   const count = document.getElementById('nav-download-count');
   count.textContent = String(active);
   count.hidden = active === 0;
+  document.getElementById('mission-downloads').textContent = downloadSummary.textContent;
+  document.getElementById('mission-progress').hidden = !downloadJobs.some(j => j.state === 'running');
   document.getElementById('home-downloads').textContent = active ? active + ' tarea(s) activa(s) o en cola' : 'Sin tareas activas';
 }
 async function drainDownloads() {
@@ -374,7 +376,10 @@ function invalidateEngine() {
     card.setAttribute('aria-pressed', String(card.dataset.version === engineVersion.value.trim()));
   }
   engineResult.textContent = '';
+  document.getElementById('mission-engine').textContent = 'Sin comprobación para esta selección';
+  document.getElementById('mission-selection').textContent = (engineSelect.value === 'horizon' ? 'Horizon Rust' : 'Minecraft Java') + ' · ' + (engineVersion.value.trim() || 'Sin versión') + ' · ' + (engineLoader.selectedOptions[0]?.textContent || 'Sin loader');
   checkEngineButton.disabled = checkingEngine || !engineVersion.value.trim();
+  document.getElementById('mission-check').disabled = checkEngineButton.disabled;
   document.getElementById('home-engine').textContent = engineSelect.value === 'horizon' ? 'Horizon Rust' : 'Minecraft Java';
   document.getElementById('home-version').textContent = (engineVersion.value.trim() || 'Sin versión') + ' · ' + (engineLoader.selectedOptions[0]?.textContent || 'Sin loader');
   document.getElementById('home-engine-note').textContent = engineSelect.value === 'horizon' ? 'Motor experimental' : 'Motor predeterminado';
@@ -403,25 +408,34 @@ async function checkEngine() {
   checkingEngine = true;
   checkEngineButton.disabled = true;
   engineResult.textContent = 'Comprobando selección…';
+  document.getElementById('mission-engine').textContent = engineResult.textContent;
+  document.getElementById('mission-check').disabled = true;
   try {
     const result = await invoke('engine_status', {engine:engineSelect.value,version:engineVersion.value.trim(),loader:engineLoader.value});
     if (revision !== selectionRevision) return null;
     engineResult.textContent = result.join(' — ');
+    document.getElementById('mission-engine').textContent = engineResult.textContent;
     return result;
   } catch (error) {
-    if (revision === selectionRevision) engineResult.textContent = typeof error === 'string' ? error : 'No se pudo consultar el motor.';
+    if (revision === selectionRevision) {
+      engineResult.textContent = typeof error === 'string' ? error : 'No se pudo consultar el motor.';
+      document.getElementById('mission-engine').textContent = engineResult.textContent;
+    }
     return null;
   } finally {
     checkingEngine = false;
     checkEngineButton.disabled = !engineVersion.value.trim();
+    document.getElementById('mission-check').disabled = checkEngineButton.disabled;
   }
 }
 checkEngineButton.addEventListener('click', () => { engineTask = checkEngine(); });
+const missionCheck = document.getElementById('mission-check');
+missionCheck.addEventListener('click', () => { engineTask = checkEngine(); });
 document.getElementById('home-check').addEventListener('click', () => {
-  window.location.hash = '#engines';
-  showPage('#engines');
-  checkEngineButton.focus();
-  if (!checkEngineButton.disabled) checkEngineButton.click();
+  window.location.hash = '#mission';
+  showPage('#mission');
+  missionCheck.focus();
+  if (!missionCheck.disabled) missionCheck.click();
 });
 
 const modForm = document.getElementById('modpack-form');
@@ -655,12 +669,13 @@ async function smoke() {
     const firstJob = enqueueDownload('Prueba activa', () => new Promise(resolve => { release = resolve; }));
     let unexpected = false;
     const secondJob = enqueueDownload('Prueba cancelada', () => { unexpected = true; return 1; });
+    passed = passed && !document.getElementById('mission-progress').hidden;
     const cancel = downloadList.querySelector('button');
     if (cancel) cancel.click();
     release(1);
     passed = passed && !!cancel && await firstJob === 1 && await secondJob === null && !unexpected;
     document.getElementById('download-clear').click();
-    passed = passed && downloadJobs.length === 0;
+    passed = passed && downloadJobs.length === 0 && document.getElementById('mission-progress').hidden;
     const sample = decodePreferences('{"java":{"ram":0},"horizon":{"width":1920,"height":1080,"fullscreen":true,"ram":4096}}');
     passed = passed && sample.java.ram === 4096 && sample.horizon.width === 1920
       && !('ram' in sample.horizon) && validatePreferences('java',{...defaultsFor('java'),ram:513}) === null
@@ -732,8 +747,10 @@ async function smoke() {
     applyTheme('invalid', false);
     passed = passed && theme.value === 'system' && !document.documentElement.dataset.theme;
     applyTheme(previousTheme, false);
-    checkEngineButton.click();
+    missionCheck.click();
     passed = passed && (await engineTask)?.[0] === 'Java 21 requerido';
+    passed = passed && document.getElementById('mission-engine').textContent.includes('Java 21 requerido')
+      && document.getElementById('mission-selection').textContent.includes('1.21.11');
     engineVersion.value = '1.8.9';
     engineVersion.dispatchEvent(new window.Event('input'));
     engineLoader.value = 'forge';
