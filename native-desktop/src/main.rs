@@ -111,9 +111,18 @@ mod engine_tests {
     }
 }
 
+static SERVER_QUERY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+#[tauri::command]
+async fn server_status(address: String) -> Result<Vec<String>, &'static str> {
+    if address.len()>260 {return Err("Dirección inválida");}
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard=SERVER_QUERY.try_lock().map_err(|_|"Ya hay una consulta en curso")?;
+        nova_native::server_status::query(&address).map_err(|_|"Sin respuesta válida o dirección no admitida")
+    }).await.map_err(|_|"Consulta interrumpida")?
+}
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![system_info, engine_status, java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result, modpacks::mod_search, modpacks::modpack_plan, modpacks::modpack_install])
+        .invoke_handler(tauri::generate_handler![server_status, system_info, engine_status, java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result, modpacks::mod_search, modpacks::modpack_plan, modpacks::modpack_install])
         .run(tauri::generate_context!())
         .expect("cannot start Nova Desktop Preview");
 }
