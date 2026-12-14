@@ -12,6 +12,7 @@ pub mod repair;
 pub mod runtime;
 pub mod diagnostics;
 pub mod providers;
+pub mod server_status;
 pub mod adoptium;
 pub mod archive;
 pub mod engine;
