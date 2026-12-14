@@ -121,10 +121,11 @@ async function drainDownloads() {
         job.resolve(result);
       } catch {
         job.state = 'failed';
+        job.detail = 'Error de la operación; revisa el proveedor o el estado de la instalación.';
         job.resolve(null);
       } finally {
         job.run = null;
-        job.detail = job.state === 'failed' ? 'Revisa la sección de origen antes de volver a intentar.' : '';
+        job.detail = job.state === 'failed' ? (job.detail || 'Revisa la sección de origen antes de volver a intentar.') : '';
         renderDownloads();
       }
     }
@@ -156,8 +157,11 @@ async function installJava() {
   installResult.textContent = 'Descargando y verificando Java…';
   try {
     const major = Number(document.getElementById('java-major').value);
-    const result = await enqueueDownload('Java ' + major, () => invoke('java_install', {major}));
-    if (result === null) { installResult.textContent = 'Instalación cancelada o rechazada. Consulta Descargas.'; return null; }
+    const result = await enqueueDownload('Java ' + major, async () => {
+      try { return await invoke('java_install', {major}); }
+      catch (error) { installResult.textContent = typeof error === 'string' ? error : 'No se pudo instalar Java.'; throw error; }
+    });
+    if (result === null) { if (installResult.textContent === 'Descargando y verificando Java…') installResult.textContent = 'Instalación cancelada o rechazada. Consulta Descargas.'; return null; }
     installResult.textContent = 'Java ' + result + ' instalado. Comprueba las versiones detectadas.';
     return result;
   } catch (error) {
@@ -297,8 +301,11 @@ modInstall.addEventListener('click', async () => {
   updateModControls();
   modStatus.textContent = 'Descargando y verificando la colección…';
   try {
-    const count = await enqueueDownload('Colección ' + name, () => invoke('modpack_install', {name, approved:true, expected}));
-    if (count === null) { modStatus.textContent = 'Instalación cancelada o rechazada. Consulta Descargas y vuelve a consultar el plan.'; return; }
+    const count = await enqueueDownload('Colección ' + name, async () => {
+      try { return await invoke('modpack_install', {name, approved:true, expected}); }
+      catch (error) { modStatus.textContent = typeof error === 'string' ? error : 'Instalación no disponible.'; throw error; }
+    });
+    if (count === null) { if (modStatus.textContent === 'Descargando y verificando la colección…') modStatus.textContent = 'Instalación cancelada o rechazada. Consulta Descargas y vuelve a consultar el plan.'; return; }
     modStatus.textContent = count + ' archivo(s) verificados en una colección aislada. No se ejecutaron.';
   } catch (error) {
     modStatus.textContent = typeof error === 'string' ? error : 'Instalación no disponible.';
