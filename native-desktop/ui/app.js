@@ -242,12 +242,28 @@ const engineLoader = document.getElementById('engine-loader');
 const engineResult = document.getElementById('engine-result');
 const checkEngineButton = document.getElementById('check-engine');
 const enginePolicy = document.getElementById('engine-policy');
+const engineCards = Array.from(document.querySelectorAll('.engine-card'));
+const versionCards = Array.from(document.querySelectorAll('#version-shortcuts button'));
+for (const card of engineCards) card.addEventListener('click', () => {
+  engineSelect.value = card.dataset.engine;
+  syncEngine();
+});
+for (const card of versionCards) card.addEventListener('click', () => {
+  if (engineVersion.readOnly) return;
+  engineVersion.value = card.dataset.version;
+  invalidateEngine();
+});
 let javaSelection = {version: engineVersion.value, loader: engineLoader.value};
 let activeEngine = 'java';
 let selectionRevision = 0;
 let checkingEngine = false;
 function invalidateEngine() {
   selectionRevision++;
+  for (const card of engineCards) card.setAttribute('aria-pressed', String(card.dataset.engine === engineSelect.value));
+  for (const card of versionCards) {
+    card.disabled = engineSelect.value === 'horizon';
+    card.setAttribute('aria-pressed', String(card.dataset.version === engineVersion.value.trim()));
+  }
   engineResult.textContent = '';
   checkEngineButton.disabled = checkingEngine || !engineVersion.value.trim();
   document.getElementById('home-engine').textContent = engineSelect.value === 'horizon' ? 'Horizon Rust' : 'Minecraft Java';
@@ -499,6 +515,11 @@ async function smoke() {
     }
     passed = passed && showPage('#invalid').id === 'home';
     showPage(originalPage);
+    passed = passed && engineCards.length === 2 && versionCards.length === 4;
+    versionCards[0].click();
+    passed = passed && engineVersion.value === '1.8.9';
+    versionCards[2].click();
+    passed = passed && engineVersion.value === '1.21.11';
     const previousTheme = theme.value;
     applyTheme('light', false);
     passed = passed && document.documentElement.dataset.theme === 'light';
@@ -518,6 +539,7 @@ async function smoke() {
     engineSelect.dispatchEvent(new window.Event('change'));
     passed = passed && document.getElementById('home-engine').textContent === 'Horizon Rust'
       && document.getElementById('home-version').textContent === '26.3 · Vanilla';
+    passed = passed && versionCards.every(card => card.disabled) && engineCards[1].getAttribute('aria-pressed') === 'true';
     passed = passed && engineVersion.readOnly && engineLoader.disabled
       && engineVersion.value === '26.3' && engineLoader.value === 'vanilla';
     checkEngineButton.click();
