@@ -99,6 +99,67 @@ document.getElementById('validate').addEventListener('click', async () => {
   } catch { profileResult.textContent = 'Núcleo nativo no disponible.'; }
 });
 
+// Official signed configuration, strictly informational in this preview.
+const officialNotices = document.getElementById('official-notices');
+const officialServers = document.getElementById('official-servers');
+const configStatus = document.getElementById('config-status');
+const configRefresh = document.getElementById('config-refresh');
+function configElement(tag,text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+function renderOfficialConfig(rows) {
+  officialNotices.replaceChildren();
+  officialServers.replaceChildren();
+  for (const row of rows) {
+    if (row[0] === 'announcement' && row.length === 3) {
+      const notice = document.createElement('article');
+      notice.className = 'official-notice';
+      notice.dataset.level = ['warn','danger'].includes(row[1]) ? row[1] : 'info';
+      notice.append(configElement('strong','Anuncio oficial'),configElement('p',row[2] || 'Sin mensaje publicado.'));
+      officialNotices.append(notice);
+    } else if (row[0] === 'maintenance' && row.length === 2) {
+      const notice = document.createElement('article');
+      notice.className = 'official-notice';
+      notice.dataset.level = 'warn';
+      notice.append(configElement('strong','Mantenimiento anunciado'),configElement('p',row[1] || 'El servicio ha anunciado mantenimiento.'),configElement('small','Aviso informativo: esta vista no controla el lanzamiento.'));
+      officialNotices.append(notice);
+    } else if (row[0] === 'minimum' && row.length === 2) {
+      const notice = document.createElement('article');
+      notice.className = 'official-notice';
+      notice.dataset.level = 'info';
+      notice.append(configElement('strong','Versión mínima publicada: '+row[1]),configElement('small','El control de acceso sigue en el launcher estable.'));
+      officialNotices.append(notice);
+    } else if (row[0] === 'server' && row.length === 4) {
+      const card = document.createElement('article');
+      card.append(configElement('h3',row[1]),configElement('p',row[2]),configElement('small',row[3] ? 'Minecraft '+row[3] : 'Versión no indicada'));
+      officialServers.append(card);
+    }
+  }
+  officialNotices.hidden = !officialNotices.childElementCount;
+  if (!officialServers.childElementCount) officialServers.textContent = 'No hay recomendaciones habilitadas en esta copia.';
+  const source = rows.find(row => row[0] === 'source');
+  configStatus.textContent = source ? 'Firma Ed25519 verificada · '+(source[1] === 'remote' ? 'copia remota de esta sesión' : 'copia incluida')+' · '+source[2] : 'Origen no disponible.';
+}
+async function loadOfficialConfig() {
+  configRefresh.disabled = true;
+  try { renderOfficialConfig(await invoke('config_snapshot')); }
+  catch { configStatus.textContent = 'Configuración local no disponible o firma inválida.'; officialServers.textContent = 'Configuración oficial no disponible.'; }
+  finally { configRefresh.disabled = false; }
+}
+async function refreshOfficialConfig() {
+  if (configRefresh.disabled) return;
+  configRefresh.disabled = true;
+  const previous = configStatus.textContent;
+  configStatus.textContent = 'Verificando actualización…';
+  try { renderOfficialConfig(await invoke('config_refresh')); }
+  catch { configStatus.textContent = 'Actualización rechazada. '+previous; }
+  finally { configRefresh.disabled = false; }
+}
+configRefresh.addEventListener('click',() => void refreshOfficialConfig());
+const officialConfigReady = loadOfficialConfig();
+
 // Event snapshot: only the whitelisted public fields returned by Rust.
 const eventButtons = Array.from(document.querySelectorAll('[data-event-view]'));
 const eventContent = document.getElementById('events-content');
@@ -913,6 +974,12 @@ async function smoke() {
     serverFilter.value = 'no-existe'; renderServers();
     passed = passed && serverGrid.querySelectorAll('article').length === 0;
     servers = originalServers; serverFilter.value = ''; renderServers();
+    await officialConfigReady;
+    passed = passed && configStatus.textContent.includes('Ed25519 verificada') && !configRefresh.disabled;
+    renderOfficialConfig([['source','local','fixture'],['announcement','warn','<b>Aviso</b>'],['maintenance','Prueba'],['minimum','2.0.0'],['server','Nova','Descripción','1.21']]);
+    passed = passed && !officialNotices.hidden && officialNotices.children.length === 3 && officialNotices.querySelector('b') === null
+      && officialNotices.textContent.includes('<b>Aviso</b>') && officialServers.querySelectorAll('article').length === 1;
+    await loadOfficialConfig();
     await eventsReady;
     passed = passed && (await invoke('event_snapshot',{section:'last_remote'})).length === 0
       && !eventRefresh.hidden && !eventRefresh.disabled;
