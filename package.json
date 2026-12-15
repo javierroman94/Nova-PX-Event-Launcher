@@ -20,7 +20,9 @@
     "build:pexy3d": "node tools/pexy-3d/construir.js"
   },
   "dependencies": {
+    "checksum": "file:vendor/checksum",
     "electron-updater": "^6.3.9",
+    "lazy-val": "file:vendor/lazy-val",
     "minecraft-launcher-core": "^3.18.2",
     "msmc": "^5.0.5",
     "ws": "^8.23.0"
@@ -107,9 +109,11 @@
     "minecraft-launcher-core": {
       "adm-zip": "0.6.1",
       "request": "npm:@cypress/request@4.0.1",
-      "uuid": "11.1.1"
+      "uuid": "11.1.1",
+      "checksum": "$checksum"
     },
     "cross-spawn": "^7.1.2",
+    "lazy-val": "$lazy-val",
     "tar": "^8.1.3"
   }
 }

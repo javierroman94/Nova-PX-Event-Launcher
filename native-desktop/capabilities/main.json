@@ -1,0 +1,8 @@
+{
+  "identifier": "main-local",
+  "description": "Local preview without plugin permissions",
+  "windows": [
+    "main"
+  ],
+  "permissions": []
+}

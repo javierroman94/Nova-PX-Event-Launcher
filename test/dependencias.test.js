@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const http = require('http');
+const { createHash } = require('node:crypto');
 
 const atLeast = (v, w) => { for (let i = 0; i < 3; i++) if ((v[i] || 0) !== w[i]) return (v[i] || 0) > w[i]; return true; };
 const mclcDir = path.dirname(require.resolve('minecraft-launcher-core/package.json'));
@@ -19,6 +20,22 @@ assert.strictEqual(reqPkg.name, '@cypress/request', 'minecraft-launcher-core deb
 assert.ok(atLeast(reqPkg.version.split('.').map(Number), [3, 0, 0]), '@cypress/request >= 3 (corrige el SSRF CVE-2023-28155)');
 assert.ok(atLeast(fromMclc('adm-zip'), [0, 6, 1]), 'adm-zip >= 0.6.1 (GHSA-xcpc-8h2w-3j85 y otras)');
 assert.ok(atLeast(fromMclc('uuid'), [11, 1, 1]), 'uuid >= 11.1.1 (GHSA-w5hq-g745-h8pq)');
+assert.deepStrictEqual(fromMclc('checksum'), [1, 0, 0]);
+const lockedPackages = require('../package-lock.json').packages;
+for (const name of ['checksum', 'lazy-val']) {
+  assert.strictEqual(lockedPackages['node_modules/' + name].resolved, 'file:vendor/' + name);
+  assert.ok(fs.readFileSync(require.resolve(name + '/LICENSE'), 'utf8').includes('Nova PX'));
+}
+const { Lazy } = require('lazy-val');
+const lazy = new Lazy(() => false);
+assert.strictEqual(lazy.hasValue, false);
+assert.strictEqual(lazy.value, false);
+assert.strictEqual(lazy.hasValue, true);
+lazy.value = 'replacement';
+assert.strictEqual(lazy.value, 'replacement');
+const retry = new Lazy(() => { throw new Error('fixture'); });
+assert.throws(() => retry.value, /fixture/);
+assert.strictEqual(retry.hasValue, false);
 assert.ok(atLeast(fromReq('form-data'), [2, 5, 6]), 'form-data corregido dentro de request');
 assert.ok(atLeast(fromReq('qs'), [6, 15, 5]), 'qs >= 6.15.5 dentro de request');
 assert.ok(atLeast(fromReq('tough-cookie'), [4, 1, 3]), 'tough-cookie >= 4.1.3 dentro de request (GHSA-72xf-g2v4-qvf3)');
@@ -84,7 +101,12 @@ assert.ok(atLeast(fromReq('tough-cookie'), [4, 1, 3]), 'tough-cookie >= 4.1.3 de
   const h = new Handler({ options: { overrides: {}, timeout: 10000 }, emit: () => {} });
   const dlDir = fs.mkdtempSync(path.join(os.tmpdir(), 'deps-mclc-'));
   await h.downloadAsync(`${b2}/asset`, dlDir, 'asset.bin', false, 'test');
-  assert.ok(fs.readFileSync(path.join(dlDir, 'asset.bin')).equals(big), 'MCLC descarga igual con @cypress/request');
+  const downloaded = path.join(dlDir, 'asset.bin');
+  assert.ok(fs.readFileSync(downloaded).equals(big), 'MCLC descarga igual con @cypress/request');
+  const sha1 = createHash('sha1').update(big).digest('hex');
+  assert.strictEqual(await h.checkSum(sha1, downloaded), true);
+  assert.strictEqual(await h.checkSum('0'.repeat(40), downloaded), false);
+  assert.strictEqual(await h.checkSum(sha1, path.join(dlDir, 'missing.bin')), false);
   fs.rmSync(dlDir, { recursive: true, force: true });
   const auth = await require('minecraft-launcher-core').Authenticator.getAuth('Steve');
   assert.strictEqual(auth.uuid, 'e9df5bd1-28bb-31c6-8eb0-4ad41f47d874', 'mismo uuid offline que con uuid 8');

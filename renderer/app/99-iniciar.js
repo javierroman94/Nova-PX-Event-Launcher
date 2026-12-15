@@ -18,6 +18,73 @@
     window.api.systemInfo()
   ]);
 
+  if (cfg.experimentalHorizon === true) {
+    $('nav-horizon').hidden = false;
+    const button = $('horizon-open');
+    const status = $('horizon-status');
+    const cancel = $('horizon-cancel');
+    let active = false;
+    let stage = '';
+    let outcome = '';
+    window.api.onHorizonProgress(({ text, elapsedMs, stage: phase }) => {
+      if (!active) return;
+      stage = phase === 'client_started' && Number.isFinite(elapsedMs)
+        ? `${text} en ${(elapsedMs / 1000).toFixed(1)} s` : text;
+      if (phase === 'closed' || phase === 'cancelled') outcome = text;
+      if (phase === 'verify_inputs') {
+        cancel.hidden = false;
+        cancel.disabled = false;
+      }
+      if (phase === 'client_started') {
+        cancel.hidden = true;
+        cancel.disabled = true;
+      }
+    });
+    cancel.addEventListener('click', async () => {
+      cancel.disabled = true;
+      try {
+        if (await window.api.cancelHorizon()) stage = 'Cancelando Horizon de forma segura…';
+      } catch {
+        if (button.disabled) cancel.disabled = false;
+      }
+    });
+    button.addEventListener('click', async () => {
+      if (button.disabled) return;
+      button.disabled = true;
+      active = true;
+      outcome = '';
+      stage = 'Validación inicial y selección de archivos';
+      button.setAttribute('aria-busy', 'true');
+      const started = performance.now();
+      let elapsed = 0;
+      const showActivity = () => {
+        elapsed = Math.floor((performance.now() - started) / 1000);
+        const minutes = Math.floor(elapsed / 60);
+        const seconds = String(elapsed % 60).padStart(2, '0');
+        status.textContent = stage + ' · ' + minutes + ':' + seconds +
+          ' · La preparación inicial puede tardar. Si se abre el juego, este indicador seguirá activo hasta que termine.';
+      };
+      showActivity();
+      const activityTimer = setInterval(showActivity, 1000);
+      try {
+        await window.api.openPrivateHorizon();
+        // The IPC currently also resolves on cancellation or a handled native
+        // failure. Do not announce success without an explicit outcome.
+        status.textContent = outcome || 'Operación Horizon finalizada. Ya puedes volver a intentarlo.';
+      } catch {
+        status.textContent = 'No se pudo abrir Horizon experimental.';
+      } finally {
+        clearInterval(activityTimer);
+        active = false;
+        button.removeAttribute('aria-busy');
+        button.disabled = false;
+        cancel.hidden = true;
+        cancel.disabled = true;
+      }
+    });
+    moveIndicator();
+  }
+
   // "Nova PX - Event Launcher" se muestra en dos líneas: nombre y subtítulo.
   const [brandName, ...brandRest] = cfg.launcherName.split(' - ');
   $('brand-name').textContent = brandName;

@@ -206,6 +206,7 @@ function moveIndicator() {
 
 const PAGE_TITLES = {
   home: ['Inicio', 'Lo que estás jugando y las novedades'],
+  horizon: ['Horizon experimental', 'Instancia privada de Minecraft 26.3'],
   event: ['Evento actual', 'Lo que prepara Nova PX para ti'],
   events: ['Historial', 'Los eventos anteriores del equipo'],
   team: ['Equipo', 'Las personas que hacen posible cada evento'],
@@ -311,6 +312,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 function goTo(tab) {
+  if (tab === 'horizon' && $('nav-horizon').hidden) return;
   if (tab === 'settings') { openSettings(); return; }
   closeSettings();
   if (!navHist.skip && navHist.stack[navHist.i] !== tab) {

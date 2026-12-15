@@ -526,6 +526,11 @@ const START_HIDDEN_ARG = '--oculto';
 let quitting = false;
 app.on('before-quit', () => { quitting = true; });
 
+function isExperimentalHorizonEnabled() {
+  return !app.isPackaged && process.platform === 'win32' && process.arch === 'x64' &&
+    process.env.NOVA_NATIVE_DEV_HORIZON === '1';
+}
+
 function createWindow(opts = {}) {
   mainWindow = new BrowserWindow({
     show: opts.show !== false,
@@ -815,6 +820,80 @@ app.on('before-quit', () => rpc.stop());
 // que Electron esté listo; por eso el cambio vale desde la siguiente vez que se abre el launcher.
 try { if (readSettings().hwAccel === false) app.disableHardwareAcceleration(); } catch {}
 
+let horizonAbort = null;
+async function launchExperimentalHorizon() {
+  if (!mainWindow || mainWindow.isDestroyed() || launching) return;
+  launching = true; notifyMini();
+  try {
+    await freshPremium();
+    if (session?.mode !== 'premium') throw new Error('Inicia sesión con una cuenta Microsoft que tenga Minecraft Java.');
+    const activeSession = session;
+    await refreshRemote();
+    const blocked = remote.blockReason(remoteCfg, app.getVersion(), { admin: await adminEligible() });
+    if (blocked) throw new Error(blocked);
+    const confirmation = await dialog.showMessageBox(mainWindow, {
+      type: 'question', buttons: ['Cancelar', 'Continuar'], defaultId: 0, cancelId: 0,
+      title: 'Horizon experimental',
+      message: 'Prepara y abre una instancia privada de Horizon.',
+      detail: 'Elige el ZIP del Nightly fijado (22/11/2026), la copia local autorizada con el manifiesto histórico compatible de Minecraft 26.3 y el JAR oficial del servidor. La instancia de prueba se descarta al salir.'
+    });
+    if (confirmation.response !== 1) return;
+    const archive = await dialog.showOpenDialog(mainWindow, {
+      title: 'Archivo del cliente Horizon', properties: ['openFile'], filters: [{ name: 'Horizon', extensions: ['zip'] }]
+    });
+    if (archive.canceled) return;
+    const minecraft = await dialog.showOpenDialog(mainWindow, {
+      title: 'Copia local autorizada de Minecraft 26.3', properties: ['openDirectory']
+    });
+    if (minecraft.canceled) return;
+    const server = await dialog.showOpenDialog(mainWindow, {
+      title: 'JAR oficial del servidor', properties: ['openFile'], filters: [{ name: 'Minecraft Server', extensions: ['jar'] }]
+    });
+    if (server.canceled) return;
+    if (session !== activeSession) throw new Error('La sesión cambió mientras se elegían los archivos.');
+    const root = path.join(app.getPath('userData'), 'horizon-local');
+    fs.mkdirSync(root, { recursive: true });
+    send('game:status', { text: 'Preparando Horizon en una instancia privada…' });
+    horizonAbort = new AbortController();
+    const completed = await require('./lib/native-access').launchHorizon(
+      activeSession, archive.filePaths[0], minecraft.filePaths[0], server.filePaths[0], root,
+      { safeStorage, signal: horizonAbort.signal, onProgress: (progress) => {
+        if (progress.stage === 'client_started') horizonAbort = null;
+        send('horizon:progress', progress);
+      } }
+    );
+    const text = completed ? 'Horizon se cerró.' : 'Se canceló Horizon.';
+    send('horizon:progress', { text, stage: completed ? 'closed' : 'cancelled' });
+    send('game:status', { text });
+  } catch (error) {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      await dialog.showMessageBox(mainWindow, { type: 'error', title: 'Horizon experimental', message: error.message });
+    }
+  } finally {
+    horizonAbort = null;
+    launching = false; notifyMini();
+  }
+}
+
+function guardHorizonCaller(event, args) {
+  if (args.length || !isExperimentalHorizonEnabled() || !mainWindow ||
+      mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) {
+    throw new Error('Horizon experimental no está disponible.');
+  }
+}
+
+ipcMain.handle('horizon:open-private', (event, ...args) => {
+  guardHorizonCaller(event, args);
+  return launchExperimentalHorizon();
+});
+
+ipcMain.handle('horizon:cancel', (event, ...args) => {
+  guardHorizonCaller(event, args);
+  if (!horizonAbort) return false;
+  horizonAbort.abort();
+  return true;
+});
+
 app.whenReady().then(() => {
   if (!gotLock) return;
   applyDiscordSetting();
@@ -867,7 +946,8 @@ ipcMain.handle('config:get', () => ({
   launcherName: config.launcherName,
   defaultRamGb: config.defaultRamGb,
   remoteBase: (config.remoteBase || '').replace(/\/$/, ''),
-  version: app.getVersion()
+  version: app.getVersion(),
+  experimentalHorizon: isExperimentalHorizonEnabled()
 }));
 
 ipcMain.handle('update:state', () => updateState);
@@ -2505,6 +2585,17 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
       throw new Error(
         `El loader "${loaderType}" todavía no está soportado. Usa uno de: ${loaders.SUPPORTED_LOADERS.join(', ')}.`
       );
+    }
+
+    // Experimental preflight only: trusted local build, explicit developer opt-in.
+    // Never expose a token or executable selection to the renderer.
+    if (!app.isPackaged && process.env.NOVA_NATIVE_DEV_PREFLIGHT === '1'
+        && session && session.mode === 'premium' && loaderType === 'vanilla'
+        && manifest.minecraftVersion === '1.21.11') {
+      const activeSession = session;
+      send('game:status', { text: 'Verificando acceso Java con Nova Native…' });
+      await require('./lib/native-access').verifyNativeAccess(activeSession);
+      if (session !== activeSession) throw new Error('La sesión cambió durante la verificación.');
     }
 
     // Primero lo que puede fallar rápido: la contraseña (solo si falta instalar mods cifrados).

@@ -1,0 +1,126 @@
+/* global window, document */
+'use strict';
+const invoke = window.__TAURI__?.core?.invoke;
+const version = document.getElementById('version');
+const javaResult = document.getElementById('java-result');
+const profile = document.getElementById('profile');
+const profileResult = document.getElementById('profile-result');
+document.getElementById('java-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    if (!invoke) throw new Error('native unavailable');
+    const java = await invoke('java_required', { version: version.value.trim() });
+    javaResult.textContent = java ? 'Java requerido: ' + java : 'Versión no reconocida.';
+  } catch { javaResult.textContent = 'Núcleo nativo no disponible.'; }
+});
+profile.value = JSON.stringify({schema:1,name:'Nova PvP',minecraft:'1.21.11',loader:'fabric',mods:[]},null,2);
+document.getElementById('validate').addEventListener('click', async () => {
+  try {
+    if (!invoke) throw new Error('native unavailable');
+    const valid = await invoke('validate_profile', { json: profile.value });
+    profileResult.textContent = valid ? 'Perfil válido. No se instalaron archivos.' : 'Perfil inválido.';
+  } catch { profileResult.textContent = 'Núcleo nativo no disponible.'; }
+});
+
+const discoverButton = document.getElementById('discover-java');
+const installed = document.getElementById('java-installed');
+discoverButton.addEventListener('click', async () => {
+  discoverButton.disabled = true;
+  installed.textContent = 'Buscando instalaciones…';
+  try {
+    const versions = await invoke('java_discover');
+    installed.textContent = versions.length ? 'Versiones detectadas: ' + versions.join(', ') : 'No se encontraron instalaciones en las rutas conocidas.';
+  } catch { installed.textContent = 'No se pudo consultar Java.'; }
+  finally { discoverButton.disabled = false; }
+});
+const installButton = document.getElementById('install-java');
+const installResult = document.getElementById('java-install-result');
+async function installJava() {
+  installButton.disabled = true;
+  installResult.textContent = 'Descargando y verificando Java…';
+  try {
+    const major = Number(document.getElementById('java-major').value);
+    const result = await invoke('java_install', {major});
+    installResult.textContent = 'Java ' + result + ' instalado. Comprueba las versiones detectadas.';
+    return result;
+  } catch (error) {
+    installResult.textContent = typeof error === 'string' ? error : 'No se pudo instalar Java.';
+    return null;
+  } finally { installButton.disabled = false; }
+}
+let installationTask;
+installButton.addEventListener('click', () => { installationTask = installJava(); });
+const diagnoseButton = document.getElementById('diagnose');
+const diagnosticResult = document.getElementById('diagnostic-result');
+diagnoseButton.addEventListener('click', async () => {
+  diagnoseButton.disabled = true;
+  diagnosticResult.replaceChildren();
+  try {
+    const advice = await invoke('diagnose_local', {log:document.getElementById('diagnostic-log').value});
+    for (const message of advice) {
+      const item = document.createElement('li');
+      item.textContent = message;
+      diagnosticResult.append(item);
+    }
+  } catch { diagnosticResult.textContent = 'No se pudo analizar el registro. Comprueba su tamaño.'; }
+  finally { diagnoseButton.disabled = false; }
+});
+
+const engineSelect = document.getElementById('engine');
+const engineVersion = document.getElementById('engine-version');
+const engineLoader = document.getElementById('engine-loader');
+const engineResult = document.getElementById('engine-result');
+const checkEngineButton = document.getElementById('check-engine');
+engineSelect.addEventListener('change', () => {
+  engineVersion.value = engineSelect.value === 'horizon' ? '26.3' : '1.21.11';
+  engineLoader.value = engineSelect.value === 'horizon' ? 'vanilla' : 'fabric';
+  engineResult.textContent = '';
+});
+let engineTask;
+async function checkEngine() {
+  checkEngineButton.disabled = true;
+  try {
+    const result = await invoke('engine_status', {engine:engineSelect.value,version:engineVersion.value.trim(),loader:engineLoader.value});
+    engineResult.textContent = result.join(' — ');
+    return result;
+  } catch (error) {
+    engineResult.textContent = typeof error === 'string' ? error : 'No se pudo consultar el motor.';
+    return null;
+  } finally { checkEngineButton.disabled = false; }
+}
+checkEngineButton.addEventListener('click', () => { engineTask = checkEngine(); });
+
+async function smoke() {
+  if (!invoke || !await invoke('smoke_enabled')) return;
+  let passed = false;
+  try {
+    passed = await invoke('java_required', {version:'1.21.11'}) === 21
+      && await invoke('java_required', {version:'invalid'}) === null
+      && await invoke('validate_profile', {json:profile.value}) === true
+      && await invoke('validate_profile', {json:'{}'}) === false
+      && (await invoke('diagnose_local', {log:'OutOfMemoryError'})).length === 1
+      && Array.isArray(await invoke('java_discover'));
+    checkEngineButton.click();
+    passed = passed && (await engineTask)?.[0] === 'Java 21 requerido';
+    engineSelect.value = 'horizon';
+    engineSelect.dispatchEvent(new window.Event('change'));
+    checkEngineButton.click();
+    passed = passed && (await engineTask)?.[0].includes('Horizon v0.2.97') && engineResult.textContent.includes('aún no habilitadas');
+    try { await invoke('engine_status', {engine:'horizon',version:'1.8.9',loader:'fabric'}); passed = false; }
+    catch (error) { passed = passed && typeof error === 'string'; }
+    engineSelect.value = 'java';
+    engineSelect.dispatchEvent(new window.Event('change'));
+    try { await invoke('java_install', {major:0}); passed = false; }
+    catch (error) { passed = passed && error === 'Versión Java no admitida'; }
+    if (passed) {
+      document.getElementById('java-major').value = '21';
+      installButton.click();
+      passed = await installationTask === 21
+        && installResult.textContent.includes('Java 21 instalado')
+        && (await invoke('java_discover')).includes(21);
+    }
+  } finally {
+    await invoke('smoke_result', {passed});
+  }
+}
+smoke().catch(() => { profileResult.textContent = 'Error en comprobación de arranque.'; });
