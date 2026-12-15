@@ -274,7 +274,17 @@
 
   // Antes de perder lo pintado se pregunta con la confirmación del launcher (askConfirm), no con la de Windows.
   const sure = (text, ok) => (!dirty ? Promise.resolve(true) : (window.askConfirm ? window.askConfirm(text, ok, 'Seguir editando') : Promise.resolve(true)));
-  $e('se-from-current').addEventListener('click', async () => { if (await sure('¿Volver a la skin original? Se pierden los cambios.', 'Volver')) start(source && source.img); });
+  function setModel(isSlim) {
+    slim = !!isSlim;
+    const r = document.querySelector(`input[name="se-variant"][value="${slim ? 'slim' : 'classic'}"]`);
+    if (r) r.checked = true;
+  }
+  // Volver a la original también devuelve su modelo de brazos (clásico o slim), no solo los píxeles.
+  $e('se-from-current').addEventListener('click', async () => {
+    if (!(await sure('¿Volver a la skin original? Se pierden los cambios.', 'Volver'))) return;
+    setModel(source && source.slim);
+    start(source && source.img);
+  });
   $e('se-blank').addEventListener('click', async () => { if (await sure('¿Empezar con una skin en blanco? Se pierden los cambios.', 'Empezar')) start(null); });
   const leave = async () => { if (await sure('¿Salir sin usar los cambios?', 'Salir')) { dirty = false; close(); } };
   $e('se-cancel').addEventListener('click', leave);
@@ -305,9 +315,7 @@
     open(opts = {}) {
       source = { img: opts.image || null, slim: !!opts.slim };
       onDone = opts.onDone || null;
-      slim = !!opts.slim;
-      const r = document.querySelector(`input[name="se-variant"][value="${slim ? 'slim' : 'classic'}"]`);
-      if (r) r.checked = true;
+      setModel(opts.slim);
       if (!stage && window.SkinViewer) { try { stage = window.SkinViewer.create($e('se-3d'), { states: ['idle'], start: 0 }); } catch {} }
       if (!stage) $e('se-3d').hidden = true;
       setTool('pencil');

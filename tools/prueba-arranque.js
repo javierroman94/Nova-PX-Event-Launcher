@@ -354,6 +354,13 @@ try { ({ chromium } = require('playwright')); } catch {
   if (editado.derecho !== '255,0,0' || editado.izquierdo !== '255,0,0') errors.push('Editor de skins: el lápiz con espejo no pintó los dos brazos: ' + JSON.stringify(editado));
   if (await page.locator('#se-undo').isDisabled()) errors.push('Editor de skins: «Deshacer» no se activó al pintar.');
   await capture('nova-editor-skins');
+  // «Volver a la original» devuelve también el modelo de brazos con que se abrió (aquí, Default).
+  await page.locator('input[name="se-variant"][value="slim"]').check();
+  await page.locator('#se-from-current').click();
+  await page.locator('dialog.confirm-modal[open]').getByRole('button', { name: 'Volver' }).click().catch(() => {});
+  await page.waitForTimeout(200);
+  if (!(await page.locator('input[name="se-variant"][value="classic"]').isChecked())) errors.push('Editor de skins: «Volver a la original» no devolvió el modelo Default.');
+  await pintar(44, 20);
   // Con cambios sin usar, la ✕ pregunta antes de cerrar y «Seguir editando» deja el editor abierto.
   await page.locator('#se-x').click();
   await page.locator('dialog.confirm-modal[open]').waitFor({ timeout: 3000 }).catch(() => errors.push('Editor de skins: la ✕ cerró sin preguntar por los cambios.'));
