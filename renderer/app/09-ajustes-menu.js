@@ -48,6 +48,7 @@
       b.addEventListener('click', () => show(n));
       nav.append(b);
       items.push({ name: n, btn: b });
+      byName.get(n).dataset.sec = n;
       body.append(byName.get(n));
     });
   });
@@ -79,6 +80,8 @@
     new MutationObserver(sync).observe(adm, { attributes: true, attributeFilter: ['hidden'] });
     sync();
   }
+  // Otras partes de la interfaz pueden abrir una sección concreta (p. ej. el error del juego → Memoria y Java).
+  window.showSettingsSection = show;
   show('Mi cuenta');
 })();
 

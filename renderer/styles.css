@@ -467,6 +467,7 @@ button.ghost { background: none; }
 .alert-sounds { gap: 6px; }
 .alert-sounds .alert-row { flex-wrap: wrap; }
 .alert-sounds .alert-row select { min-width: 140px; }
+.crash-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 
 /* ---------- ventana de contraseña ---------- */
 .modal {

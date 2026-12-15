@@ -65,9 +65,9 @@ try {
 }
 
 // El canal valida el id y nunca recibe rutas del renderer.
-const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-assert.match(main, /\/\^\[a-z\]\{3,8\}-\(wide\|slim\)\$\/\.test\(id\)/);
-assert.match(main, /ipcMain\.handle\('skins:official:list'/);
+const skins = fs.readFileSync(path.join(__dirname, '..', 'lib', 'main', 'ipc-skins.js'), 'utf8');
+assert.match(skins, /\/\^\[a-z\]\{3,8\}-\(wide\|slim\)\$\/\.test\(id\)/);
+assert.match(skins, /ipcMain\.handle\('skins:official:list'/);
 // Las skins de Mojang no se copian al repositorio.
 const imgs = fs.readdirSync(path.join(__dirname, '..', 'renderer', 'images'));
 assert.ok(!imgs.some((f) => /^(steve|alex|ari|efe|kai|makena|noor|sunny|zuri)\.png$/i.test(f)));
