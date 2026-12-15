@@ -558,6 +558,11 @@ window.api.onFriendsEvent((evt) => {
   // Los avisos de amigos van en tarjeta (con botón para actuar); si no está, queda el aviso simple.
   const say = (title, text, label, run) => (window.pexyToast ? window.pexyToast({ nick: from, title, text, label, run }) : toast(`${title} ${text}`, 'info'));
   const toFriends = () => goTo('friends');
+  // Sonido de aviso (Ajustes → Notificaciones). «No molestar» y los amigos silenciados no suenan.
+  const dnd = fr.data && fr.data.me && fr.data.me.status === 'dnd';
+  const ding = (kind) => { if (!dnd && window.NovaSound && window.NovaSound.alert) window.NovaSound.alert(kind); };
+  if ((evt.t === 'msg' && !quiet && !chatting) || (evt.t === 'gmsg' && !quiet && !(window.chatGroupId && window.chatGroupId() === evt.id))) ding('message');
+  if (evt.t === 'presence' && evt.on && evt.nick && !isMuted(evt.nick)) ding('online');
   if (evt.t === 'msg' && !quiet && !chatting) say(from, 'te escribió', 'Responder', () => { goTo('friends'); const f = (fr.data && fr.data.friends || []).find((x) => x.nick === from) || { nick: from }; openChat(f); });
   if (evt.t === 'gmsg' && !quiet && !(window.chatGroupId && window.chatGroupId() === evt.id)) {
     const gr = (fr.data && fr.data.groups || []).find((x) => x.id === evt.id);
