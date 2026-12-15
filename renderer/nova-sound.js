@@ -220,8 +220,113 @@
   }, true);
   document.addEventListener('pointerdown', (e) => { if (on && themed() && !mutedWhilePlaying() && e.target.closest && e.target.closest(SMALL + ',' + BIG)) thud(); }, true);
 
+  /* ---------- Sonidos de aviso: descarga terminada, mensaje de un amigo y amigo conectado ----------
+     Tonos propios sintetizados aquí (ninguno viene de Mojang ni de otro programa), silencio o un audio
+     del jugador. El audio propio se recorta a 10 s, se pasa a mono y se guarda en este equipo (IndexedDB). */
+  const ALERT_KINDS = ['download', 'message', 'online'];
+  const ALERT_DEFAULT = { download: 'campana', message: 'burbuja', online: 'silencio' };
+  const AKEY = 'px.alert.sounds';
+  const CLIP_SECS = 10;
+  const CLIP_RATE = 22050;
+  const CLIP_MAX_BYTES = 15 * 1024 * 1024;
+  const tone = (a, type, freq, t, dur, gain, to) => {
+    const o = a.createOscillator(); const g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(out(a)); o.start(t); o.stop(t + dur + 0.03);
+  };
+  const TONES = {
+    campana: (a, t) => core.EVENTS.ok.forEach((f, i) => bell(a, f, t + i * 0.09, 0.55, 0.05)),
+    cristal: (a, t) => [1318.51, 1760, 2093].forEach((f, i) => bell(a, f, t + i * 0.07, 0.7, 0.03)),
+    burbuja: (a, t) => { tone(a, 'sine', 380, t, 0.12, 0.08, 900); tone(a, 'sine', 520, t + 0.1, 0.12, 0.06, 1200); },
+    arpa: (a, t) => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(a, 'triangle', f, t + i * 0.06, 0.5, 0.05)),
+    pop: (a, t) => tone(a, 'sine', 660, t, 0.09, 0.1, 220),
+    retro: (a, t) => [392, 523.25, 783.99].forEach((f, i) => tone(a, 'square', f, t + i * 0.08, 0.09, 0.025))
+  };
+  const ALERT_CHOICES = Object.keys(TONES).concat(['propio', 'silencio']);
+  function alertPrefs() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(AKEY) || '{}') || {}; } catch {}
+    const out2 = {};
+    ALERT_KINDS.forEach((k) => { out2[k] = ALERT_CHOICES.includes(saved[k]) ? saved[k] : ALERT_DEFAULT[k]; });
+    return out2;
+  }
+  function setAlertPref(kind, choice) {
+    if (!ALERT_KINDS.includes(kind) || !ALERT_CHOICES.includes(choice)) return;
+    const p = alertPrefs(); p[kind] = choice;
+    try { localStorage.setItem(AKEY, JSON.stringify(p)); } catch {}
+  }
+  function clipDb() {
+    return new Promise((resolve, reject) => {
+      const r = indexedDB.open('novapx-sonidos', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('clips');
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+  }
+  async function clipTx(mode, run) {
+    const db = await clipDb();
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction('clips', mode); const req = run(tx.objectStore('clips'));
+        tx.oncomplete = () => resolve(req && req.result); tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+  }
+  const clipGet = (kind) => clipTx('readonly', (st) => st.get(kind)).catch(() => null);
+  // Recorta a 10 s y mezcla a mono a 22 050 Hz.
+  async function saveClip(kind, file) {
+    if (!ALERT_KINDS.includes(kind)) throw new Error('Aviso desconocido.');
+    if (!file || !file.size) throw new Error('El archivo está vacío.');
+    if (file.size > CLIP_MAX_BYTES) throw new Error('El archivo pesa demasiado (máximo 15 MB).');
+    const a = audio(); if (!a) throw new Error('Este equipo no puede reproducir audio.');
+    let decoded;
+    try { decoded = await a.decodeAudioData(await file.arrayBuffer()); } catch { throw new Error('No se pudo leer ese audio. Prueba con un MP3, OGG o WAV.'); }
+    const secs = Math.min(CLIP_SECS, decoded.duration);
+    const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(secs * CLIP_RATE)), CLIP_RATE);
+    const src = off.createBufferSource(); src.buffer = decoded; src.connect(off.destination); src.start(0, 0, secs);
+    const samples = (await off.startRendering()).getChannelData(0).slice();
+    let peak = 0; for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
+    // Mismo nivel que los tonos incluidos (picos de 0,05 a 0,1): pico en 0,12 y sin subir más de 8 veces un audio casi mudo.
+    if (peak > 0) { const k = Math.min(8, 0.12 / peak); for (let i = 0; i < samples.length; i++) samples[i] *= k; }
+    const name = String(file.name || 'audio').replace(/[\u0000-\u001f]/g, '').slice(0, 60);
+    await clipTx('readwrite', (st) => st.put({ rate: CLIP_RATE, samples, secs, name }, kind));
+    return { name, secs };
+  }
+  const clipInfo = async (kind) => { const c = await clipGet(kind); return c ? { name: c.name, secs: c.secs } : null; };
+  const removeClip = (kind) => clipTx('readwrite', (st) => st.delete(kind)).catch(() => {});
+  const playing = {};
+  const lastAlert = {};
+  async function playAlert(kind, opts = {}) {
+    if (!ALERT_KINDS.includes(kind)) return;
+    if (!opts.test && mutedWhilePlaying()) return;
+    const now = Date.now();
+    if (!opts.test && now - (lastAlert[kind] || 0) < 800) return; // varios mensajes seguidos suenan una vez
+    lastAlert[kind] = now;
+    const choice = opts.choice || alertPrefs()[kind];
+    if (choice === 'silencio') return;
+    const a = audio(); if (!a) return;
+    if (choice === 'propio') {
+      const c = await clipGet(kind);
+      if (c && c.samples && c.samples.length) {
+        try { if (playing[kind]) playing[kind].stop(); } catch {}
+        const buf = a.createBuffer(1, c.samples.length, c.rate);
+        buf.copyToChannel(c.samples, 0);
+        const src = a.createBufferSource(); src.buffer = buf;
+        const g = a.createGain(); g.gain.value = 1;
+        src.connect(g).connect(out(a)); src.start();
+        playing[kind] = src;
+        return;
+      }
+    }
+    (TONES[choice] || TONES.campana)(a, a.currentTime);
+  }
+
   window.NovaSound = {
     event: playEvent,
+    alert: playAlert,
+    alerts: { kinds: ALERT_KINDS, choices: ALERT_CHOICES, prefs: alertPrefs, set: setAlertPref, saveClip, clipInfo, removeClip },
     get enabled() { return on; },
     set(v) { on = !!v; try { localStorage.setItem(KEY, String(on)); } catch {} },
     get volume() { return vol; },

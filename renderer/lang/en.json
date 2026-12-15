@@ -832,6 +832,26 @@
     "Pierna izquierda · lado izquierdo · capa exterior": "Left leg · left side · outer layer",
     "Pierna izquierda · espalda": "Left leg · back",
     "Pierna izquierda · espalda · capa exterior": "Left leg · back · outer layer",
+    "Sonidos de aviso": "Alert sounds",
+    "Descarga terminada": "Download finished",
+    "Mensaje de un amigo": "Message from a friend",
+    "Un amigo se conecta": "A friend comes online",
+    "Campana": "Bell",
+    "Cristal": "Crystal",
+    "Burbuja": "Bubble",
+    "Arpa": "Harp",
+    "Pop": "Pop",
+    "Mi sonido…": "My sound…",
+    "Sin sonido": "No sound",
+    "Probar": "Test",
+    "Elegir audio…": "Choose audio…",
+    "Elige un audio: se usan sus primeros 10 segundos.": "Choose an audio file: its first 10 seconds are used.",
+    "Preparando el audio…": "Preparing the audio…",
+    "Los tonos se crean en el launcher. Tu audio se guarda solo en este equipo. «Silenciar los sonidos del launcher mientras juego» también los calla.": "The tones are created by the launcher. Your audio is stored only on this computer. “Mute launcher sounds while I play” silences them too.",
+    "El archivo está vacío.": "The file is empty.",
+    "El archivo pesa demasiado (máximo 15 MB).": "The file is too large (15 MB max).",
+    "Este equipo no puede reproducir audio.": "This computer can’t play audio.",
+    "No se pudo leer ese audio. Prueba con un MP3, OGG o WAV.": "Couldn’t read that audio. Try an MP3, OGG or WAV.",
     "Ajustar la memoria": "Adjust memory",
     "Elegir Java": "Choose Java",
     "Reparar perfil": "Repair profile",
@@ -1341,6 +1361,7 @@
       "match": "^(.+) \\(Tú\\)$",
       "to": "$1 (You)"
     },
-    {"match": "^Usar el color (#[0-9a-fA-F]{6})$", "to": "Use the color $1"}
+    {"match": "^Usar el color (#[0-9a-fA-F]{6})$", "to": "Use the color $1"},
+    {"match": "^Listo: «(.+)» suena en «(.+)»\\.$", "to": "Done: “$1” now plays for “$2”."}
   ]
 }
