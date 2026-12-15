@@ -69,6 +69,8 @@ try { ({ chromium } = require('playwright')); } catch {
         ? { running: true, lines: ['[Server thread/INFO]: Starting Minecraft server 1.21.1', '[Server thread/INFO]: Preparing level «world»', '[Server thread/INFO]: Done (2.14s)! For help, type "help"'] }
         : { running: false, lines: [] };
       if (k === 'srvPropsGet') return async (id) => ({ 'server-port': id === 'redstone' ? 25580 : 25565 });
+      // El editor de skins manda su PNG y recibe la misma imagen como vista previa.
+      if (k === 'skinsEditorSet') return async (bytes) => { window.__skinEditada = bytes.length; let b = ''; for (const x of bytes) b += String.fromCharCode(x); return { dataUrl: 'data:image/png;base64,' + btoa(b) }; };
       if (String(k).startsWith('on')) return () => () => {};
       return async () => [];
     } });
@@ -366,6 +368,40 @@ try { ({ chromium } = require('playwright')); } catch {
   await capture('nova-sonidos-aviso');
   await fila.locator('select').selectOption('burbuja');
   await page.keyboard.press('Escape');
+  // Editor de skins: pinta un píxel de la cara, el espejo lo copia al otro brazo y la skin vuelve como vista previa.
+  await page.locator('.tab-btn[data-tab="skins"]').first().click();
+  await page.locator('#skin-edit').click();
+  await page.locator('#skin-editor[open]').waitFor({ timeout: 4000 });
+  const pintar = (x, y) => page.evaluate(([px, py]) => {
+    const map = document.getElementById('se-map'); const r = map.getBoundingClientRect();
+    const opts = { bubbles: true, pointerId: 1, clientX: r.left + (px + 0.5) * r.width / 64, clientY: r.top + (py + 0.5) * r.height / 64 };
+    map.dispatchEvent(new PointerEvent('pointerdown', opts)); map.dispatchEvent(new PointerEvent('pointerup', opts));
+  }, [x, y]);
+  await page.locator('#se-color').evaluate((i) => { i.value = '#ff0000'; });
+  await page.keyboard.press('m');
+  await pintar(44, 20); // brazo derecho, frente (clásico)
+  const editado = await page.evaluate(() => ({ derecho: window.NovaSkinEditor.pixel(44, 20).slice(0, 3).join(','), izquierdo: window.NovaSkinEditor.pixel(39, 52).slice(0, 3).join(',') }));
+  if (editado.derecho !== '255,0,0' || editado.izquierdo !== '255,0,0') errors.push('Editor de skins: el lápiz con espejo no pintó los dos brazos: ' + JSON.stringify(editado));
+  if (await page.locator('#se-undo').isDisabled()) errors.push('Editor de skins: «Deshacer» no se activó al pintar.');
+  await capture('nova-editor-skins');
+  // «Volver a la original» devuelve también el modelo de brazos con que se abrió (aquí, Default).
+  await page.locator('input[name="se-variant"][value="slim"]').check();
+  await page.locator('#se-from-current').click();
+  await page.locator('dialog.confirm-modal[open]').getByRole('button', { name: 'Volver' }).click().catch(() => {});
+  await page.waitForTimeout(200);
+  if (!(await page.locator('input[name="se-variant"][value="classic"]').isChecked())) errors.push('Editor de skins: «Volver a la original» no devolvió el modelo Default.');
+  await pintar(44, 20);
+  // Con cambios sin usar, la ✕ pregunta antes de cerrar y «Seguir editando» deja el editor abierto.
+  await page.locator('#se-x').click();
+  await page.locator('dialog.confirm-modal[open]').waitFor({ timeout: 3000 }).catch(() => errors.push('Editor de skins: la ✕ cerró sin preguntar por los cambios.'));
+  await page.locator('dialog.confirm-modal[open]').getByRole('button', { name: 'Seguir editando' }).click().catch(() => {});
+  if (!(await page.locator('#skin-editor[open]').count())) errors.push('Editor de skins: «Seguir editando» cerró el editor.');
+  await page.locator('#se-done').click();
+  await page.locator('#skin-editor[open]').waitFor({ state: 'detached', timeout: 4000 }).catch(() => {});
+  if (await page.locator('#skin-editor[open]').count()) errors.push('Editor de skins: «Usar esta skin» no cerró el editor.');
+  if (!(await page.evaluate(() => window.__skinEditada > 0))) errors.push('Editor de skins: no se envió el PNG.');
+  if (await page.locator('#skin-apply').isDisabled()) errors.push('Editor de skins: la skin editada no quedó lista para aplicar.');
+  await page.locator('.tab-btn[data-tab="home"]').first().click();
   const overlay = await browser.newPage({ viewport: { width: 260, height: 190 }, reducedMotion: 'reduce' });
   await overlay.addInitScript(() => {
     window.ov = { onUpdate: (update) => update({ text: 'Nova PX · Mensaje de prueba del juego' }) };

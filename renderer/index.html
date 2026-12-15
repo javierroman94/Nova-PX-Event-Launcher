@@ -1535,6 +1535,7 @@
               <small class="muted">Elige un PNG de 64x64 píxeles. Verás cómo queda antes de aplicarlo.</small>
               <div class="btn-row">
                 <button id="skin-pick" type="button">Elegir archivo…</button>
+                <button id="skin-edit" type="button" title="Pinta tu skin o cambia la que estás viendo">Editar…</button>
                 <button id="skin-save" type="button" disabled title="Guárdala para cambiarte con un clic más adelante">Guardar en mi lista</button>
                 <button id="skin-apply" class="primary" type="button" disabled>Aplicar skin</button>
               </div>
@@ -1912,6 +1913,39 @@
   <script src="nick-alias.js"></script>
   <script src="viewer3d.js"></script>
   <script src="skins.js"></script>
+  <!-- Editor de skins (skin-editor.js): plantilla de 64×64 a la izquierda y muñeco 3D en vivo a la derecha. -->
+  <dialog id="skin-editor" class="event-modal skin-editor" aria-labelledby="se-title">
+    <div class="se-head"><h3 id="se-title">Editor de skins</h3><span id="se-where" class="muted" aria-live="polite"></span><button type="button" id="se-x" class="modal-x" aria-label="Cerrar">✕</button></div>
+    <div class="se-body">
+      <div class="se-tools" role="toolbar" aria-label="Herramientas del editor">
+        <button type="button" data-se-tool="pencil" aria-pressed="true" title="Lápiz (B)">✏️ Lápiz</button>
+        <button type="button" data-se-tool="eraser" aria-pressed="false" title="Borrador, solo capa exterior (E)">🧽 Borrador</button>
+        <button type="button" data-se-tool="fill" aria-pressed="false" title="Rellena sin salirse de la cara (G)">🪣 Cubeta</button>
+        <button type="button" data-se-tool="picker" aria-pressed="false" title="Toma un color de la skin (I)">💧 Cuentagotas</button>
+        <button type="button" id="se-mirror" aria-pressed="false" title="Lo que pintas en un lado se copia al otro (M)">⇋ Espejo</button>
+        <div class="se-row"><button type="button" id="se-undo" disabled title="Deshacer (Ctrl+Z)">↶</button><button type="button" id="se-redo" disabled title="Rehacer (Ctrl+Y)">↷</button></div>
+        <label class="se-color">Color <input id="se-color" type="color" value="#3a7bd5" /></label>
+        <div id="se-recent" class="se-recent" aria-label="Colores recientes"></div>
+        <label class="check"><input id="se-over" type="checkbox" checked /> Capa exterior</label>
+        <div class="radio-row" role="radiogroup" aria-label="Modelo de brazos">
+          <label><input type="radio" name="se-variant" value="classic" checked /> Default</label>
+          <label><input type="radio" name="se-variant" value="slim" /> Slim</label>
+        </div>
+      </div>
+      <canvas id="se-map" class="se-map" width="512" height="512" tabindex="0" aria-label="Plantilla de la skin: haz clic para pintar"></canvas>
+      <canvas id="se-3d" class="se-3d" width="240" height="340" aria-label="Vista 3D de la skin"></canvas>
+    </div>
+    <div class="se-foot">
+      <button type="button" id="se-from-current">Volver a la original</button>
+      <button type="button" id="se-blank">En blanco</button>
+      <span class="se-spacer"></span>
+      <button type="button" id="se-export">Exportar PNG…</button>
+      <button type="button" id="se-cancel">Cancelar</button>
+      <button type="button" id="se-done" class="primary">Usar esta skin</button>
+    </div>
+  </dialog>
+  <script src="skin-uv.js"></script>
+  <script src="skin-editor.js"></script>
   <!-- Asistente de primer uso -->
     <dialog id="chat-modal" class="chat-dialog" aria-label="Chat con un amigo">
     <div class="chat-head"><span id="chat-face" class="chat-face"></span><div class="chat-who"><b id="chat-name" class="pii"></b><small id="chat-status" class="muted"></small></div><button type="button" id="chat-group-menu" class="ghost chat-x" aria-label="Opciones del grupo" title="Miembros y opciones del grupo" hidden>⋯</button><button type="button" id="chat-close" class="ghost chat-x" aria-label="Cerrar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>

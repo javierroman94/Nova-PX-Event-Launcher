@@ -114,7 +114,9 @@
     l.over.forEach((p) => drawPart(ctx, img, p, legacy, true));
   }
 
+  let shown = null; // la skin que se ve ahora (vista previa o la actual), para abrirla en el editor
   function drawBoth(img, slim) {
+    shown = img ? { img, slim: !!slim } : null;
     if (stage) stage.setSkin(img, slim);
     drawSkin(g('skin-front'), img, slim, false);
     drawSkin(g('skin-back'), img, slim, true);
@@ -367,6 +369,29 @@
     } catch (err) {
       failure(err);
     }
+  });
+
+  // Editor de skins: abre la que se está viendo; al terminar queda como vista previa y se aplica o se guarda
+  // con los botones de siempre (así sirve igual para cuentas premium y no premium).
+  g('skin-edit').addEventListener('click', () => {
+    if (!window.NovaSkinEditor) return;
+    msg('');
+    const slimNow = document.querySelector('input[name="skin-variant"]:checked').value === 'slim';
+    window.NovaSkinEditor.open({
+      image: shown ? shown.img : null,
+      slim: shown ? shown.slim : slimNow,
+      onDone: async (bytes, slim) => {
+        const r = await window.api.skinsEditorSet(bytes);
+        pickedImage = await loadImage(r.dataUrl);
+        const radio = document.querySelector(`input[name="skin-variant"][value="${slim ? 'slim' : 'classic'}"]`);
+        if (radio) radio.checked = true;
+        drawBoth(pickedImage, slim);
+        g('skin-name').textContent = 'Vista previa: skin editada';
+        g('skin-apply').disabled = false;
+        g('skin-save').disabled = false;
+        msg('Lista. Pulsa «Aplicar skin» para usarla o «Guardar en mi lista».');
+      }
+    });
   });
 
   document.querySelectorAll('input[name="skin-variant"]').forEach((r) =>

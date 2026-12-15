@@ -83,6 +83,8 @@ contextBridge.exposeInMainWorld('api', {
   skinsPick: () => ipcRenderer.invoke('skins:pick'),
   skinsOfficialList: () => ipcRenderer.invoke('skins:official:list'),
   skinsOfficialPick: (id) => ipcRenderer.invoke('skins:official:pick', id),
+  skinsEditorSet: (bytes) => ipcRenderer.invoke('skins:editor:set', bytes instanceof Uint8Array && bytes.length <= 200 * 1024 ? bytes : null),
+  skinsEditorExport: (bytes) => ipcRenderer.invoke('skins:editor:export', bytes instanceof Uint8Array && bytes.length <= 200 * 1024 ? bytes : null),
   skinsSavedList: () => ipcRenderer.invoke('skins:saved:list'),
   skinsSavedAdd: (o) => ipcRenderer.invoke('skins:saved:add', o),
   skinsSavedRename: (id, name) => ipcRenderer.invoke('skins:saved:rename', id, name),
