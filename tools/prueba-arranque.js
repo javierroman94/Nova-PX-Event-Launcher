@@ -27,7 +27,7 @@ try { ({ chromium } = require('playwright')); } catch {
       getSettings: { intro: false, welcomed: true, onboarded: true, theme: 'nova', season: 'off' },
       modpackInstalled: [
         { id: 'cumbres', title: 'Cumbres de obsidiana', mcVersion: '1.21.1', lastPlayedAt: new Date().toISOString(), loader: { type: 'fabric' }, provider: 'custom', preset: 'nova' },
-        { id: 'survival', title: 'Supervivencia clásica', mcVersion: '1.20.1', provider: 'imported', loader: { type: 'forge' } },
+        { id: 'survival', title: 'Supervivencia clásica', mcVersion: '1.20.1', provider: 'imported', loader: { type: 'forge' }, settings: { ramGb: 6 } },
         { id: 'construccion', title: 'Taller de construcción', mcVersion: '26.2', provider: 'copy', loader: { type: 'vanilla' } }
       ],
       modpackProviders: { modrinth: true, curseforge: true, ftb: true },
@@ -304,6 +304,38 @@ try { ({ chromium } = require('playwright')); } catch {
   // Pexy está desactivado desde la 1.2.1: no debe quedar ni su botón ni su ventana ni su globo.
   const pexy = await page.evaluate(() => ['#pet-chip', '#pet-bubble', '#pet-hit', 'dialog.pl-care', '#fun-pet'].filter((q) => document.querySelector(q)).concat(window.NovaMascot ? ['NovaMascot'] : []));
   if (pexy.length) errors.push('Quedan restos de Pexy: ' + pexy.join(', ') + '.');
+  // Al cerrarse el juego con error, cada causa trae su botón para arreglarla.
+  const botonesCrash = async (lista, target) => {
+    await page.evaluate(([l, t]) => window.showCrash(l, t), [lista, target]);
+    return page.locator('#crash .crash-actions button').allTextContents();
+  };
+  const crashPack = await botonesCrash([
+    { id: 'memory', title: 'Minecraft se quedó sin memoria', advice: 'Sube la memoria.' },
+    { id: 'mod-conflict', title: 'Estos mods no son compatibles entre sí', advice: 'Quita uno.' }
+  ], { pack: true, packId: 'cumbres' });
+  if (crashPack.join('|') !== 'Ajustar la memoria|Abrir carpeta del perfil|Ver consola') errors.push('Botones del error en un perfil: ' + crashPack.join(', '));
+  const crashEvento = await botonesCrash([{ id: 'corrupt-file', title: 'Un archivo del juego está dañado', advice: 'Repara.' }], { pack: false, packId: '' });
+  if (crashEvento.join('|') !== 'Reparar instalación|Ver consola') errors.push('Botones del error en el evento: ' + crashEvento.join(', '));
+  const crashProtegido = await botonesCrash([{ id: 'protected', title: 'El juego se cerró con un error', advice: 'Avisa.' }], { pack: false, packId: '' });
+  // Un perfil que no se pudo identificar (p. ej. tras reabrir la ventana) no ofrece arreglos del evento.
+  const crashSinId = await botonesCrash([{ id: 'network', title: 'Falló una descarga o la conexión', advice: 'Reintenta.' }], { pack: true, packId: '' });
+  if (crashSinId.join('|') !== 'Ver consola') errors.push('Un perfil sin identificar no debe ofrecer arreglos: ' + crashSinId.join(', '));
+  if (crashProtegido.join('|') !== 'Ver consola') errors.push('Un evento protegido no debe ofrecer arreglos: ' + crashProtegido.join(', '));
+  // Un perfil con su propia RAM se arregla en sus ajustes, no en los globales.
+  await botonesCrash([{ id: 'heap', title: 'No se pudo reservar la memoria pedida', advice: 'Bájala.' }], { pack: true, packId: 'survival' });
+  await page.locator('#crash').getByRole('button', { name: 'Ajustar la memoria' }).click();
+  await page.locator('#ps-modal[open]').waitFor({ timeout: 3000 }).catch(() => {});
+  if (await page.evaluate(() => document.activeElement && document.activeElement.id) !== 'ps-ram-range') errors.push('Con RAM propia del perfil, «Ajustar la memoria» debe abrir la RAM del perfil.');
+  await page.keyboard.press('Escape');
+  await page.locator('.tab-btn[data-tab="home"]').click();
+  await botonesCrash([{ id: 'heap', title: 'No se pudo reservar la memoria pedida', advice: 'Bájala.' }], { pack: true, packId: 'cumbres' });
+  await capture('nova-error-con-arreglo');
+  await page.locator('#crash').getByRole('button', { name: 'Ajustar la memoria' }).click();
+  if (await page.evaluate(() => document.activeElement && document.activeElement.id) !== 'ram') errors.push('«Ajustar la memoria» no lleva al control de RAM.');
+  await page.evaluate(() => window.showCrash(null));
+  await page.keyboard.press('Escape');
+  await page.locator('#page-settings.open').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
+  if (await page.locator('#page-settings.open').count()) errors.push('Ajustes no se cerró con Escape.');
   const overlay = await browser.newPage({ viewport: { width: 260, height: 190 }, reducedMotion: 'reduce' });
   await overlay.addInitScript(() => {
     window.ov = { onUpdate: (update) => update({ text: 'Nova PX · Mensaje de prueba del juego' }) };
