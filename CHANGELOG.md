@@ -2,6 +2,14 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.16
+- Editor de skins: en Skins → «Editar…» pintas sobre la plantilla y el muñeco 3D cambia al instante. Trae lápiz, borrador, cubeta, cuentagotas, espejo, deshacer, colores recientes y modelo Default o Slim, y la skin se aplica, se guarda en tu lista o se exporta como PNG.
+- Cuando el juego se cierra con error, cada causa trae su botón para arreglarla: ajustar la memoria (la del perfil si tiene la suya), elegir Java, reparar el perfil o la instalación, abrir la carpeta del perfil o volver a intentar.
+- Sonidos de aviso en Ajustes → Notificaciones: elige el sonido de una descarga terminada, un mensaje de un amigo y un amigo que se conecta. Hay seis tonos propios, «Sin sonido» o tu propio audio (se usan sus primeros 10 segundos). El aviso de Windows ya no suena dos veces.
+- Ajustes recomienda la RAM según tu equipo y el selector de versiones muestra mejores portadas.
+- Los botones de minimizar, maximizar y cerrar toman el color del tema, Cuenta ya no muestra el panel del banner cuando tienes sesión, y un nick sin skin se ve con Steve.
+- Por dentro: el código principal se ordenó en módulos (administrador, servidores, modpacks, instancias y skins) sin cambiar lo que hace, y el README explica la estructura y cómo se publica.
+
 ## 1.2.15
 - Rediseño del launcher: el menú lateral se ordena en Jugar, Tú y tus amigos, «Más» y Sistema, y el inicio de sesión ocupa toda la ventana con el banner de Nova PX.
 - Ya no está la barra de abajo con las teclas 1-9: el avance de las descargas y de «Preparando…» se ve en el botón de descargas de arriba.
