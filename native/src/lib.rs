@@ -13,6 +13,7 @@ pub mod runtime;
 pub mod diagnostics;
 pub mod providers;
 pub mod server_status;
+pub mod host_client;
 pub mod events;
 pub mod remote_config;
 pub mod oauth_pkce;
