@@ -32,7 +32,7 @@ function showPage(hash = window.location.hash) {
   document.getElementById('page-title').textContent = current?.dataset.title || current?.textContent.trim() || 'Inicio';
   return page;
 }
-const sectionNames = {home:'Inicio',engines:'Motores y versiones',profiles:'Perfiles',mission:'Mission Control',servers:'Servidores',events:'Eventos',account:'Mi cuenta',modpacks:'Modpacks',downloads:'Descargas',runtime:'Java',diagnostics:'Diagnóstico',settings:'Configuración'};
+const sectionNames = {home:'Inicio',engines:'Motores y versiones',profiles:'Perfiles',mission:'Mission Control',servers:'Servidores',host:'Nova Host',events:'Eventos',account:'Mi cuenta',modpacks:'Modpacks',downloads:'Descargas',runtime:'Java',diagnostics:'Diagnóstico',settings:'Configuración'};
 for (const link of navigation) link.dataset.title = sectionNames[link.hash.slice(1)];
 showPage();
 const searchDialog = document.getElementById('search-dialog');
@@ -896,6 +896,65 @@ async function loadSystemInfo() {
 }
 void loadSystemInfo();
 
+// Manual, local-only administration; no token, URL or raw IPC errors cross the UI.
+const hostRefresh = document.getElementById('host-refresh');
+const hostButtons = [...document.querySelectorAll('[data-host-action]')];
+const hostResult = document.getElementById('host-result');
+let hostState = null, hostBusy = false;
+function validHostRows(rows) {
+  return Array.isArray(rows) && rows.length === 8 && rows.every(v=>typeof v==='string')
+    && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/.test(rows[0])
+    && ['true','false'].includes(rows[1]) && ['true','false'].includes(rows[4])
+    && (rows[1] === 'true' ? /^[1-9][0-9]{0,9}$/.test(rows[2]) : rows[2] === '')
+    && (rows[3] === '' || /^-?[0-9]+$/.test(rows[3])) && rows[7].length <= 393216;
+}
+function hostControls() {
+  hostRefresh.disabled = hostBusy || !invoke;
+  for (const button of hostButtons) {
+    const action = button.dataset.hostAction;
+    button.disabled = hostBusy || !hostState || hostState.locked
+      || (action === 'start' ? hostState.running : !hostState.running);
+  }
+}
+function renderHost(rows) {
+  if (!validHostRows(rows)) throw new Error('Respuesta de servidor inválida');
+  hostState = {name:rows[0],running:rows[1]==='true',locked:rows[4]==='true'};
+  document.getElementById('host-instance').textContent = rows[0];
+  document.getElementById('host-state').textContent = hostState.locked ? 'Bloqueo externo: requiere revisión' :
+    hostState.running ? 'En ejecución · PID ' + rows[2] : 'Detenido' + (rows[3] ? ' · salida ' + rows[3] : '');
+  document.getElementById('host-memory').textContent = rows[5];
+  document.getElementById('host-cpu').textContent = rows[6];
+  document.getElementById('host-logs').textContent = rows[7] || 'Sin registros';
+  hostControls();
+}
+function resetHost() {
+  hostState = null;
+  document.getElementById('host-instance').textContent = 'Sin conexión';
+  document.getElementById('host-state').textContent = 'Estado no confirmado';
+  document.getElementById('host-memory').textContent = '—';
+  document.getElementById('host-cpu').textContent = '—';
+  document.getElementById('host-logs').textContent = 'Sin datos';
+  hostControls();
+}
+async function runHost(action) {
+  if (!invoke || hostBusy) return;
+  const instance = hostState?.name;
+  if (action && (!hostState || hostState.locked || (action==='start' ? hostState.running : !hostState.running))) return;
+  if (action && !window.confirm('¿Confirmar ' + ({start:'encendido',stop:'apagado',restart:'reinicio'})[action] + ' de ' + instance + '?')) return;
+  hostBusy = true; hostControls(); hostResult.textContent = 'Consultando servicio local…';
+  try {
+    const rows = action ? await invoke('host_action',{action,instance,confirmed:true}) : await invoke('host_snapshot');
+    renderHost(rows);
+    hostResult.textContent = 'Estado confirmado por Nova Server.';
+  } catch {
+    resetHost();
+    hostResult.textContent = 'No se pudo confirmar la operación. Revisa el servicio local y su configuración; actualiza antes de reintentar.';
+  } finally { hostBusy=false; hostControls(); }
+}
+hostRefresh.addEventListener('click',()=>runHost());
+for (const button of hostButtons) button.addEventListener('click',()=>runHost(button.dataset.hostAction));
+hostControls();
+
 async function smoke() {
   if (!invoke || !await invoke('smoke_enabled')) return;
   let passed = false;
@@ -1011,6 +1070,15 @@ async function smoke() {
     passed = passed && searchResults.childElementCount === 1 && searchResults.textContent === 'Mi cuenta';
     searchInput.value = ''; renderSearch();
     const originalPage = window.location.hash;
+    passed = passed && showPage('#host').id === 'host' && hostButtons.every(b=>b.disabled);
+    renderHost(['fixture','true','12','','false','32 MiB','1.0 s','<b>Texto literal</b>']);
+    passed = passed && hostButtons[0].disabled && !hostButtons[1].disabled && !hostButtons[2].disabled
+      && document.getElementById('host-logs').querySelector('b') === null;
+    renderHost(['fixture','false','','0','true','—','—','']);
+    passed = passed && hostButtons.every(b=>b.disabled) && !validHostRows(['invalid']);
+    resetHost();
+    try { await invoke('host_action',{action:'start',instance:'fixture',confirmed:false}); passed=false; } catch(error) { passed=passed && typeof error==='string'; }
+
     passed = passed && showPage('#account').id === 'account'
       && document.querySelector('.account-shortcut').getAttribute('aria-current') === 'location'
       && document.getElementById('page-title').textContent === 'Mi cuenta';
