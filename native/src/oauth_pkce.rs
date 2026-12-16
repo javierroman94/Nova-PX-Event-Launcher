@@ -96,19 +96,28 @@ impl MicrosoftTokens {
         Ok(&self.access)
     }
     pub(crate) fn can_refresh(&self)->bool{self.refresh.is_some()}
+    pub(crate) fn refresh_binding(&self)->Option<(&str,&str)>{
+        self.refresh.as_deref().map(|refresh|(self.client_id.as_str(),refresh))
+    }
     /// Renew using the same registered public client. Consumes the old token set.
     /// No retries or logging; failure requires a new interactive sign-in.
     pub(crate) fn renew(self)->io::Result<Self>{
         let Self{access,refresh,client_id,..}=self;
         drop(access);
         let refresh=refresh.ok_or_else(||io::Error::other("Microsoft sign-in required"))?;
+        Self::renew_grant(&client_id,refresh)
+    }
+    /// Used only after an explicitly approved native vault restore.
+    pub(crate) fn renew_grant(client_id:&str,refresh:String)->io::Result<Self>{
+        if !client_id_valid(client_id)||refresh.is_empty()||refresh.len()>32768||
+            !refresh.bytes().all(|b|b.is_ascii_graphic()){return Err(invalid());}
         let client=token_client()?;
         let started=Instant::now();
         let response=client.post(TOKEN_ENDPOINT)
-            .form(&refresh_form(&client_id,&refresh))
+            .form(&refresh_form(client_id,&refresh))
             .send().map_err(|_|io::Error::other("Microsoft renewal failed"))?;
         let bytes=read_token_response(response)?;
-        parse_refresh_response(&bytes,&client_id,started,refresh)
+        parse_refresh_response(&bytes,client_id,started,refresh)
     }
     #[cfg(test)]
     pub(crate) fn fixture(refresh:bool)->Self{

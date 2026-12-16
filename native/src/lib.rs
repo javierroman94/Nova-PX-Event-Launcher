@@ -19,6 +19,7 @@ pub mod remote_config;
 pub mod oauth_pkce;
 pub mod minecraft_auth;
 pub mod account_session;
+pub mod credential_vault;
 pub mod adoptium;
 pub mod archive;
 pub mod engine;
