@@ -896,11 +896,31 @@ async function loadSystemInfo() {
 }
 void loadSystemInfo();
 
-// Manual, local-only administration; no token, URL or raw IPC errors cross the UI.
+// Local administration; automatic reads are opt-in. No token, URL or raw IPC errors cross the UI.
 const hostRefresh = document.getElementById('host-refresh');
 const hostButtons = [...document.querySelectorAll('[data-host-action]')];
 const hostResult = document.getElementById('host-result');
+const hostMonitor = document.getElementById('host-monitor');
+const hostUpdated = document.getElementById('host-updated');
+const hostPage = document.getElementById('host');
+const HOST_POLL_MS = 10000;
 let hostState = null, hostBusy = false;
+let hostTimer = null;
+function hostCanPoll() {
+  return !!invoke && !!hostState && hostMonitor.checked && !hostPage.hidden && !document.hidden && !hostBusy;
+}
+function stopHostTimer() {
+  if (hostTimer !== null) window.clearTimeout(hostTimer);
+  hostTimer = null;
+}
+function scheduleHostPoll() {
+  stopHostTimer();
+  if (!hostCanPoll()) return;
+  hostTimer = window.setTimeout(() => {
+    hostTimer = null;
+    if (hostCanPoll()) void runHost(undefined, true);
+  }, HOST_POLL_MS);
+}
 function validHostRows(rows) {
   return Array.isArray(rows) && rows.length === 8 && rows.every(v=>typeof v==='string')
     && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/.test(rows[0])
@@ -910,6 +930,7 @@ function validHostRows(rows) {
 }
 function hostControls() {
   hostRefresh.disabled = hostBusy || !invoke;
+  hostMonitor.disabled = !invoke || !hostState;
   for (const button of hostButtons) {
     const action = button.dataset.hostAction;
     button.disabled = hostBusy || !hostState || hostState.locked
@@ -925,9 +946,13 @@ function renderHost(rows) {
   document.getElementById('host-memory').textContent = rows[5];
   document.getElementById('host-cpu').textContent = rows[6];
   document.getElementById('host-logs').textContent = rows[7] || 'Sin registros';
+  hostUpdated.textContent = 'Última consulta confirmada: ' + new Date().toLocaleTimeString('es');
   hostControls();
 }
 function resetHost() {
+  stopHostTimer();
+  hostMonitor.checked = false;
+  hostUpdated.textContent = 'Sin consulta confirmada';
   hostState = null;
   document.getElementById('host-instance').textContent = 'Sin conexión';
   document.getElementById('host-state').textContent = 'Estado no confirmado';
@@ -936,23 +961,30 @@ function resetHost() {
   document.getElementById('host-logs').textContent = 'Sin datos';
   hostControls();
 }
-async function runHost(action) {
-  if (!invoke || hostBusy) return;
+async function runHost(action, automatic = false) {
+  if (!invoke || hostBusy || (automatic && (action || !hostCanPoll()))) return;
   const instance = hostState?.name;
   if (action && (!hostState || hostState.locked || (action==='start' ? hostState.running : !hostState.running))) return;
   if (action && !window.confirm('¿Confirmar ' + ({start:'encendido',stop:'apagado',restart:'reinicio'})[action] + ' de ' + instance + '?')) return;
-  hostBusy = true; hostControls(); hostResult.textContent = 'Consultando servicio local…';
+  stopHostTimer();
+  hostBusy = true; hostControls();
+  if (!automatic) hostResult.textContent = 'Consultando servicio local…';
   try {
     const rows = action ? await invoke('host_action',{action,instance,confirmed:true}) : await invoke('host_snapshot');
     renderHost(rows);
-    hostResult.textContent = 'Estado confirmado por Nova Server.';
+    if (!automatic) hostResult.textContent = 'Estado confirmado por Nova Server.';
   } catch {
     resetHost();
-    hostResult.textContent = 'No se pudo confirmar la operación. Revisa el servicio local y su configuración; actualiza antes de reintentar.';
-  } finally { hostBusy=false; hostControls(); }
+    hostResult.textContent = 'No se pudo confirmar el estado. Monitoreo detenido; revisa la conexión y actualiza antes de reintentar.';
+  } finally { hostBusy=false; hostControls(); scheduleHostPoll(); }
 }
 hostRefresh.addEventListener('click',()=>runHost());
 for (const button of hostButtons) button.addEventListener('click',()=>runHost(button.dataset.hostAction));
+hostMonitor.addEventListener('change',scheduleHostPoll);
+document.addEventListener('visibilitychange',scheduleHostPoll);
+window.addEventListener('hashchange',scheduleHostPoll);
+window.addEventListener('pagehide',stopHostTimer);
+hostMonitor.checked = false;
 hostControls();
 
 async function smoke() {
@@ -1070,13 +1102,24 @@ async function smoke() {
     passed = passed && searchResults.childElementCount === 1 && searchResults.textContent === 'Mi cuenta';
     searchInput.value = ''; renderSearch();
     const originalPage = window.location.hash;
-    passed = passed && showPage('#host').id === 'host' && hostButtons.every(b=>b.disabled);
+    passed = passed && showPage('#host').id === 'host' && hostButtons.every(b=>b.disabled)
+      && hostMonitor.disabled && !hostMonitor.checked && !hostCanPoll();
     renderHost(['fixture','true','12','','false','32 MiB','1.0 s','<b>Texto literal</b>']);
     passed = passed && hostButtons[0].disabled && !hostButtons[1].disabled && !hostButtons[2].disabled
-      && document.getElementById('host-logs').querySelector('b') === null;
+      && document.getElementById('host-logs').querySelector('b') === null
+      && !hostMonitor.disabled && hostUpdated.textContent.includes('Última consulta confirmada');
+    hostMonitor.checked = true;
+    passed = passed && hostCanPoll() === !document.hidden;
+    scheduleHostPoll();
+    passed = passed && (hostTimer !== null) === !document.hidden;
+    showPage('#home'); scheduleHostPoll();
+    passed = passed && hostTimer === null && !hostCanPoll();
+    showPage('#host');
+    hostMonitor.checked = false; scheduleHostPoll();
     renderHost(['fixture','false','','0','true','—','—','']);
     passed = passed && hostButtons.every(b=>b.disabled) && !validHostRows(['invalid']);
     resetHost();
+    passed = passed && hostMonitor.disabled && !hostMonitor.checked && hostTimer === null;
     try { await invoke('host_action',{action:'start',instance:'fixture',confirmed:false}); passed=false; } catch(error) { passed=passed && typeof error==='string'; }
 
     passed = passed && showPage('#account').id === 'account'
