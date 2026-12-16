@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use tauri::Manager;
+mod modpacks;
+mod accounts;
 
 #[tauri::command]
 fn java_required(version: String) -> Option<u8> {
@@ -48,6 +50,12 @@ async fn java_install(app:tauri::AppHandle,major:u8)->Result<u8,&'static str> {
         })
     }).await.map_err(|_|"Instalación interrumpida")?
 }
+// Coarse hardware information only; no hostnames, paths or identifiers.
+#[tauri::command]
+fn system_info() -> Vec<String> {
+    let threads = std::thread::available_parallelism().map(|n| n.get().to_string()).unwrap_or_else(|_| "desconocido".into());
+    vec![format!("Sistema: {}", std::env::consts::OS), format!("Arquitectura: {}", std::env::consts::ARCH), format!("Paralelismo disponible: {threads}")]
+}
 #[tauri::command]
 fn smoke_enabled() -> bool { std::env::args().any(|a| a == "--smoke") }
 #[tauri::command]
@@ -65,7 +73,12 @@ fn engine_status(engine: String, version: String, loader: String) -> Result<Vec<
         "java" => {
             if !matches!(loader.as_str(),"vanilla"|"fabric"|"forge"|"quilt"|"neoforge"){return Err("Loader no admitido");}
             let major=nova_native::required_java(&version).ok_or("Versión no admitida")?;
-            Ok(vec![format!("Java {major} requerido"),"El arranque autenticado continúa en Electron".into()])
+            let runtime_policy = if major == 8 && loader == "forge" {
+                "Forge antiguo: la política local exige Java 8 exacto"
+            } else {
+                "Requisito de runtime estimado; no verifica disponibilidad del loader"
+            };
+            Ok(vec![format!("Java {major} requerido"),runtime_policy.into(),"El arranque autenticado continúa en Electron".into()])
         },
         "horizon" => {
             if version!=nova_native::horizon::GAME||loader!="vanilla"{return Err("Horizon experimental requiere Minecraft 26.3 vanilla");}
@@ -77,9 +90,93 @@ fn engine_status(engine: String, version: String, loader: String) -> Result<Vec<
     }
 }
 
+#[cfg(test)]
+mod engine_tests {
+    use super::engine_status;
+    #[test]
+    fn java_runtime_policy() {
+        for (version, major) in [("1.8.9",8),("1.17.1",16),("1.20.4",17),("1.21.11",21),("26.3",25)] {
+            let result = engine_status("java".into(),version.into(),"vanilla".into()).unwrap();
+            assert_eq!(result[0], format!("Java {major} requerido"));
+        }
+        assert!(engine_status("java".into(),"1.8.9".into(),"forge".into()).unwrap()[1].contains("Java 8 exacto"));
+        assert!(engine_status("java".into(),"invalid".into(),"vanilla".into()).is_err());
+        assert!(engine_status("java".into(),"1.21.11".into(),"invalid".into()).is_err());
+    }
+    #[test]
+    fn rejects_unsupported_engine_combinations() {
+        assert!(engine_status("horizon".into(),"1.8.9".into(),"vanilla".into()).is_err());
+        assert!(engine_status("horizon".into(),"26.3".into(),"fabric".into()).is_err());
+        assert!(engine_status("unknown".into(),"26.3".into(),"vanilla".into()).is_err());
+        assert!(engine_status("java".into(),"1".repeat(41),"vanilla".into()).is_err());
+    }
+}
+
+static SERVER_QUERY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+#[tauri::command]
+async fn server_status(address: String) -> Result<Vec<String>, &'static str> {
+    if address.len()>260 {return Err("Dirección inválida");}
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard=SERVER_QUERY.try_lock().map_err(|_|"Ya hay una consulta en curso")?;
+        nova_native::server_status::query(&address).map_err(|_|"Sin respuesta válida o dirección no admitida")
+    }).await.map_err(|_|"Consulta interrumpida")?
+}
+#[tauri::command]
+fn event_snapshot(section: String) -> Result<Vec<Vec<String>>, &'static str> {
+    use nova_native::events;
+    let result = match section.as_str() {
+        "current" => events::current().map(|row| vec![row]),
+        "last_remote" => events::last_remote().map(|row| row.into_iter().collect()),
+        "history" => events::history(),
+        "team" => events::team(),
+        "news" => events::news(),
+        _ => return Err("Sección de eventos inválida"),
+    };
+    result.map_err(|_| "Datos locales no disponibles o firma inválida")
+}
+#[tauri::command]
+fn event_preload_bundle() -> Result<Vec<Vec<String>>, &'static str> {
+    nova_native::events::current_bundle().map_err(|_| "Datos de precarga no disponibles o firma inválida")
+}
+#[tauri::command]
+async fn event_refresh() -> Result<Vec<String>, &'static str> {
+    tauri::async_runtime::spawn_blocking(|| {
+        nova_native::events::refresh_current().map_err(|_| "Actualización no disponible o firma inválida; se conserva la copia anterior")
+    }).await.map_err(|_| "Actualización interrumpida")?
+}
+#[tauri::command]
+fn config_snapshot() -> Result<Vec<Vec<String>>, &'static str> {
+    nova_native::remote_config::snapshot().map_err(|_| "Configuración no disponible o firma inválida")
+}
+#[tauri::command]
+async fn config_refresh() -> Result<Vec<Vec<String>>, &'static str> {
+    tauri::async_runtime::spawn_blocking(|| {
+        nova_native::remote_config::refresh().map_err(|_| "No se pudo verificar la actualización")
+    }).await.map_err(|_| "Actualización interrumpida")?
+}
+// Host administration is opt-in, local only, with no user-supplied URL or token over IPC.
+static HOST_CALL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+#[tauri::command]
+async fn host_snapshot() -> Result<Vec<String>, &'static str> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let _guard=HOST_CALL.try_lock().map_err(|_|"Otra operación local en curso")?;
+        nova_native::host_client::HostClient::from_env()?.snapshot()
+    }).await.map_err(|_|"Consulta interrumpida")?
+}
+#[tauri::command]
+async fn host_action(action: String, instance: String, confirmed: bool) -> Result<Vec<String>, &'static str> {
+    if !confirmed { return Err("Confirma la operación local"); }
+    let action=nova_native::host_client::Action::parse(&action)?;
+    if instance.len()>48 { return Err("Instancia inválida"); }
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard=HOST_CALL.try_lock().map_err(|_|"Otra operación local en curso")?;
+        nova_native::host_client::HostClient::from_env()?.operate(action,&instance)
+    }).await.map_err(|_|"Operación interrumpida; comprueba el panel")?
+}
+
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![engine_status, java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result])
+        .invoke_handler(tauri::generate_handler![accounts::account_snapshot, accounts::account_action, host_snapshot, host_action, config_snapshot, config_refresh, event_refresh, event_preload_bundle, event_snapshot, server_status, system_info, engine_status, java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result, modpacks::mod_search, modpacks::modpack_plan, modpacks::modpack_install])
         .run(tauri::generate_context!())
         .expect("cannot start Nova Desktop Preview");
 }

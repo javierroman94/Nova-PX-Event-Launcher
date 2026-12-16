@@ -1,7 +1,7 @@
 name: Nova Desktop preview
 on:
   pull_request:
-    branches: [main]
+    branches: [main, revision-nova-rust-core]
     paths: ['native/**', 'native-desktop/**', '.github/workflows/nova-desktop.yml']
   workflow_dispatch:
 permissions:
@@ -16,12 +16,21 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - name: Test Host monitoring UI (no network)
+        run: node native-desktop/tests/host-monitor.cjs
+      - name: Test account center policy and UI (no network)
+        run: node native-desktop/tests/account-center.cjs
+      - name: Test signed event preload UI (no network)
+        run: node native-desktop/tests/event-preload.cjs
       - name: Linux prerequisites
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
       - run: cargo check --locked --manifest-path native-desktop/Cargo.toml
+      - run: cargo test --locked --manifest-path native-desktop/Cargo.toml
+      - name: Test local Host client and OAuth core
+        run: cargo test --locked --manifest-path native/Cargo.toml --lib
       - name: Build desktop executable
         run: cargo build --locked --manifest-path native-desktop/Cargo.toml
       - name: Smoke graphical IPC on Linux
