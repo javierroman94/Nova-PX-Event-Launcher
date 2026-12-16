@@ -14,6 +14,15 @@ cargo run --release --locked --manifest-path native/Cargo.toml -- smoke-modrinth
 
 Los comandos smoke descargan paquetes reales en directorios temporales. No ejecutan Minecraft ni mods. Los dos proyectos Rust tienen Cargo.lock versionado.
 
+## Autenticación nativa experimental
+
+- `oauth_pkce`: autorización Microsoft de cliente público, estado/PKCE, callback loopback y canje del código en memoria.
+- `minecraft_auth`: canje Xbox Live y XSTS con verificación de correspondencia del user hash; token de Minecraft Services; comprobación en línea de entitlement Java y del perfil UUID/nombre. HTTPS con destinos fijos, sin proxy ni redirecciones, límites de respuesta y errores por etapa sin datos sensibles.
+- La sesión queda únicamente en memoria; no hay acceso al token desde IPC, persistencia, renovación, lanzamiento ni integración en Tauri. La comprobación de entitlement en línea no equivale a verificar firmas JWT offline.
+- Las pruebas usan transporte simulado y no contactan cuentas reales. Ejecutar `cargo test --locked --manifest-path native/Cargo.toml --lib minecraft_auth`. La aprobación de Mojang para la aplicación propia, el registro Microsoft, las pruebas de inicio de sesión autorizado, cancelación y almacenamiento seguro son requisitos pendientes antes de habilitar la interfaz.
+
+Referencias técnicas: [Microsoft Xbox sign-in](https://learn.microsoft.com/en-us/gaming/gdk/docs/services/fundamentals/s2s-auth-calls/service-authentication/live-website-authentication), [Minecraft authentication](https://minecraft.wiki/w/Microsoft_authentication), [solicitud oficial de acceso a las API Java Edition](https://help.minecraft.net/hc/en-us/articles/16254801392141-New-Java-Edition-Game-Service-API-Review-or-Application-Process).
+
 ## Descarga, caché y reparación
 
 - `artifact`: nombres portables, SHA-256 y límites de lectura.
