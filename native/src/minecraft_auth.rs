@@ -182,15 +182,19 @@ fn authenticate(transport: &mut impl Transport, microsoft_access: &str) -> Resul
     Ok(MinecraftSession { profile, _access_token: mc_access, expires_at })
 }
 
-/// Exchange a consumed Microsoft authorization result for a verified online
-/// Java profile. The caller must have obtained consent and use an approved app
-/// registration. The Microsoft refresh token is not retained by this prototype.
+/// Exchange a native Microsoft authorization result for a verified online
+/// Java profile. The caller retains the Microsoft token set in native memory.
 /// This function is not wired into the launcher UI.
-pub fn complete_login(tokens: MicrosoftTokens) -> Result<MinecraftSession> {
-    let (access, refresh, expires_in) = tokens.into_parts();
-    drop(refresh);
-    if expires_in == 0 { return Err(err(Stage::XboxLive, Failure::Expired)); }
-    authenticate(&mut HttpsTransport::new()?, &access)
+pub(crate) fn complete_login(tokens: &MicrosoftTokens) -> Result<MinecraftSession> {
+    let access=tokens.access_token().map_err(|_|err(Stage::XboxLive,Failure::Expired))?;
+    authenticate(&mut HttpsTransport::new()?,access)
+}
+
+#[cfg(test)]
+impl MinecraftSession {
+    pub(crate) fn fixture(id:&str,name:&str,remaining:Duration)->Self{
+        Self{profile:MinecraftProfile{id:id.into(),name:name.into()},_access_token:"mc-fixture".into(),expires_at:Instant::now()+remaining}
+    }
 }
 
 #[cfg(test)]

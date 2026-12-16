@@ -87,13 +87,56 @@ impl Attempt{
 pub struct MicrosoftTokens {
     access:String,
     refresh:Option<String>,
-    expires_in:u64,
+    client_id:String,
+    expires_at:Instant,
 }
 impl MicrosoftTokens {
-    pub fn into_parts(self)->(String,Option<String>,u64){(self.access,self.refresh,self.expires_in)}
+    pub(crate) fn access_token(&self)->io::Result<&str>{
+        if Instant::now()>=self.expires_at{return Err(io::ErrorKind::TimedOut.into());}
+        Ok(&self.access)
+    }
+    pub(crate) fn can_refresh(&self)->bool{self.refresh.is_some()}
+    /// Renew using the same registered public client. Consumes the old token set.
+    /// No retries or logging; failure requires a new interactive sign-in.
+    pub(crate) fn renew(self)->io::Result<Self>{
+        let Self{access,refresh,client_id,..}=self;
+        drop(access);
+        let refresh=refresh.ok_or_else(||io::Error::other("Microsoft sign-in required"))?;
+        let client=token_client()?;
+        let started=Instant::now();
+        let response=client.post(TOKEN_ENDPOINT)
+            .form(&refresh_form(&client_id,&refresh))
+            .send().map_err(|_|io::Error::other("Microsoft renewal failed"))?;
+        let bytes=read_token_response(response)?;
+        parse_refresh_response(&bytes,&client_id,started,refresh)
+    }
+    #[cfg(test)]
+    pub(crate) fn fixture(refresh:bool)->Self{
+        Self{access:"fixture-access".into(),refresh:refresh.then(||"fixture-refresh".into()),
+            client_id:"12345678-1234-1234-1234-123456789abc".into(),
+            expires_at:Instant::now()+Duration::from_secs(3600)}
+    }
 }
-fn parse_tokens(bytes:&[u8])->io::Result<MicrosoftTokens>{
-    if bytes.len()>65536{return Err(invalid());}
+const TOKEN_ENDPOINT:&str="https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
+const TOKEN_SCOPE:&str="XboxLive.signin offline_access";
+fn refresh_form<'a>(client_id:&'a str,refresh:&'a str)->[(&'static str,&'a str);4]{
+    [("client_id",client_id),("grant_type","refresh_token"),("refresh_token",refresh),("scope",TOKEN_SCOPE)]
+}
+fn token_client()->io::Result<reqwest::blocking::Client>{
+    reqwest::blocking::Client::builder().https_only(true)
+        .redirect(reqwest::redirect::Policy::none()).no_proxy()
+        .connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(20))
+        .build().map_err(|_|io::Error::other("Microsoft connection unavailable"))
+}
+fn read_token_response(response:reqwest::blocking::Response)->io::Result<Vec<u8>>{
+    if !response.status().is_success(){return Err(io::Error::other("Microsoft authorization rejected"));}
+    if response.content_length().is_some_and(|n|n>65536){return Err(invalid());}
+    let mut bytes=Vec::new();
+    response.take(65537).read_to_end(&mut bytes).map_err(|_|io::Error::other("Microsoft response unavailable"))?;
+    Ok(bytes)
+}
+fn parse_tokens(bytes:&[u8],client_id:&str,started:Instant)->io::Result<MicrosoftTokens>{
+    if bytes.len()>65536||!client_id_valid(client_id){return Err(invalid());}
     let v:serde_json::Value=serde_json::from_slice(bytes).map_err(|_|invalid())?;
     if !v["token_type"].as_str().is_some_and(|s|s.eq_ignore_ascii_case("Bearer")){return Err(invalid());}
     let token=|value:&serde_json::Value|->io::Result<String>{
@@ -104,25 +147,29 @@ fn parse_tokens(bytes:&[u8])->io::Result<MicrosoftTokens>{
     let access=token(&v["access_token"])?;
     let refresh=v.get("refresh_token").map(token).transpose()?;
     let expires_in=v["expires_in"].as_u64().filter(|n|*n>0&&*n<=86400).ok_or_else(invalid)?;
-    Ok(MicrosoftTokens{access,refresh,expires_in})
+    let expires_at=started+Duration::from_secs(expires_in);
+    if Instant::now()>=expires_at{return Err(io::ErrorKind::TimedOut.into());}
+    Ok(MicrosoftTokens{access,refresh,client_id:client_id.into(),expires_at})
+}
+fn parse_refresh_response(bytes:&[u8],client_id:&str,started:Instant,previous:String)->io::Result<MicrosoftTokens>{
+    let mut tokens=parse_tokens(bytes,client_id,started)?;
+    // An omitted refresh token can retain the previous grant (RFC 6749).
+    // A present but malformed token is rejected, not treated as omitted.
+    if tokens.refresh.is_none(){tokens.refresh=Some(previous);}
+    Ok(tokens)
 }
 impl Grant {
     /// Exchange only the consumed native grant, at the fixed Microsoft endpoint.
     /// No retries, response bodies, credentials or error URLs are logged.
     pub fn exchange(self)->io::Result<MicrosoftTokens>{
-        let client=reqwest::blocking::Client::builder().https_only(true)
-            .redirect(reqwest::redirect::Policy::none()).no_proxy()
-            .connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(20))
-            .build().map_err(|_|io::Error::other("Microsoft connection unavailable"))?;
-        let response=client.post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
+        let client=token_client()?;
+        let started=Instant::now();
+        let response=client.post(TOKEN_ENDPOINT)
             .form(&[("client_id",self.client_id.as_str()),("grant_type","authorization_code"),
                 ("code",self.code.as_str()),("code_verifier",self.verifier.as_str()),
-                ("redirect_uri",self.redirect.as_str()),("scope","XboxLive.signin offline_access")])
+                ("redirect_uri",self.redirect.as_str()),("scope",TOKEN_SCOPE)])
             .send().map_err(|_|io::Error::other("Microsoft exchange failed"))?;
-        if !response.status().is_success(){return Err(io::Error::other("Microsoft authorization rejected"));}
-        let mut bytes=Vec::new();
-        response.take(65537).read_to_end(&mut bytes).map_err(|_|io::Error::other("Microsoft response unavailable"))?;
-        parse_tokens(&bytes)
+        parse_tokens(&read_token_response(response)?,&self.client_id,started)
     }
 }
 /// Launch only a URL generated for this attempt. No shell interpolation.
@@ -261,11 +308,31 @@ mod tests{
     }
     #[test]fn token_response_is_bounded_and_validated(){
         let valid=br#"{"token_type":"Bearer","access_token":"fixture","refresh_token":"refresh","expires_in":3600}"#;
-        assert_eq!(parse_tokens(valid).unwrap().into_parts(),("fixture".into(),Some("refresh".into()),3600));
-        assert!(parse_tokens(br#"{"token_type":"Bearer","access_token":"bad token","expires_in":3600}"#).is_err());
-        assert!(parse_tokens(br#"{"error":"invalid_grant"}"#).is_err());
-        assert!(parse_tokens(&vec![0;65537]).is_err());
+        let tokens=parse_tokens(valid,ID,Instant::now()).unwrap();
+        assert_eq!(tokens.access_token().unwrap(),"fixture");
+        assert_eq!(tokens.refresh.as_deref(),Some("refresh"));
+        assert_eq!(tokens.client_id,ID);
+        assert!(parse_tokens(br#"{"token_type":"Bearer","access_token":"bad token","expires_in":3600}"#,ID,Instant::now()).is_err());
+        assert!(parse_tokens(br#"{"error":"invalid_grant"}"#,ID,Instant::now()).is_err());
+        assert!(parse_tokens(&vec![0;65537],ID,Instant::now()).is_err());
+        assert!(parse_tokens(valid,"invalid",Instant::now()).is_err());
         assert!(open_authorization_browser(&Url::parse("https://example.com/").unwrap()).is_err());
+    }
+    #[test]fn refresh_rotation_and_expiry(){
+        let rotated=br#"{"token_type":"Bearer","access_token":"fresh","refresh_token":"rotated","expires_in":3600}"#;
+        let omitted=br#"{"token_type":"Bearer","access_token":"fresh","expires_in":3600}"#;
+        let malformed=br#"{"token_type":"Bearer","access_token":"fresh","refresh_token":null,"expires_in":3600}"#;
+        let tokens=parse_refresh_response(rotated,ID,Instant::now(),"previous".into()).unwrap();
+        assert_eq!(tokens.refresh.as_deref(),Some("rotated"));
+        assert_eq!(tokens.client_id,ID);
+        let tokens=parse_refresh_response(omitted,ID,Instant::now(),"previous".into()).unwrap();
+        assert_eq!(tokens.refresh.as_deref(),Some("previous"));
+        assert!(parse_refresh_response(malformed,ID,Instant::now(),"previous".into()).is_err());
+        let mut expired=MicrosoftTokens::fixture(false);expired.expires_at=Instant::now();
+        assert!(expired.access_token().is_err());
+        assert!(expired.renew().is_err()); // no refresh grant, no network
+        assert_eq!(refresh_form(ID,"previous"),[("client_id",ID),("grant_type","refresh_token"),("refresh_token","previous"),("scope",TOKEN_SCOPE)]);
+        assert!(parse_tokens(omitted,ID,Instant::now()-Duration::from_secs(3601)).is_err());
     }
     #[test]fn rfc7636_vector(){
         assert_eq!(challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
