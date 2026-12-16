@@ -151,3 +151,5 @@ kbd{font:11px system-ui,sans-serif;margin-left:8px;color:var(--muted)}
 
 /* Nova Host local status and bounded console; uses desktop theme tokens. */
 .host-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}.host-summary article{border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0;overflow-wrap:anywhere}.host-summary h3{color:var(--muted);font-size:13px;margin:0 0 8px}.host-summary p{margin:6px 0 0}.host-actions{display:flex;gap:8px;flex-wrap:wrap}.host-actions button{margin:0}.host-actions button:disabled{cursor:not-allowed}#host-logs{max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:14px;font:13px/1.5 monospace;color:var(--fg)}
+
+.account-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.account-actions button{margin:0}.account-actions button:disabled{cursor:not-allowed}#account-uuid{overflow-wrap:anywhere}#account-result{display:block;margin:8px 0}

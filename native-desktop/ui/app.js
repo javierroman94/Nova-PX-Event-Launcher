@@ -88,6 +88,87 @@ accountInfo.addEventListener('click', () => {
   accountInfo.setAttribute('aria-expanded',String(!accountDetails.hidden));
   accountInfo.textContent = accountDetails.hidden ? 'Ver requisitos de conexión' : 'Ocultar requisitos de conexión';
 });
+// Native account center: only redacted snapshots and explicitly confirmed local logout.
+const accountRefresh = document.getElementById('account-refresh');
+const accountLogout = document.getElementById('account-logout');
+const accountLogin = document.getElementById('account-login');
+const accountRestore = document.getElementById('account-restore');
+const accountResult = document.getElementById('account-result');
+let nativeAccount = null, accountBusy = false, accountLogoutUnconfirmed = false;
+function decodeAccount(rows) {
+  if (!Array.isArray(rows) || rows.length !== 7 || !rows.every(v=>typeof v==='string')
+    || rows[0] !== '1' || rows[6] !== 'blocked' || !['guest','active','expired'].includes(rows[1])
+    || !['true','false'].includes(rows[5]) || !/^(0|[1-9][0-9]{0,4})$/.test(rows[4])
+    || Number(rows[4]) > 86400) return null;
+  if (rows[1] === 'guest') {
+    if (rows[2] || rows[3] || rows[4] !== '0' || rows[5] !== 'false') return null;
+  } else if (!/^[A-Za-z0-9_]{1,16}$/.test(rows[2]) || !/^[a-f0-9]{32}$/.test(rows[3])
+    || /^0{32}$/.test(rows[3]) || (rows[1] === 'expired' && rows[4] !== '0')) return null;
+  return {state:rows[1],name:rows[2],id:rows[3],seconds:Number(rows[4]),remembered:rows[5]==='true'};
+}
+function accountControls() {
+  accountRefresh.disabled = !invoke || accountBusy;
+  accountLogout.disabled = !invoke || accountBusy || (!accountLogoutUnconfirmed && (!nativeAccount || nativeAccount.state === 'guest'));
+  // These capabilities are explicitly blocked by the native controller, not just hidden in UI.
+  accountLogin.disabled = true;
+  accountRestore.disabled = true;
+}
+function renderNativeAccount(rows) {
+  const next = decodeAccount(rows);
+  if (!next) throw new Error('Respuesta de cuenta inválida');
+  nativeAccount = next;
+  const guest = next.state === 'guest';
+  const expired = next.state === 'expired';
+  document.getElementById('account-state').textContent = guest ? 'Invitado' : expired ? 'Sesión caducada' : 'Perfil verificado';
+  document.getElementById('account-shortcut-name').textContent = guest ? 'Invitado' : expired ? 'Sesión caducada' : next.name;
+  document.getElementById('account-profile').textContent = guest ? 'Sin perfil confirmado.' : next.name;
+  const uuid = document.getElementById('account-uuid');
+  uuid.hidden = guest; uuid.textContent = guest ? '' : 'UUID: ' + next.id;
+  const expiry = document.getElementById('account-expiry');
+  expiry.hidden = guest;
+  expiry.textContent = guest ? '' : expired ? 'La sesión debe renovarse.' : 'Vigencia al consultar: ' + Math.ceil(next.seconds / 60) + ' min';
+  const saved = document.getElementById('account-saved');
+  saved.hidden = guest; saved.textContent = guest ? '' : next.remembered ? 'Cuenta recordada en el almacén del sistema.' : 'Sesión solo en memoria.';
+  accountControls();
+}
+function resetNativeAccount() {
+  nativeAccount = null;
+  document.getElementById('account-state').textContent = 'Estado no confirmado';
+  document.getElementById('account-shortcut-name').textContent = 'Mi cuenta';
+  document.getElementById('account-profile').textContent = 'No se pudo confirmar el perfil.';
+  for (const id of ['account-uuid','account-expiry','account-saved']) {
+    const element = document.getElementById(id);
+    element.hidden = true; element.textContent = '';
+  }
+  accountControls();
+}
+async function runAccount(action) {
+  if (!invoke || accountBusy || (action !== undefined && action !== 'logout')) return;
+  if (action === 'logout') {
+    if (!accountLogoutUnconfirmed && (!nativeAccount || nativeAccount.state === 'guest')) return;
+    if (!window.confirm('¿Cerrar la sesión local y eliminar la credencial recordada de esta sesión, si existe?')) return;
+  }
+  accountBusy = true; accountControls(); accountResult.textContent = 'Consultando núcleo nativo…';
+  try {
+    const rows = action === 'logout' ? await invoke('account_action',{request:'logout',confirmed:true}) : await invoke('account_snapshot');
+    renderNativeAccount(rows);
+    if (action === 'logout') accountLogoutUnconfirmed = false;
+    accountResult.textContent = action === 'logout' ? 'Sesión local cerrada.' : accountLogoutUnconfirmed
+      ? 'Estado consultado; el cierre anterior sigue sin confirmarse. Reintenta cerrar sesión.' : 'Estado confirmado por Nova Native.';
+  } catch {
+    if (action === 'logout') accountLogoutUnconfirmed = true;
+    resetNativeAccount();
+    accountResult.textContent = action === 'logout'
+      ? 'No se pudo confirmar el cierre completo. Si había una credencial guardada, comprueba su eliminación.'
+      : 'No se pudo consultar el estado nativo. Actualiza antes de continuar.';
+  } finally { accountBusy = false; accountControls(); }
+}
+accountRefresh.addEventListener('click',()=>runAccount());
+accountLogout.addEventListener('click',()=>runAccount('logout'));
+accountControls();
+if (invoke) void runAccount();
+else { resetNativeAccount(); accountResult.textContent = 'Vista previa sin núcleo nativo.'; }
+
 const version = document.getElementById('version');
 const javaResult = document.getElementById('java-result');
 const profile = document.getElementById('profile');
@@ -1125,6 +1206,19 @@ async function smoke() {
     passed = passed && showPage('#account').id === 'account'
       && document.querySelector('.account-shortcut').getAttribute('aria-current') === 'location'
       && document.getElementById('page-title').textContent === 'Mi cuenta';
+    // Guest-only IPC policy; no real credential requests, writes or vault restore.
+    const accountRows = await invoke('account_snapshot');
+    const guestAccount = decodeAccount(accountRows);
+    passed = passed && guestAccount?.state === 'guest' && accountLogin.disabled && accountRestore.disabled;
+    for (const request of ['login','restore']) {
+      try { await invoke('account_action',{request,confirmed:true}); passed=false; }
+      catch(error) { passed=passed && typeof error==='string'; }
+    }
+    try { await invoke('account_action',{request:'logout',confirmed:false}); passed=false; }
+    catch(error) { passed=passed && typeof error==='string'; }
+    renderNativeAccount(await invoke('account_action',{request:'logout',confirmed:true}));
+    passed = passed && accountLogout.disabled && document.getElementById('account-state').textContent === 'Invitado'
+      && decodeAccount(['1','guest','unexpected','','0','false','blocked']) === null;
     passed = passed && accountDetails.hidden && accountInfo.getAttribute('aria-expanded') === 'false';
     accountInfo.click();
     passed = passed && !accountDetails.hidden && accountInfo.getAttribute('aria-expanded') === 'true';
