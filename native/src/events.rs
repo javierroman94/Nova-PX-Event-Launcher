@@ -4,7 +4,12 @@ use sha2::{Digest,Sha256};
 use serde_json::Value;
 use std::{io::{self,Read},sync::Mutex,time::Duration};
 use reqwest::{blocking::Client,redirect::Policy};
-static LATEST: Mutex<Option<(String,String,Vec<String>)>> = Mutex::new(None);
+struct VerifiedEvent {
+    stamp:(String,String),
+    public:Vec<String>,
+    review:Vec<String>,
+}
+static LATEST: Mutex<Option<VerifiedEvent>> = Mutex::new(None);
 static REFRESH: Mutex<()> = Mutex::new(());
 const BASE: &str = "https://raw.githubusercontent.com/javierroman94/Nova-PX-Event-Launcher/main/data/";
 const MANIFEST: &[u8] = include_bytes!("../../data/manifest.json");
@@ -55,6 +60,53 @@ fn public_event(m:&Value)->io::Result<Vec<String>>{
         if e["active"].as_bool()==Some(true){"activo"}else{"inactivo"}.into(),
         if m.get("protected").is_some_and(|p|p.is_object()){"protegido"}else{"no protegido"}.into()])
 }
+/// Signed manifest review only. No downloads, URLs, mod identifiers, hashes,
+/// protected payload, keys, server addresses, unlock or launch instructions.
+fn preload_review(m:&Value)->Vec<String>{
+    let e=&m["event"];
+    let active=e["active"].as_bool()==Some(true);
+    let protected=m.get("protected").is_some_and(|v|!v.is_null());
+    // Missing/malformed policy never grants an unlocked pack.
+    let locked=m["lockPack"].as_bool()!=Some(false);
+    let auto=e["autoStart"].as_bool()==Some(true);
+    fn identifier(v:&Value,max:usize)->Option<&str>{
+        v.as_str().filter(|s|!s.is_empty()&&s.len()<=max&&s.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'.'|b'-'|b'_'|b'+')))
+    }
+    let version=identifier(&m["minecraftVersion"],40);
+    let loader=identifier(&m["loader"]["type"],32);
+    let loader_version=identifier(&m["loader"]["version"],40);
+    let mods=m["mods"].as_array().filter(|a|a.len()<=512&&a.iter().all(|row|row.is_object()));
+    let declared=e["status"].as_str();
+    let java=version.and_then(crate::required_java);
+    let status=if e["active"].as_bool().is_none()||m["lockPack"].as_bool().is_none()
+        || declared.is_none()||version.is_none()||loader.is_none()||mods.is_none(){"invalid"}
+        else if !active||matches!(declared,Some("ended"|"cancelled")){"inactive"}
+        else if protected{"protected"}
+        else if locked{"locked"}
+        else if !matches!(declared,Some("active"|"preload"))||java.is_none()
+            || !matches!(loader,Some("vanilla"|"fabric"|"forge"|"quilt"|"neoforge"))
+            || (loader!=Some("vanilla")&&loader_version.is_none()){"unsupported"}
+        else{"review"};
+    vec!["1".into(),status.into(),active.to_string(),protected.to_string(),locked.to_string(),auto.to_string(),
+        mods.map(|a|a.len().to_string()).unwrap_or_default(),version.unwrap_or("").into(),
+        loader.unwrap_or("").into(),loader_version.unwrap_or("").into(),
+        java.map(|n|n.to_string()).unwrap_or_default()]
+}
+fn bundle(event:&VerifiedEvent,source:&str)->Vec<Vec<String>>{
+    let mut public=event.public.clone();public.push(event.stamp.0.clone());
+    let mut plan=vec![source.into(),event.stamp.0.clone()];
+    plan.extend(event.review.clone());
+    vec![public,plan]
+}
+/// Public event and preload summary are selected atomically from the same
+/// verified signed snapshot; never combine a remote event with an older plan.
+pub fn current_bundle()->io::Result<Vec<Vec<String>>>{
+    let guard=LATEST.lock().map_err(|_|invalid())?;
+    if let Some(remote)=guard.as_ref(){return Ok(bundle(remote,"remote"));}
+    let m=verify(MANIFEST,SIGNATURE,KEY)?;
+    let event=VerifiedEvent{stamp:stamp(SIGNATURE)?,public:public_event(&m)?,review:preload_review(&m)};
+    Ok(bundle(&event,"local"))
+}
 pub fn current()->io::Result<Vec<String>>{
     public_event(&verify(MANIFEST,SIGNATURE,KEY)?)
 }
@@ -95,16 +147,17 @@ pub fn refresh_current()->io::Result<Vec<String>>{
     let candidate=stamp(&sig)?;
     let public=public_event(&m)?;
     let mut latest=LATEST.lock().map_err(|_|invalid())?;
-    let known=latest.as_ref().map(|(date,hash,_)|(date.clone(),hash.clone())).unwrap_or(baseline);
+    let known=latest.as_ref().map(|event|event.stamp.clone()).unwrap_or(baseline);
     if !newer_or_same(&candidate,&known){return Err(invalid());}
-    *latest=Some((candidate.0.clone(),candidate.1,public.clone()));
-    let mut result=public;
-    result.push(candidate.0);
+    let review=preload_review(&m);
+    let mut result=public.clone();
+    result.push(candidate.0.clone());
+    *latest=Some(VerifiedEvent{stamp:candidate,public,review});
     Ok(result)
 }
 pub fn last_remote()->io::Result<Option<Vec<String>>>{
-    Ok(LATEST.lock().map_err(|_|invalid())?.as_ref().map(|(date,_,row)|{
-        let mut result=row.clone();result.push(date.clone());result
+    Ok(LATEST.lock().map_err(|_|invalid())?.as_ref().map(|event|{
+        let mut result=event.public.clone();result.push(event.stamp.0.clone());result
     }))
 }
 fn rows(bytes:&[u8],fields:&[(&str,usize)],limit:usize)->io::Result<Vec<Vec<String>>>{
@@ -133,6 +186,36 @@ mod tests{
         assert!(!newer_or_same(&(base.0.clone(),"b".repeat(64)),&base));
         assert!(newer_or_same(&("2026-12-01T02:44:17.605Z".into(),"b".repeat(64)),&base));
         assert!(stamp(SIGNATURE).is_ok());
+    }
+    fn fixture()->Value{
+        serde_json::json!({"event":{"active":true,"status":"preload","autoStart":true,"name":"Fixture"},
+            "minecraftVersion":"1.21.1","loader":{"type":"fabric","version":"0.20.1"},"lockPack":false,
+            "mods":[{"url":"https://example.invalid/private-fixture.jar","sha256":"secret-hash"}]})
+    }
+    #[test]fn preload_review_is_not_permission_or_download_plan(){
+        let row=preload_review(&fixture());
+        assert_eq!(row,["1","review","true","false","false","true","1","1.21.1","fabric","0.20.1","21"]);
+        let raw=serde_json::to_string(&row).unwrap();
+        assert!(!raw.contains("https://")&&!raw.contains("secret-hash"));
+        let mut m=fixture();m["protected"]=serde_json::json!({"data":"ciphertext-fixture","salt":"secret-salt"});
+        let row=preload_review(&m);assert_eq!(row[1],"protected");
+        assert!(!serde_json::to_string(&row).unwrap().contains("ciphertext-fixture"));
+        m["event"]["active"]=serde_json::json!(false);assert_eq!(preload_review(&m)[1],"inactive");
+    }
+    #[test]fn preload_rejects_locked_unknown_and_malformed(){
+        let mut m=fixture();m["lockPack"]=serde_json::json!(true);assert_eq!(preload_review(&m)[1],"locked");
+        m["lockPack"]=Value::Null;assert_eq!(preload_review(&m)[1],"invalid");
+        m=fixture();m["loader"]["type"]=serde_json::json!("unknown");assert_eq!(preload_review(&m)[1],"unsupported");
+        m=fixture();m["event"]["status"]=serde_json::json!("unknown");assert_eq!(preload_review(&m)[1],"unsupported");
+        m=fixture();m["mods"]=serde_json::json!([{"url":"x"},17]);assert_eq!(preload_review(&m)[1],"invalid");
+        m=fixture();m["minecraftVersion"]=serde_json::json!("../bad");assert_eq!(preload_review(&m)[1],"invalid");
+    }
+    #[test]fn bundle_uses_same_verified_stamp_for_both_rows(){
+        let bytes=current_bundle().unwrap();
+        assert_eq!(bytes.len(),2);
+        assert_eq!(bytes[0].len(),9);assert_eq!(bytes[1].len(),13);
+        assert_eq!(bytes[0][8],bytes[1][1]);assert_eq!(bytes[1][2],"1");
+        assert!(matches!(bytes[1][0].as_str(),"local"|"remote"));
     }
     #[test]fn public_rows_only(){
         assert!(history().unwrap().iter().all(|r|r.len()==3));

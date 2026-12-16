@@ -26,6 +26,14 @@ El IPC de cuentas utiliza un snapshot de esquema 1 con estado invitado/activo/ca
 
 Referencias técnicas: [Microsoft Xbox sign-in](https://learn.microsoft.com/en-us/gaming/gdk/docs/services/fundamentals/s2s-auth-calls/service-authentication/live-website-authentication), [Minecraft authentication](https://minecraft.wiki/w/Microsoft_authentication), [solicitud oficial de acceso a las API Java Edition](https://help.minecraft.net/hc/en-us/articles/16254801392141-New-Java-Edition-Game-Service-API-Review-or-Application-Process).
 
+## Eventos firmados y comprobación de precarga
+
+El módulo `events` verifica la firma Ed25519 y el sello de datos del manifiesto. El nuevo comando de escritorio `event_preload_bundle` devuelve simultáneamente la fila pública y una comprobación de precarga obtenidas de **la misma** copia validada (incluida o remota en memoria). Se muestran versión, loader, Java estimado, número de entradas públicas y banderas de actividad, protección, bloqueo e inicio automático. Una copia firmada no demuestra que el evento esté activo en el momento de la consulta; el estado mostrado es el declarado por el manifiesto.
+
+La revisión bloquea estados inactivos, protegidos, bloqueados, incompatibles o malformados. Incluso el estado `review` **no autoriza una instalación**. No expone URLs, hashes de mods, claves, datos protegidos ni comandos. No abre el juego ni ejecuta el inicio automático del manifiesto. El mecanismo de protección no se modifica. No hay caché persistente de la copia remota; el rechazo de rollback se mantiene dentro del proceso y frente a la copia incluida. La configuración oficial firmada conserva su flujo independiente y permanece de solo lectura.
+
+Pruebas: `cargo test --locked --manifest-path native/Cargo.toml --lib events`, `node native-desktop/tests/event-preload.cjs` y smoke IPC. Las pruebas de UI usan respuestas simuladas; la precarga real de eventos públicos, la validación de artefactos y cualquier contenido protegido autorizado siguen pendientes.
+
 ## Descarga, caché y reparación
 
 - `artifact`: nombres portables, SHA-256 y límites de lectura.

@@ -259,6 +259,45 @@ let eventRevision = 0;
 let eventView = 'current';
 const eventRefresh = document.getElementById('events-refresh');
 const eventRefreshStatus = document.getElementById('events-refresh-status');
+const eventPreload = document.getElementById('event-preload');
+function decodePreloadBundle(bundle) {
+  if (!Array.isArray(bundle) || bundle.length !== 2 || !bundle.every(row=>Array.isArray(row)&&row.every(v=>typeof v==='string'))) return null;
+  const [event, plan] = bundle;
+  if (event.length !== 9 || plan.length !== 13 || plan[2] !== '1' || !['local','remote'].includes(plan[0])
+    || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(plan[1]) || event[8] !== plan[1]
+    || !['invalid','inactive','protected','locked','unsupported','review'].includes(plan[3])
+    || !plan.slice(4,8).every(v=>['true','false'].includes(v))) return null;
+  const [source,stamp,,status,active,protectedFlag,locked,autoStart,count,version,loader,loaderVersion,java] = plan;
+  if ((count !== '' && (!/^(0|[1-9][0-9]{0,2})$/.test(count)||Number(count)>512))
+    || ![version,loader,loaderVersion].every(v=>/^[A-Za-z0-9._+\-]{0,40}$/.test(v))
+    || !['','8','16','17','21','25'].includes(java)) return null;
+  if (status === 'review' && (active !== 'true' || protectedFlag !== 'false' || locked !== 'false'
+    || !version || !loader || !java || count === '')) return null;
+  if (status !== 'invalid' && (event[4] !== version || event[5] !== loader
+    || (event[6] === 'activo') !== (active === 'true'))) return null;
+  return {event,source,stamp,status,active,protectedFlag,locked,autoStart,count,version,loader,loaderVersion,java};
+}
+function renderPreload(plan) {
+  const reasons = {
+    invalid:'El manifiesto no contiene todos los metadatos necesarios.',
+    inactive:'El evento está inactivo o finalizado según el manifiesto.',
+    protected:'El contenido está protegido; no se ofrece desbloqueo.',
+    locked:'El paquete está bloqueado por su configuración oficial.',
+    unsupported:'El motor, versión o estado publicado no es compatible con esta revisión.',
+    review:'Metadatos aptos para revisión; todavía no autoriza descargas.'
+  };
+  const card = document.createElement('article');
+  card.append(eventText('h3','Comprobación de precarga'),eventText('p',reasons[plan.status]));
+  if (plan.version && plan.loader) card.append(eventText('p','Minecraft ' + plan.version + ' · ' + plan.loader + (plan.loaderVersion ? ' ' + plan.loaderVersion : '')));
+  if (plan.java) card.append(eventText('p','Java requerido: ' + plan.java + ' (no verifica instalación)'));
+  if (plan.count !== '') card.append(eventText('p','Entradas de mods públicas declaradas: ' + plan.count));
+  card.append(eventText('p','Evento activo: ' + (plan.active==='true'?'sí':'no') +
+    ' · Protegido: ' + (plan.protectedFlag==='true'?'sí':'no') + ' · Paquete bloqueado: ' + (plan.locked==='true'?'sí':'no')));
+  if (plan.autoStart === 'true') card.append(eventText('p','El manifiesto solicita inicio automático; esta vista no lo ejecuta.'));
+  card.append(eventText('small','Revisión de la copia firmada · ' + plan.stamp + '. No descarga, instala ni inicia el juego.'));
+  eventPreload.replaceChildren(card);
+  eventPreload.hidden = false;
+}
 function eventText(tag,value) {
   const node = document.createElement(tag);
   node.textContent = value || 'Sin información';
@@ -293,22 +332,30 @@ async function loadEventSnapshot(view) {
   eventRefreshStatus.hidden = view !== 'current';
   for (const button of eventButtons) button.setAttribute('aria-pressed',String(button.dataset.eventView === view));
   eventContent.replaceChildren();
+  eventPreload.replaceChildren();
+  eventPreload.hidden = true;
   eventStatus.textContent = 'Leyendo datos locales…';
   try {
-    let remote = false;
-    let rows = [];
     if (view === 'current') {
-      rows = await invoke('event_snapshot',{section:'last_remote'});
-      remote = rows.length === 1 && rows[0].length === 9;
+      const plan = decodePreloadBundle(await invoke('event_preload_bundle'));
+      if (revision !== eventRevision) return;
+      if (!plan) throw new Error('Resumen firmado incoherente');
+      renderEventSnapshot(view,[plan.event]);
+      renderPreload(plan);
+      eventStatus.textContent = 'Firma Ed25519 verificada · ' + (plan.source === 'remote' ? 'copia remota de esta sesión' : 'copia incluida en la compilación') + ' · ' + plan.stamp;
+    } else {
+      const rows = await invoke('event_snapshot',{section:view});
+      if (revision !== eventRevision) return;
+      renderEventSnapshot(view,rows);
+      eventStatus.textContent = rows.length + ' registro(s) · datos locales sin firma individual';
     }
-    if (!remote) rows = await invoke('event_snapshot',{section:view});
-    if (revision !== eventRevision) return;
-    renderEventSnapshot(view,rows);
-    eventStatus.textContent = view === 'current'
-      ? (remote ? 'Firma Ed25519 verificada · copia remota de esta sesión · ' + rows[0][8] : 'Firma Ed25519 verificada · copia incluida en la compilación')
-      : rows.length + ' registro(s) · datos locales sin firma individual';
   } catch {
-    if (revision === eventRevision) eventStatus.textContent = 'Datos no disponibles o firma inválida.';
+    if (revision === eventRevision) {
+      eventContent.replaceChildren();
+      eventPreload.replaceChildren();
+      eventPreload.hidden = true;
+      eventStatus.textContent = 'Datos no disponibles o firma inválida.';
+    }
   }
 }
 for (const button of eventButtons) button.addEventListener('click',() => void loadEventSnapshot(button.dataset.eventView));
@@ -1166,10 +1213,15 @@ async function smoke() {
     passed = passed && (await invoke('event_snapshot',{section:'last_remote'})).length === 0
       && !eventRefresh.hidden && !eventRefresh.disabled;
     passed = passed && eventStatus.textContent.includes('Ed25519 verificada')
-      && eventContent.querySelectorAll('article').length === 1;
+      && eventContent.querySelectorAll('article').length === 1 && !eventPreload.hidden
+      && eventPreload.textContent.includes('No descarga, instala ni inicia el juego');
+    const signedBundle = await invoke('event_preload_bundle');
+    const checkedPreview = decodePreloadBundle(signedBundle);
+    passed = passed && !!checkedPreview && checkedPreview.stamp === checkedPreview.event[8]
+      && decodePreloadBundle([signedBundle[0],[...signedBundle[1].slice(0,1),'2000-01-01T00:00:00.000Z',...signedBundle[1].slice(2)]]) === null;
     for (const section of ['history','team','news']) {
       await loadEventSnapshot(section);
-      passed = passed && eventRefresh.hidden;
+      passed = passed && eventRefresh.hidden && eventPreload.hidden;
       const records = await invoke('event_snapshot',{section});
       passed = passed && eventContent.querySelectorAll('article').length === records.length
         && eventStatus.textContent.includes('sin firma individual');

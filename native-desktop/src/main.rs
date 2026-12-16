@@ -135,6 +135,10 @@ fn event_snapshot(section: String) -> Result<Vec<Vec<String>>, &'static str> {
     result.map_err(|_| "Datos locales no disponibles o firma inválida")
 }
 #[tauri::command]
+fn event_preload_bundle() -> Result<Vec<Vec<String>>, &'static str> {
+    nova_native::events::current_bundle().map_err(|_| "Datos de precarga no disponibles o firma inválida")
+}
+#[tauri::command]
 async fn event_refresh() -> Result<Vec<String>, &'static str> {
     tauri::async_runtime::spawn_blocking(|| {
         nova_native::events::refresh_current().map_err(|_| "Actualización no disponible o firma inválida; se conserva la copia anterior")
@@ -172,7 +176,7 @@ async fn host_action(action: String, instance: String, confirmed: bool) -> Resul
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![accounts::account_snapshot, accounts::account_action, host_snapshot, host_action, config_snapshot, config_refresh, event_refresh, event_snapshot, server_status, system_info, engine_status, java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result, modpacks::mod_search, modpacks::modpack_plan, modpacks::modpack_install])
+        .invoke_handler(tauri::generate_handler![accounts::account_snapshot, accounts::account_action, host_snapshot, host_action, config_snapshot, config_refresh, event_refresh, event_preload_bundle, event_snapshot, server_status, system_info, engine_status, java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result, modpacks::mod_search, modpacks::modpack_plan, modpacks::modpack_install])
         .run(tauri::generate_context!())
         .expect("cannot start Nova Desktop Preview");
 }

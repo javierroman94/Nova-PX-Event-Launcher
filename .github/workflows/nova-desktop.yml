@@ -20,6 +20,8 @@ jobs:
         run: node native-desktop/tests/host-monitor.cjs
       - name: Test account center policy and UI (no network)
         run: node native-desktop/tests/account-center.cjs
+      - name: Test signed event preload UI (no network)
+        run: node native-desktop/tests/event-preload.cjs
       - name: Linux prerequisites
         if: runner.os == 'Linux'
         run: |
