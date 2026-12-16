@@ -149,9 +149,29 @@ async fn config_refresh() -> Result<Vec<Vec<String>>, &'static str> {
         nova_native::remote_config::refresh().map_err(|_| "No se pudo verificar la actualización")
     }).await.map_err(|_| "Actualización interrumpida")?
 }
+// Host administration is opt-in, local only, with no user-supplied URL or token over IPC.
+static HOST_CALL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+#[tauri::command]
+async fn host_snapshot() -> Result<Vec<String>, &'static str> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let _guard=HOST_CALL.try_lock().map_err(|_|"Otra operación local en curso")?;
+        nova_native::host_client::HostClient::from_env()?.snapshot()
+    }).await.map_err(|_|"Consulta interrumpida")?
+}
+#[tauri::command]
+async fn host_action(action: String, instance: String, confirmed: bool) -> Result<Vec<String>, &'static str> {
+    if !confirmed { return Err("Confirma la operación local"); }
+    let action=nova_native::host_client::Action::parse(&action)?;
+    if instance.len()>48 { return Err("Instancia inválida"); }
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard=HOST_CALL.try_lock().map_err(|_|"Otra operación local en curso")?;
+        nova_native::host_client::HostClient::from_env()?.operate(action,&instance)
+    }).await.map_err(|_|"Operación interrumpida; comprueba el panel")?
+}
+
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![config_snapshot, config_refresh, event_refresh, event_snapshot, server_status, system_info, engine_status, java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result, modpacks::mod_search, modpacks::modpack_plan, modpacks::modpack_install])
+        .invoke_handler(tauri::generate_handler![host_snapshot, host_action, config_snapshot, config_refresh, event_refresh, event_snapshot, server_status, system_info, engine_status, java_required, validate_profile, diagnose_local, java_discover, java_install, smoke_enabled, smoke_result, modpacks::mod_search, modpacks::modpack_plan, modpacks::modpack_install])
         .run(tauri::generate_context!())
         .expect("cannot start Nova Desktop Preview");
 }
