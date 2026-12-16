@@ -712,3 +712,15 @@ body.auth-gate .login-split { max-width: none; min-height: min(640px, calc(100dv
 body.auth-gate #page-account .login-art { display: flex; flex-direction: column; justify-content: space-between; }
 body.auth-gate #page-account .login-art .login-banner { margin: auto 0; }
 body.auth-gate #page-account .login-art .login-logo { display: none; }
+
+/* Secciones ocultas desde el panel de administración (renderer/remote.js → applyHidden). */
+.oculto-modpacks [data-tab="modpacks"], .oculto-modpacks #lp-manage,
+.oculto-event [data-tab="event"], .oculto-event [data-tab="events"], .oculto-event [data-tab="team"], .oculto-event [data-tab="mods"],
+.oculto-friends [data-tab="friends"],
+.oculto-skins [data-tab="skins"],
+.oculto-versions [data-tab="versions"],
+.oculto-shots [data-tab="shots"],
+.oculto-stats [data-tab="stats"],
+.oculto-console [data-tab="console"],
+.oculto-whatsnew [data-tab="whatsnew"],
+.oculto-pexy [data-tab="pexy-house"], .oculto-pexy #page-pexy-house, .oculto-pexy #pet-hit, .oculto-pexy #pet-bubble, .oculto-pexy #pet-chip, .oculto-pexy #pet-care-open { display: none !important; }

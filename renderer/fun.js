@@ -253,7 +253,7 @@
   }
   function getPet() {
     const c = crits.find((k) => k.name === 'px');
-    if (!c || !opt.critters || root.classList.contains('no-fx')) return null;
+    if (!c || !opt.critters || root.classList.contains('no-fx') || root.classList.contains('oculto-pexy')) return null;
     const sp = petSize();
     return { x: c.x, top: h - 4 - sp.height + c.y, w: sp.width, h: sp.height, dir: c.dir };
   }
@@ -410,7 +410,7 @@
     ctx.globalAlpha = 1;
     if (opt.critters) {
       const lb = leftBound();
-      for (const c of crits) { updateCritter(c, dt, lb); drawCritter(c); }
+      for (const c of crits) { if (c.name === 'px' && root.classList.contains('oculto-pexy')) continue; updateCritter(c, dt, lb); drawCritter(c); }
     }
   }
   function wake() { if (!raf && active()) { last = 0; raf = requestAnimationFrame(frame); } }

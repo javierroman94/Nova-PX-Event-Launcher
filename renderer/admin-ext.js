@@ -54,6 +54,18 @@
     ram: 'cf-ram', discord: 'cf-discord', x: 'cf-x', youtube: 'cf-youtube', web: 'cf-web', nonPremium: 'cf-nonpremium', imp: 'cf-import', usage: 'cf-usage',
     anOn: 'ct-an-on', anLevel: 'ct-an-level', anUrl: 'ct-an-url', anText: 'ct-an-text', anLabel: 'ct-an-label', anImg: 'ct-an-img', mtOn: 'ct-mt-on', mtText: 'ct-mt-text', minVer: 'ct-minver', servers: 'cf-servers'
   };
+  // Secciones que se pueden ocultar (la misma lista que lib/remote.js); casilla marcada = visible.
+  const SECTION_LABELS = { modpacks: 'Modpacks y biblioteca', event: 'Eventos (evento actual, historial y equipo)', friends: 'Amigos', skins: 'Skins', versions: 'Versiones', shots: 'Capturas', stats: 'Estadísticas', console: 'Consola', whatsnew: 'Novedades', pexy: 'Pexy, la mascota' };
+  const sectionBox = g('cf-sections');
+  if (sectionBox) {
+    Object.keys(SECTION_LABELS).forEach((k) => {
+      const lab = document.createElement('label'); lab.className = 'check';
+      const box = document.createElement('input'); box.type = 'checkbox'; box.dataset.section = k; box.checked = true;
+      lab.append(box, document.createTextNode(' ' + SECTION_LABELS[k]));
+      sectionBox.append(lab);
+    });
+  }
+  const sectionBoxes = () => [...document.querySelectorAll('#cf-sections input[data-section]')];
   let accentSet = false;
   let snap = ''; // JSON de lo publicado, para saber si hay cambios
   let published = null;
@@ -76,7 +88,12 @@
       links: { discord: v('discord'), x: v('x'), youtube: v('youtube'), web: v('web') },
       defaults: { ramGb: Number(v('ram')) || 0 },
       servers: parseServerLines(g(F.servers).value),
-      features: { nonPremium: g(F.nonPremium).checked, usageCounter: g(F.usage).checked, importPacks: g(F.imp).checked }
+      features: {
+        nonPremium: g(F.nonPremium).checked, usageCounter: g(F.usage).checked, importPacks: g(F.imp).checked,
+        // No hay casilla para esto: se conserva lo publicado en vez de apagarlo al guardar.
+        publicServers: !!(published && published.features && published.features.publicServers),
+        hide: sectionBoxes().filter((b) => !b.checked).map((b) => b.dataset.section)
+      }
     };
   }
   function paintForm(c) {
@@ -89,6 +106,8 @@
     set('ram', c.defaults.ramGb || '');
     set('discord', c.links.discord); set('x', c.links.x); set('youtube', c.links.youtube); set('web', c.links.web);
     g(F.nonPremium).checked = c.features.nonPremium; g(F.imp).checked = c.features.importPacks; g(F.usage).checked = c.features.usageCounter;
+    const hide = (c.features && c.features.hide) || [];
+    sectionBoxes().forEach((b) => { b.checked = !hide.includes(b.dataset.section); });
     g(F.anOn).checked = c.announcement.enabled; set('anLevel', c.announcement.level); set('anUrl', c.announcement.url); set('anLabel', c.announcement.urlLabel); set('anImg', c.announcement.image); set('anText', c.announcement.text);
     g(F.mtOn).checked = c.maintenance.enabled; set('mtText', c.maintenance.text); set('minVer', c.minVersion);
     g(F.servers).value = (c.servers || []).map((x) => [x.name, x.address, x.description || '', x.mc || ''].join(' | ').replace(/( \| )+$/, '')).join('\n');
@@ -302,6 +321,7 @@
       n.addEventListener('change', () => { if (id === F.accent) accentSet = true; onFormChange(); });
     });
     g('lk-accent-clear').addEventListener('click', () => { accentSet = false; onFormChange(); });
+    sectionBoxes().forEach((b) => b.addEventListener('change', onFormChange));
     g('ct-an-imgpick').addEventListener('click', async () => {
       try {
         setStatus('Eligiendo imagen…');

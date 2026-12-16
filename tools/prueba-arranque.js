@@ -402,6 +402,20 @@ try { ({ chromium } = require('playwright')); } catch {
   if (!(await page.evaluate(() => window.__skinEditada > 0))) errors.push('Editor de skins: no se envió el PNG.');
   if (await page.locator('#skin-apply').isDisabled()) errors.push('Editor de skins: la skin editada no quedó lista para aplicar.');
   await page.locator('.tab-btn[data-tab="home"]').first().click();
+  // Secciones ocultas desde el panel: desaparecen del menú y de los enlaces, y no se puede entrar a ellas.
+  if (await page.locator('#cf-sections input[data-section]').count() !== 10) errors.push('El panel no muestra las 10 secciones que se pueden ocultar.');
+  const ocultar = (lista) => page.evaluate((c) => window.applyRemoteConfig(c), require('../lib/remote').sanitize({ features: { hide: lista } }));
+  await ocultar(['modpacks', 'versions', 'shots', 'stats', 'console', 'whatsnew', 'pexy']);
+  if (await page.locator('#tabs .tab-btn[data-tab="modpacks"]').isVisible()) errors.push('Modpacks oculto sigue en el menú.');
+  if (await page.locator('#nav-more-btn').isVisible()) errors.push('«Más» sigue visible con todas sus secciones ocultas.');
+  if (!(await page.locator('#tabs .tab-btn[data-tab="skins"]').isVisible())) errors.push('Ocultar secciones escondió también Skins.');
+  if (await page.locator('#lp-manage').isVisible()) errors.push('«Gestionar» sigue en Inicio con Modpacks oculto.');
+  await page.evaluate(() => window.goTo('modpacks'));
+  if (!(await page.locator('.tab-btn.active[data-tab="home"]').count())) errors.push('Se pudo entrar a Modpacks aunque está oculto.');
+  if (await page.evaluate(() => !!(window.NovaFun && window.NovaFun.getPet()))) errors.push('Pexy sigue en pantalla aunque está oculta.');
+  await capture('nova-secciones-ocultas');
+  await ocultar([]);
+  if (!(await page.locator('#tabs .tab-btn[data-tab="modpacks"]').isVisible()) || !(await page.locator('#nav-more-btn').isVisible())) errors.push('Al mostrar todo de nuevo no volvieron Modpacks y «Más».');
   const overlay = await browser.newPage({ viewport: { width: 260, height: 190 }, reducedMotion: 'reduce' });
   await overlay.addInitScript(() => {
     window.ov = { onUpdate: (update) => update({ text: 'Nova PX · Mensaje de prueba del juego' }) };

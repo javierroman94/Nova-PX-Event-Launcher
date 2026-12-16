@@ -42,3 +42,21 @@ assert.strictEqual(r.blockReason(empty, '1.0.40'), '');
 const rec = r.sanitizeRecommended([{ id: 'Fabulously-Optimized', note: 'ok' }, { id: 'fabulously-optimized' }, { id: '../x' }, { id: 'a' }, null]);
 assert.deepStrictEqual(rec.map((x) => x.id), ['fabulously-optimized']);
 console.log('remote.test OK');
+
+// Secciones ocultas desde el panel: solo las de la lista, sin repetir, y nunca Inicio, Ajustes ni Admin.
+{
+  const r = require('../lib/remote');
+  assert.deepStrictEqual(r.sanitize({}).features.hide, []);
+  assert.deepStrictEqual(r.sanitize({ features: { hide: 'modpacks' } }).features.hide, []);
+  const h = r.sanitize({ features: { hide: ['pexy', 'home', 'settings', 'admin', 'modpacks', 'modpacks', 7, null, '<b>'] } }).features.hide;
+  assert.deepStrictEqual(h, ['modpacks', 'pexy']);
+  for (const k of ['home', 'settings', 'admin']) assert.ok(!r.HIDEABLE_SECTIONS.includes(k), k + ' no se puede ocultar');
+  // El launcher (renderer/remote.js) y el panel (renderer/admin-ext.js) usan la misma lista.
+  const fs = require('fs'); const path = require('path');
+  const rd = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const list = JSON.stringify(r.HIDEABLE_SECTIONS).replace(/"/g, "'").replace(/,/g, ', ');
+  assert.ok(rd('renderer/remote.js').includes('const SECCIONES = ' + list), 'renderer/remote.js usa otra lista');
+  const labels = rd('renderer/admin-ext.js').match(/const SECTION_LABELS = \{([^}]*)\}/)[1];
+  assert.deepStrictEqual(labels.match(/(\w+):/g).map((x) => x.slice(0, -1)), r.HIDEABLE_SECTIONS, 'el panel usa otra lista');
+}
+

@@ -107,7 +107,32 @@
     // Funciones apagadas desde el panel.
     ['mp-import-file', 'mp-import-folder', 'mp-import-hint'].forEach((id) => { if (g(id)) g(id).hidden = !cfg.features.importPacks; });
     if (g('card-offline')) g('card-offline').hidden = !cfg.features.nonPremium;
+    applyHidden(cfg.features.hide);
   }
+
+  /* ---------- secciones ocultas desde el panel (features.hide en data/launcher.json) ----------
+     Cada sección oculta pone la clase «oculto-<sección>» en <html>; workspace.css esconde su botón del menú y
+     los botones que llevan a ella. goTo() no entra a una sección oculta: vuelve a Inicio. */
+  const SECCIONES = ['modpacks', 'event', 'friends', 'skins', 'versions', 'shots', 'stats', 'console', 'whatsnew', 'pexy'];
+  // Las pestañas que pertenecen a cada sección (los eventos incluyen sus mods, el historial y el equipo).
+  const PESTANAS = { modpacks: ['modpacks'], event: ['event', 'mods', 'events', 'team'], friends: ['friends'], skins: ['skins'], versions: ['versions'], shots: ['shots'], stats: ['stats'], console: ['console'], whatsnew: ['whatsnew'], pexy: ['pexy-house'] };
+  let hidden = [];
+  function applyHidden(list) {
+    hidden = SECCIONES.filter((k) => Array.isArray(list) && list.includes(k));
+    SECCIONES.forEach((k) => document.documentElement.classList.toggle('oculto-' + k, hidden.includes(k)));
+    // «Más» desaparece si se ocultaron todas las secciones que tiene dentro.
+    const more = g('nav-more-btn');
+    if (more) {
+      const inMore = [...document.querySelectorAll('#nav-more .tab-btn[data-tab]')].map((b) => b.dataset.tab);
+      const all = inMore.length > 0 && inMore.every((t) => hiddenTab(t));
+      more.hidden = all;
+      if (all && g('nav-more')) g('nav-more').hidden = true;
+    }
+    const active = document.querySelector('.tab-btn.active[data-tab]');
+    if (active && hiddenTab(active.dataset.tab) && typeof goTo === 'function') goTo('home');
+  }
+  function hiddenTab(tab) { return hidden.some((k) => PESTANAS[k].includes(tab)); }
+  window.NovaSecciones = { list: SECCIONES, hidden: () => hidden.slice(), hiddenTab };
 
   window.applyRemoteConfig = apply;
   window.remoteCurrent = () => current;

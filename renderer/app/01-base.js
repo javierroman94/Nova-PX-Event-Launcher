@@ -312,6 +312,8 @@ document.addEventListener('keydown', (e) => {
 });
 function goTo(tab) {
   if (tab === 'settings') { openSettings(); return; }
+  // Una sección que el administrador ocultó no se abre ni por un enlace ni por la página de inicio guardada.
+  if (window.NovaSecciones && window.NovaSecciones.hiddenTab(tab)) tab = 'home';
   closeSettings();
   if (!navHist.skip && navHist.stack[navHist.i] !== tab) {
     navHist.stack = navHist.stack.slice(0, navHist.i + 1);

@@ -1293,6 +1293,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .ad-color { display: flex; align-items: center; gap: 8px; }
 .ad-color input[type="color"] { width: 54px; height: 36px; padding: 2px; border-radius: 10px; }
 .ad-sub { margin: 8px 0 2px; font-size: 14px; color: var(--muted); }
+.cf-sections { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; }
+.ad-help { margin: 0 0 6px; font-size: 13px; }
 .ad-launcher-actions { align-items: center; margin-top: 6px; }
 .ad-launcher-actions .ad-l-status { flex: 1; }
 .ad-card > header .ghost { margin-left: auto; white-space: nowrap; }
