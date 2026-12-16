@@ -1,4 +1,4 @@
-//! Original NOVA PX prototype. No credential handling.
+//! Original NOVA PX prototype. Experimental auth remains native-only.
 pub mod artifact;
 pub mod install;
 pub mod download;
@@ -17,6 +17,7 @@ pub mod host_client;
 pub mod events;
 pub mod remote_config;
 pub mod oauth_pkce;
+pub mod minecraft_auth;
 pub mod adoptium;
 pub mod archive;
 pub mod engine;
