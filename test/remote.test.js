@@ -60,3 +60,21 @@ console.log('remote.test OK');
   assert.deepStrictEqual(labels.match(/(\w+):/g).map((x) => x.slice(0, -1)), r.HIDEABLE_SECTIONS, 'el panel usa otra lista');
 }
 
+// Solo el dueño cambia las secciones visibles; otro rol puede publicar lo demás si no las toca.
+{
+  const r = require('../lib/remote');
+  const cfg = (hide, name) => r.sanitize({ brand: { name: name || 'Nova' }, features: { hide } });
+  assert.deepStrictEqual(r.hideForRole(true, ['skins'], cfg(['modpacks'])).features.hide, ['modpacks'], 'el dueño cambia lo que quiera');
+  assert.strictEqual(r.hideForRole(false, ['modpacks'], cfg(['modpacks'], 'Otro')).brand.name, 'Otro', 'un admin publica otros cambios si no toca las secciones');
+  assert.throws(() => r.hideForRole(false, [], cfg(['modpacks'])), /Solo el dueño/);
+  assert.throws(() => r.hideForRole(false, ['modpacks'], cfg([])), /Solo el dueño/);
+  const restored = r.hideForRole(false, ['pexy'], cfg(['modpacks'], 'Vieja'), { keep: true });
+  assert.deepStrictEqual(restored.features.hide, ['pexy'], 'al restaurar se conservan las secciones publicadas');
+  assert.strictEqual(restored.brand.name, 'Vieja');
+  // Los dos caminos de publicación de data/launcher.json pasan por la regla.
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'main', 'ipc-admin.js'), 'utf8');
+  assert.ok(/'admin:saveLauncher'[\s\S]{0,200}ownerOnlyHide\(/.test(src), 'publicar la configuración debe pasar por ownerOnlyHide');
+  assert.ok(/if \(name === 'launcher'\) clean = await ownerOnlyHide\(r, clean, \{ keep: true \}\)/.test(src), 'restaurar la configuración debe conservar las secciones');
+  assert.ok(!/putJson\('data\/launcher\.json'[\s\S]{0,40}raw/.test(src));
+}
+

@@ -66,6 +66,12 @@
     });
   }
   const sectionBoxes = () => [...document.querySelectorAll('#cf-sections input[data-section]')];
+  // Solo el dueño cambia las secciones visibles (main.js también lo comprueba al publicar). Bloqueado hasta saberlo.
+  window.adminSectionsLock = (isOwner) => {
+    sectionBoxes().forEach((b) => { b.disabled = !isOwner; });
+    if (g('cf-sections-owner')) g('cf-sections-owner').hidden = !!isOwner;
+  };
+  window.adminSectionsLock(false);
   let accentSet = false;
   let snap = ''; // JSON de lo publicado, para saber si hay cambios
   let published = null;

@@ -404,6 +404,11 @@ try { ({ chromium } = require('playwright')); } catch {
   await page.locator('.tab-btn[data-tab="home"]').first().click();
   // Secciones ocultas desde el panel: desaparecen del menú y de los enlaces, y no se puede entrar a ellas.
   if (await page.locator('#cf-sections input[data-section]').count() !== 10) errors.push('El panel no muestra las 10 secciones que se pueden ocultar.');
+  // Solo el dueño las cambia: bloqueadas hasta que el estado del panel confirme que la sesión es del dueño.
+  if (await page.locator('#cf-sections input[data-section]:not([disabled])').count()) errors.push('Las secciones visibles se pueden cambiar sin ser el dueño.');
+  await page.evaluate(() => window.adminSectionsLock(true));
+  if (await page.locator('#cf-sections input[data-section][disabled]').count()) errors.push('El dueño no puede cambiar las secciones visibles.');
+  await page.evaluate(() => window.adminSectionsLock(false));
   const ocultar = (lista) => page.evaluate((c) => window.applyRemoteConfig(c), require('../lib/remote').sanitize({ features: { hide: lista } }));
   await ocultar(['modpacks', 'versions', 'shots', 'stats', 'console', 'whatsnew', 'pexy']);
   if (await page.locator('#tabs .tab-btn[data-tab="modpacks"]').isVisible()) errors.push('Modpacks oculto sigue en el menú.');
