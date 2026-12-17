@@ -2,6 +2,11 @@
 
 Todas las versiones se publican en [Releases](https://github.com/javierroman94/Nova-PX-Event-Launcher/releases).
 
+## 1.2.17
+- Pexy queda oculto por ahora: el launcher vuelve a lo esencial.
+- Nuevo en el panel de administración: el dueño puede ocultar o mostrar secciones del launcher (modpacks, eventos, amigos, skins, versiones, capturas, estadísticas, consola, novedades y Pexy). Ajustes siempre queda visible y solo el dueño puede cambiar estas casillas.
+- Seguridad: se actualizó una librería del sistema de actualizaciones por un aviso de seguridad.
+
 ## 1.2.16
 - Editor de skins: en Skins → «Editar…» pintas sobre la plantilla y el muñeco 3D cambia al instante. Trae lápiz, borrador, cubeta, cuentagotas, espejo, deshacer, colores recientes y modelo Default o Slim, y la skin se aplica, se guarda en tu lista o se exporta como PNG.
 - Cuando el juego se cierra con error, cada causa trae su botón para arreglarla: ajustar la memoria (la del perfil si tiene la suya), elegir Java, reparar el perfil o la instalación, abrir la carpeta del perfil o volver a intentar.
