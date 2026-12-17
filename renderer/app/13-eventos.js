@@ -241,7 +241,7 @@ window.NovaBadges = { cleanBadges, badgeHue, badgeChip, badgeCount, badgeShelf }
     list.forEach((srv) => {
       const row = el('div', 'srv-row');
       const info = el('div', 'srv-info');
-      info.append(el('strong', '', srv.name), el('span', 'muted srv-desc', srv.description || srv.address));
+      info.append(el('strong', '', srv.official ? `${srv.name} · Oficial NOVA PX` : srv.name), el('span', 'muted srv-desc', srv.description || srv.address));
       const st = el('span', 'srv-state muted', 'Consultando…');
       const go = el('button', 'srv-go', 'Entrar');
       go.type = 'button';
