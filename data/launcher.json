@@ -17,7 +17,9 @@
     "enabled": false,
     "level": "info",
     "text": "",
-    "url": ""
+    "url": "",
+    "urlLabel": "",
+    "image": ""
   },
   "maintenance": {
     "enabled": false,
@@ -33,9 +35,15 @@
   "defaults": {
     "ramGb": 0
   },
+  "servers": [],
   "features": {
     "nonPremium": true,
     "usageCounter": true,
-    "importPacks": true
+    "importPacks": true,
+    "publicServers": false,
+    "hide": [
+      "versions",
+      "pexy"
+    ]
   }
 }
