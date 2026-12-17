@@ -25,7 +25,9 @@
   var status = document.querySelector('[data-release-status]');
 
   function fallback() {
-    if (status) status.textContent = 'No pudimos comprobar si hay una versión más nueva; los botones bajan la 1.2.0 y luego se actualiza sola ·';
+    var v = document.querySelector('[data-version]');
+    var ver = v ? v.textContent.trim() : '';
+    if (status) status.textContent = 'No pudimos comprobar si hay una versión más nueva; los botones bajan la ' + (ver || 'última publicada') + ' y luego se actualiza sola ·';
   }
 
   // Botón principal según tu sistema (en Mac se ofrece el de Apple; el de Intel está al lado).
