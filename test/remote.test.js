@@ -46,7 +46,8 @@ console.log('remote.test OK');
 // Secciones ocultas desde el panel: solo las de la lista, sin repetir, y nunca Inicio, Ajustes ni Admin.
 {
   const r = require('../lib/remote');
-  assert.deepStrictEqual(r.sanitize({}).features.hide, []);
+  assert.deepStrictEqual(r.sanitize({}).features.hide, ['pexy'], 'sin lista publicada, Pexy queda oculto');
+  assert.deepStrictEqual(r.sanitize({ features: { hide: [] } }).features.hide, [], 'el dueño puede volver a mostrar Pexy');
   assert.deepStrictEqual(r.sanitize({ features: { hide: 'modpacks' } }).features.hide, []);
   const h = r.sanitize({ features: { hide: ['pexy', 'home', 'settings', 'admin', 'modpacks', 'modpacks', 7, null, '<b>'] } }).features.hide;
   assert.deepStrictEqual(h, ['modpacks', 'pexy']);
