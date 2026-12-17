@@ -34,6 +34,7 @@ function refreshAdmin() {
   window.api.adminStatus().then((r) => {
     setAdminUi(r.admin, r.repo, r.error, r.eligible);
     if (r.admin) applyAdminTabs(r.permisos);
+    if (window.adminSectionsLock) window.adminSectionsLock(r.admin && r.rol === 'dueno');
     if (!r.admin && $('page-admin').classList.contains('active')) goTo('home');
   }).catch(() => {});
 }

@@ -42,3 +42,40 @@ assert.strictEqual(r.blockReason(empty, '1.0.40'), '');
 const rec = r.sanitizeRecommended([{ id: 'Fabulously-Optimized', note: 'ok' }, { id: 'fabulously-optimized' }, { id: '../x' }, { id: 'a' }, null]);
 assert.deepStrictEqual(rec.map((x) => x.id), ['fabulously-optimized']);
 console.log('remote.test OK');
+
+// Secciones ocultas desde el panel: solo las de la lista, sin repetir, y nunca Inicio, Ajustes ni Admin.
+{
+  const r = require('../lib/remote');
+  assert.deepStrictEqual(r.sanitize({}).features.hide, ['pexy'], 'sin lista publicada, Pexy queda oculto');
+  assert.deepStrictEqual(r.sanitize({ features: { hide: [] } }).features.hide, [], 'el dueño puede volver a mostrar Pexy');
+  assert.deepStrictEqual(r.sanitize({ features: { hide: 'modpacks' } }).features.hide, []);
+  const h = r.sanitize({ features: { hide: ['pexy', 'home', 'settings', 'admin', 'modpacks', 'modpacks', 7, null, '<b>'] } }).features.hide;
+  assert.deepStrictEqual(h, ['modpacks', 'pexy']);
+  for (const k of ['home', 'settings', 'admin']) assert.ok(!r.HIDEABLE_SECTIONS.includes(k), k + ' no se puede ocultar');
+  // El launcher (renderer/remote.js) y el panel (renderer/admin-ext.js) usan la misma lista.
+  const fs = require('fs'); const path = require('path');
+  const rd = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const list = JSON.stringify(r.HIDEABLE_SECTIONS).replace(/"/g, "'").replace(/,/g, ', ');
+  assert.ok(rd('renderer/remote.js').includes('const SECCIONES = ' + list), 'renderer/remote.js usa otra lista');
+  const labels = rd('renderer/admin-ext.js').match(/const SECTION_LABELS = \{([^}]*)\}/)[1];
+  assert.deepStrictEqual(labels.match(/(\w+):/g).map((x) => x.slice(0, -1)), r.HIDEABLE_SECTIONS, 'el panel usa otra lista');
+}
+
+// Solo el dueño cambia las secciones visibles; otro rol puede publicar lo demás si no las toca.
+{
+  const r = require('../lib/remote');
+  const cfg = (hide, name) => r.sanitize({ brand: { name: name || 'Nova' }, features: { hide } });
+  assert.deepStrictEqual(r.hideForRole(true, ['skins'], cfg(['modpacks'])).features.hide, ['modpacks'], 'el dueño cambia lo que quiera');
+  assert.strictEqual(r.hideForRole(false, ['modpacks'], cfg(['modpacks'], 'Otro')).brand.name, 'Otro', 'un admin publica otros cambios si no toca las secciones');
+  assert.throws(() => r.hideForRole(false, [], cfg(['modpacks'])), /Solo el dueño/);
+  assert.throws(() => r.hideForRole(false, ['modpacks'], cfg([])), /Solo el dueño/);
+  const restored = r.hideForRole(false, ['pexy'], cfg(['modpacks'], 'Vieja'), { keep: true });
+  assert.deepStrictEqual(restored.features.hide, ['pexy'], 'al restaurar se conservan las secciones publicadas');
+  assert.strictEqual(restored.brand.name, 'Vieja');
+  // Los dos caminos de publicación de data/launcher.json pasan por la regla.
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'main', 'ipc-admin.js'), 'utf8');
+  assert.ok(/'admin:saveLauncher'[\s\S]{0,200}ownerOnlyHide\(/.test(src), 'publicar la configuración debe pasar por ownerOnlyHide');
+  assert.ok(/if \(name === 'launcher'\) clean = await ownerOnlyHide\(r, clean, \{ keep: true \}\)/.test(src), 'restaurar la configuración debe conservar las secciones');
+  assert.ok(!/putJson\('data\/launcher\.json'[\s\S]{0,40}raw/.test(src));
+}
+
