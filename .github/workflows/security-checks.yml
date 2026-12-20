@@ -40,9 +40,6 @@ jobs:
       - name: Validar configuración del Worker principal
         run: npx --yes wrangler@4.168.0 deploy --dry-run --config wrangler.jsonc
 
-      - name: Validar configuración del Worker PX
-        run: npx --yes wrangler@4.168.0 deploy --dry-run --config worker/pet/wrangler.jsonc
-
       - name: Probar migración aislada con API simulada
         run: node test/prueba-migracion.test.js
         env:

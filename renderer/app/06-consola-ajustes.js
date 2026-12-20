@@ -283,7 +283,6 @@ function logRender() {
 }
 
 function logAdd(line) {
-  if (window.NovaGameEvents && window.NovaGameEvents.feed) { try { window.NovaGameEvents.feed(line); } catch {} }
   logLines.push(line);
   logTally(line, 1);
   if (logLines.length > MAX_LOG_LINES) logTally(logLines.shift(), -1);

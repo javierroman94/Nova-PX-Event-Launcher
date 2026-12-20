@@ -4,14 +4,14 @@
 
 Estos pasos los hace el dueño a mano. Nada de esto se ejecutó durante la auditoría. Hazlos **en este orden** y uno a la vez.
 
-Cuenta: `8d32c46fda6faf5cfb7746cc308ce56d`. Workers: `nova-px-event-launcher` (principal) y `nova-px-pet` (PX).
+Cuenta: `8d32c46fda6faf5cfb7746cc308ce56d`. Workers: `nova-px-event-launcher` (principal). El Worker `nova-px-pet` (PX con IA) ya no está en el repositorio (ver C).
 
 ## Orden seguro
 
 1. Corregir la rama de producción de Workers Builds (A). Esto cierra el hueco más grave y no despliega nada.
 2. Proteger `main` en GitHub y borrar las ramas `novapx-check-*` (PR #4).
 3. Confirmar la etiqueta `v1` de Presence (B). Ya se confirmó en solo lectura el 27-11-2026; la prueba con Worker desechable es opcional.
-4. Desplegar PetQuota en el Worker PX (C).
+4. Retirar el Worker PX de Cloudflare (C).
 5. Solo después de esos pasos, desplegar el Worker principal con los límites nuevos.
 
 ## A. Rama de producción de Workers Builds
@@ -54,17 +54,13 @@ Necesita bash, curl y Node 22.12 o superior. El dueño no tiene máquina de desa
 
 Los Previews de cada rama crean su propio namespace `Presence` (hoy hay unos 37). Cloudflare los borra al borrar el Preview. Para limpiarlos, borra las ramas viejas (PR #4) y los Previews en el panel.
 
-## C. Desplegar PetQuota en el Worker PX
+## C. Retirar el Worker PX
 
-**Estado real:** el script `nova-px-pet` no tiene `QUOTA` ni etiqueta de migración, y no tiene Workers Builds. El código del PR ya falla cerrado: sin `QUOTA` responde 503 `quota_unavailable` y el launcher dice «PX está en mantenimiento». Por eso **unir el PR no apaga PX** (no se despliega solo), pero **desplegar solo el código sin la migración sí lo apaga**.
+El chat de PX con IA ya no existe en el launcher: se quitaron `pet:chat`, `PET_PROXY` y `worker/pet`. El script `nova-px-pet` sigue desplegado en Cloudflare hasta que lo apagues tú:
 
-Pasos:
-1. Comprueba el plan: `npx wrangler deploy --config worker/pet/wrangler.jsonc --dry-run`. Debe listar `QUOTA (PetQuota)`, `PET`, `AI` y las variables.
-2. Anota la versión actual: `npx wrangler deployments list --config worker/pet/wrangler.jsonc`.
-3. Despliega: `npx wrangler deploy --config worker/pet/wrangler.jsonc`. Esto aplica la migración `v1` y crea `PetQuota`. El Worker PX no tiene la clase creada, así que aquí no aplica el problema de B.
-4. Verifica: abre `https://<url de nova-px-pet>/health`. Debe responder `"quota": true` y `"on": true`.
-5. Prueba el chat de PX desde el launcher. Con 3 mensajes seguidos no debe pasar nada raro. Al llenar la cuota diaria debe avisar «límite».
-6. **Volver atrás:** `wrangler rollback` **no sirve** aquí. Cloudflare no deja volver a una versión anterior a la que aplicó una migración de Durable Objects. Si algo falla, despliega una corrección que mantenga la clase `PetQuota` y la migración `v1`. Por ejemplo, para apagar el chat con IA, pon `PET_GLOBAL_DAILY` en `0`. Por eso este despliegue va solo, sin otros cambios de código.
+1. En Cloudflare, entra a Workers & Pages → `nova-px-pet`.
+2. Revoca o borra el secreto `ANTHROPIC_KEY` (si estaba configurado).
+3. Borra el Worker y su KV `PET`. Hazlo solo cuando esta rama esté fusionada y publicada, porque las versiones viejas del launcher todavía lo llaman (sin respuesta no se rompe nada: el chat ya no se podía abrir).
 
 **Sin máquina de desarrollo:** `wrangler deploy` necesita Node 22.12. Hay dos formas seguras:
 - Claude lo despliega con el conector de Cloudflare cuando lo autorices explícitamente para ese despliegue.
