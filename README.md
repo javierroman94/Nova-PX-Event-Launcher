@@ -229,7 +229,7 @@ lib/main/                 Canales IPC y piezas del proceso principal, un archivo
 renderer/                 Interfaz (HTML, CSS, JS, visor 3D en WebGL)
 data/                     Contenido editable que se lee desde GitHub (los archivos clave van firmados)
 config/                   Configuración pública y llaves públicas (nunca llaves privadas)
-worker/                   Worker de Cloudflare: contador, amigos y presencia (worker/pet: PX con IA)
+worker/                   Worker de Cloudflare: contador, amigos y presencia
 functions/, web-editor/   Editor de la web (Pages Function en /editar)
 build/                    Iconos, instalador y archivos de Microsoft Store
 tools/                    Utilidades: firmar datos, generar mods cifrados, pruebas de arranque
