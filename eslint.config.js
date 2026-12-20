@@ -71,11 +71,6 @@ module.exports = [
     languageOptions: { globals: { ...globals.browser } }
   },
   {
-    // Fuente del panda 3D de Pexy: módulo de navegador que se empaqueta en renderer/vendor/ (generado, sin revisar).
-    files: ['tools/pexy-3d/pexy-3d.src.js', 'tools/pexy-3d/cuartos.src.js'],
-    languageOptions: { sourceType: 'module', globals: { ...globals.browser } }
-  },
-  {
     // Web pública (docs/): scripts de navegador. Los que se comparten con el launcher son copias exactas de renderer/.
     files: ['docs/assets/js/**/*.js'],
     languageOptions: { sourceType: 'script', globals: { ...globals.browser, module: 'readonly' } }

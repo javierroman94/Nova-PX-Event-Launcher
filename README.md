@@ -88,7 +88,6 @@ El jugador lo instala **una sola vez**. Después, las noticias, los eventos, el 
 - **Servidores recomendados** con ping
 - Equipo, historial de eventos con **clasificación** y noticias
 - **Discord Rich Presence**
-- **La casa de Pexy**: cuida a tu mascota, juega 8 minijuegos y compite por récords con tus amigos
 
 </td>
 </tr>
@@ -115,8 +114,6 @@ Al crear un perfil elige el loader **Nova**: el launcher instala Fabric, Nova Cl
 La lista se revisa cada semana para cada versión de Minecraft: si un mod todavía no existe para la tuya, se salta y el resto se instala igual.
 
 ## 🖼️ Capturas
-
-<p align="center"><img src="docs/img/pexy.png" alt="La casa de Pexy" width="92%" /><br /><sub><b>La casa de Pexy</b> · habitaciones, necesidades, panda 3D, minijuegos y récords con tus amigos</sub></p>
 
 <table>
 <tr>

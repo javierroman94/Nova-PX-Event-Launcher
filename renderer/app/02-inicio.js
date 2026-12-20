@@ -277,7 +277,7 @@ function renderCover() {
   $('hc-status').textContent = eventState === 'ended' ? 'Evento finalizado' : live ? 'En curso' : 'Eventos';
 }
 $('hc-img').addEventListener('error', () => { $('hc-img').hidden = true; });
-// Pexy ajusta la casa al espacio disponible del panel principal.
+// Alto disponible del panel principal (lo usa la portada de inicio, ver --main-h en styles.css).
 (() => {
   const main = document.querySelector('main');
   if (!main) return;
