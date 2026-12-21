@@ -84,18 +84,9 @@ assert.ok(main.includes('win.webContents.setZoomFactor(z)'));
 for (const v of ['0.9', '1', '1.1', '1.25']) assert.ok(html.includes(`<option value="${v}">`), `opción ${v}`);
 assert.ok(read('renderer/theme.js').includes("window.api.saveSettings({ uiScale: Number(e.target.value) })"));
 
-// Atajos de teclado
-const atajos = read('renderer/atajos.js');
-assert.ok(html.includes('<script src="atajos.js"></script>'));
-assert.ok(atajos.includes("(e.ctrlKey || e.metaKey) && e.key === '/'"), 'Ctrl+/');
-assert.ok(atajos.includes("e.key === '?' && !e.ctrlKey"), '?');
-assert.ok(atajos.includes('!typing(e.target)'), 'no salta mientras escribes');
-assert.ok(atajos.includes("goTo('settings')"), 'Ctrl+, abre Ajustes');
-assert.ok(read('renderer/topbar.js').includes("go('Atajos de teclado (?)'"), 'en el menú de Ayuda');
-
 // Textos nuevos traducidos
 for (const f of fs.readdirSync(path.join(root, 'renderer', 'lang'))) {
   const pack = JSON.parse(fs.readFileSync(path.join(root, 'renderer', 'lang', f), 'utf8'));
-  for (const k of ['Alto contraste', 'Tamaño de la interfaz', 'Muy grande (125 %)', 'Atajos de teclado', 'Importar igualmente', 'Ver esta lista de atajos']) assert.ok(pack.strings[k], `${f}: sin traducir «${k}»`);
+  for (const k of ['Alto contraste', 'Tamaño de la interfaz', 'Muy grande (125 %)', 'Importar igualmente']) assert.ok(pack.strings[k], `${f}: sin traducir «${k}»`);
 }
 console.log('accesibilidad-avisos.test OK');

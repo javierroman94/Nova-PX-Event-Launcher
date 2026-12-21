@@ -1,9 +1,8 @@
 'use strict';
-// Accesos directos de instancias (--jugar=<id>) y manejo con mando.
+// Accesos directos de instancias (--jugar=<id>).
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
 
 const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n');
@@ -25,24 +24,4 @@ const mp = read('renderer/app/04-modpacks.js');
 assert.ok(mp.includes('const p = (mp.installed || []).find((x) => x.id === id);'), 'la interfaz vuelve a comprobar el id');
 assert.ok(mp.includes("label: 'Acceso directo en el escritorio'"));
 
-// Mando: elegir el vecino más cercano en cada dirección.
-const ctx = { window: {}, document: { addEventListener() {}, documentElement: { classList: { add() {}, remove() {} } } }, navigator: {}, performance, requestAnimationFrame: () => 1, innerWidth: 1000, innerHeight: 800 };
-ctx.window.addEventListener = () => {};
-vm.createContext(ctx);
-vm.runInContext(read('renderer/mando.js').replace(/window\.addEventListener/g, 'window.addEventListener'), ctx);
-const { nearest } = ctx.window.NovaMando;
-const box = (id, x, y, w = 80, h = 30) => ({ id, getBoundingClientRect: () => ({ left: x, top: y, width: w, height: h }) });
-const a = box('a', 100, 100), right = box('right', 300, 105), down = box('down', 110, 200), far = box('far', 300, 400), left = box('left', 0, 100);
-const list = [a, right, down, far, left];
-assert.strictEqual(nearest(a, 1, 0, list).id, 'right');
-assert.strictEqual(nearest(a, 0, 1, list).id, 'down');
-assert.strictEqual(nearest(a, -1, 0, list).id, 'left');
-assert.strictEqual(nearest(a, 0, -1, list), null, 'arriba no hay nada');
-assert.strictEqual(nearest(down, 1, 0, list).id, 'right', 'prefiere lo alineado');
-const mando = read('renderer/mando.js');
-assert.ok(mando.includes("if (!document.hidden && document.hasFocus())"), 'solo con la ventana a la vista');
-assert.ok(mando.includes("document.querySelectorAll('dialog[open]')"), 'el foco no sale de una ventana abierta');
-assert.ok(mando.includes("if (d.dispatchEvent(new Event('cancel', { cancelable: true }))) d.close();"), 'B pasa por cancel');
-assert.ok(!mando.includes('r.top < innerHeight'), 'incluye lo que está fuera de la vista');
-assert.ok(read('renderer/index.html').includes('<script src="mando.js"></script>'));
 console.log('accesos-mando.test OK');

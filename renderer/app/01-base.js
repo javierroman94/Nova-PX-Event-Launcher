@@ -212,7 +212,6 @@ const PAGE_TITLES = {
   skins: ['Skins y capas', 'Cambia tu aspecto en Minecraft'],
   shots: ['Capturas', 'Todas tus capturas de pantalla, de todos tus perfiles'],
   friends: ['Amigos', 'Chatea, invita a jugar y arma tu party'],
-  stats: ['Estadísticas', 'Cuánto, cuándo y a qué juegas'],
   mods: ['Mods', 'Lo que lleva instalado el evento'],
   modpacks: ['Modpacks', 'Tus modpacks, los de Modrinth y los de la comunidad'],
   settings: ['Ajustes', 'Memoria, Java, apariencia y más'],

@@ -17,7 +17,6 @@ const crypto = require('crypto');
 let mclcCache = null;
 const precarga = require('./lib/precarga');
 const reparar = require('./lib/reparar-perfil');
-const estadisticas = require('./lib/estadisticas');
 const almacenamiento = require('./lib/almacenamiento');
 const redPrivada = require('./lib/red-privada');
 // Límite de velocidad (Ajustes → Descargas). Se guarda aquí para no leer el archivo de ajustes en cada trozo.
@@ -74,7 +73,6 @@ const config = JSON.parse(
 );
 const GAME_DIR = path.join(app.getPath('appData'), config.gameFolderName);
 const RUNTIME_DIR = path.join(GAME_DIR, 'runtime');
-const STATS_FILE = path.join(app.getPath('userData'), 'estadisticas.json');
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
 const KEYS_FILE = path.join(app.getPath('userData'), 'unlock.json');
 const ACCOUNT_FILE = path.join(app.getPath('userData'), 'account.json');
@@ -92,7 +90,6 @@ let currentTarget = null; // qué se está jugando: { kind: 'event' | 'pack', ti
 let gameStartedAt = 0;
 let gameChild = null; // proceso de Minecraft en marcha, para poder forzar su cierre
 let gamePackId = ''; // perfil en juego, para sumarle su tiempo jugado
-let gameLabel = { name: '', kind: 'pack' }; // para las estadísticas
 let pendingClose = null; // resultado de la última partida, por si la ventana estaba cerrada
 let pendingSkin = null; // skin elegida en el selector, aún sin subir a Mojang
 let lastProfile = null;
@@ -2022,7 +2019,6 @@ ipcMain.handle('modpacks:serverStatus', async (_e, id) => {
 });
 
 // Servidores recomendados de Inicio (data/launcher.json, firmado). Solo se puede hacer ping a los de esa lista.
-ipcMain.handle('stats:get', (_e, rango) => estadisticas.resumen(estadisticas.leer(STATS_FILE), { totalHistorico: readSettings().playSeconds, rango: [7, 30, 90].includes(Number(rango)) ? Number(rango) : 30 }));
 ipcMain.handle('reco-servers:list', () => (remoteCfg.servers || []).map((x, i) => ({ i, name: x.name, address: x.address, description: x.description || '', mc: x.mc || '' })));
 ipcMain.handle('reco-servers:ping', async (_e, i) => {
   const x = (remoteCfg.servers || [])[Number.isInteger(i) ? i : -1];
@@ -2622,8 +2618,6 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
           const current = readSettings();
           writeSettings({ ...current, playSeconds: current.playSeconds + seconds });
         } catch {}
-        // Estadísticas (sesiones, racha y gráficos).
-        try { estadisticas.guardar(STATS_FILE, estadisticas.registrar(estadisticas.leer(STATS_FILE), { start: Date.now() - seconds * 1000, secs: seconds, name: gameLabel.name, kind: gameLabel.kind })); } catch {}
         // Y al perfil que se jugó (Inicio muestra «últimas dos semanas» y el total).
         if (gamePackId) {
           const id = gamePackId;
@@ -2670,7 +2664,6 @@ ipcMain.handle('game:launch', async (_e, opts = {}) => {
     gameStartedAt = Date.now();
     gameChild = child;
     gamePackId = pack ? pack.id : '';
-    gameLabel = pack ? { name: pack.title || pack.name || 'Modpack', kind: 'pack' } : { name: (manifest.event && manifest.event.name) || 'Evento', kind: 'event' };
     currentTarget = pack
       ? { kind: 'pack', id: pack.id, title: pack.title, icon: pack.icon || '' }
       : { kind: 'event', title: (manifest.event && manifest.event.name) || 'Evento', icon: '' };
