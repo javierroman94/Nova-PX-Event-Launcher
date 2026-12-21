@@ -83,7 +83,6 @@ El jugador lo instala **una sola vez**. Después, las noticias, los eventos, el 
 - Tu mismo nick en **otro PC** con un código
 - **Insignias** por cada evento que juegas
 - **Armario de capas** de Nova, con colecciones de temporada y capas exclusivas que el administrador dibuja y reparte a quien quiera
-- **Estadísticas** con tu racha de días seguidos jugando
 - **Liberar espacio** con lo que ya no se usa
 - **Servidores recomendados** con ping
 - Equipo, historial de eventos con **clasificación** y noticias
@@ -120,7 +119,6 @@ La lista se revisa cada semana para cada versión de Minecraft: si un mod todav�
 
 <table>
 <tr>
-<td width="50%"><img src="docs/img/estadisticas.png" alt="Estadísticas" /><br /><sub><b>Estadísticas</b> · racha de días seguidos, tiempo total y gráficos</sub></td>
 <td width="50%"><img src="docs/img/capas.png" alt="Skins y capas" /><br /><sub><b>Skins y capas</b> · skin en 3D y armario de capas de Nova</sub></td>
 </tr>
 <tr>
